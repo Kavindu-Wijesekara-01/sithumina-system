@@ -158,7 +158,7 @@ async function resolveDriverMetadataForDispatch(
     let driverId = String(vehicle?.data.driverId || "").trim();
 
     // The rider record is authoritative; fall back to whoever holds the plate
-    let driver = driverId ? (await getDoc(doc(db, "drivers", driverId.toUpperCase()))).data() : undefined;
+    let driver = driverId ? (await getDoc(doc(db, "drivers", driverId))).data() : undefined;
     if (!driver && resolvedPlate) {
       const match = (
         await getDocs(query(collection(db, "drivers"), where("plate", "==", resolvedPlate), limit(1)))
@@ -222,11 +222,11 @@ async function syncBookingDispatchDoc(
   ).trim();
 
   // The Driver App can only read jobs that name its driver
-  let resolvedDriverId = String(extra?.driverId || booking.assignedDriverId || "").toUpperCase();
+  let resolvedDriverId = String(extra?.driverId || booking.assignedDriverId || "").trim();
   if (!resolvedDriverId && plateNorm) {
     const drivers = await getDocs(query(collection(db, "drivers"), where("plate", "==", plate.toUpperCase()), limit(1)));
     const match = drivers.docs[0];
-    if (match) resolvedDriverId = String(match.data().driverId || match.id).toUpperCase();
+    if (match) resolvedDriverId = String(match.data().driverId || match.id);
   }
 
   // Map pins live on the cloud record, which is read back after the change was saved
@@ -241,7 +241,7 @@ async function syncBookingDispatchDoc(
   // A different driver or vehicle means a fresh job that has to be accepted again
   const reassigned = Boolean(
     existing &&
-      ((newDriverId && existing.driverId && String(existing.driverId).toUpperCase() !== newDriverId) ||
+      ((newDriverId && existing.driverId && String(existing.driverId) !== newDriverId) ||
         (plate && existing.assignedPlate && normalizePlate(existing.assignedPlate) !== plateNorm))
   );
   // An approved booking waits silently in the driver's Upcoming Trips. It only
@@ -1541,9 +1541,9 @@ async function resolveJob(
 ): Promise<{ error: string } | { booking: StoredBooking; driverId: string; plate: string }> {
   const plate = (current.assignedPlate || "").trim().toUpperCase();
   const owner = plate ? await findOutsideOwnerByPlate(plate) : null;
-  let driverId = String(owner?.driverId || owner?.id || current.assignedDriverId || "").toUpperCase();
+  let driverId = String(owner?.driverId || owner?.id || current.assignedDriverId || "").trim();
   if (!driverId && plate) {
-    driverId = String((await resolveDriverMetadataForDispatch(current.assignedLorryId, plate)).driverId || "").toUpperCase();
+    driverId = String((await resolveDriverMetadataForDispatch(current.assignedLorryId, plate)).driverId || "");
   }
   if (!driverId || !plate) return { error: "Assign a rider and vehicle first." };
   const driver = await ensureDriverRecord(driverId);
@@ -1994,10 +1994,11 @@ export async function getDriverAssignedBookingsAction(
     const clean = (driverIdOrPlate || "").trim().toLowerCase();
     if (!clean) return { success: true, data: [] };
 
-    const key = driverIdOrPlate.trim().toUpperCase();
+    // A Driver ID is matched exactly; a plate number is stored in capitals
+    const key = driverIdOrPlate.trim();
     const [byDriver, byPlate] = await Promise.all([
       loadBookings(where("assignedDriverId", "==", key), orderBy("createdAt", "desc"), limit(100)),
-      loadBookings(where("assignedPlate", "==", key), orderBy("createdAt", "desc"), limit(100)),
+      loadBookings(where("assignedPlate", "==", key.toUpperCase()), orderBy("createdAt", "desc"), limit(100)),
     ]);
     const matched = Array.from(new Map([...byDriver, ...byPlate].map((b) => [b.id, b])).values());
 

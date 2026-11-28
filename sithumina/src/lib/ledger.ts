@@ -300,11 +300,11 @@ const phoneKey = (v?: string) => String(v || "").replace(/\D/g, "").slice(-9);
 
 /** All bookings (primary and return legs) driven by a driver. */
 export function bookingsForDriver<T extends LedgerBooking>(all: T[], d: { id?: string; phone?: string; name?: string }): T[] {
-  const id = String(d.id || "").trim().toUpperCase();
+  const id = String(d.id || "").trim();
   const phone = phoneKey(d.phone);
   const name = String(d.name || "").trim().toLowerCase();
   return all.filter((b) => {
-    const bId = String(b.assignedDriverId || "").trim().toUpperCase();
+    const bId = String(b.assignedDriverId || "").trim();
     // A recorded Driver ID is authoritative; fall back to phone, then name
     if (bId) return bId === id;
     const bPhone = phoneKey(b.assignedDriverPhone);

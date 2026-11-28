@@ -57,7 +57,8 @@ export async function listOutsideOwners(): Promise<StoredOutsideEmployee[]> {
 export async function findOutsideOwner(key: string): Promise<StoredOutsideEmployee | null> {
   const clean = (key || "").trim();
   if (!clean || clean.includes("/")) return null;
-  const byId = await getDoc(doc(db, OWNERS, clean.toUpperCase()));
+  // Driver IDs are matched exactly; the NIC letter may be typed either way
+  const byId = await getDoc(doc(db, OWNERS, clean));
   if (byId.exists()) return { ...(byId.data() as StoredOutsideEmployee), id: byId.id };
   for (const value of new Set([clean, clean.toUpperCase()])) {
     const found = await getDocs(query(collection(db, OWNERS), where("idNumber", "==", value), limit(1)));

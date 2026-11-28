@@ -19,7 +19,7 @@ export interface Session {
   role: Role;
   /** Customers: their 9 digit phone key. */
   customerPhone: string;
-  /** Drivers (R1) and external owners (D1). */
+  /** Drivers (r001) and external owners (d001); case sensitive. */
   driverId: string;
 }
 
@@ -75,7 +75,7 @@ export const deniedResponse = (denied: Denied) =>
 export async function driverOwnsBooking(session: Session, bookingId: string): Promise<boolean> {
   const booking = (await getDoc(doc(db, "bookings", bookingId))).data();
   return Boolean(
-    booking && String(booking.assignedDriverId || "").toUpperCase() === session.driverId.toUpperCase()
+    booking && String(booking.assignedDriverId || "") === session.driverId
   );
 }
 
@@ -104,7 +104,7 @@ export async function driverVehiclePayload<T extends Record<string, any>>(
     if (!claimed || (await driverOwnsVehicle(session, String(claimed)))) continue;
     const records = await findVehicleDocs("lorries_registry", String(claimed).replace(/^lorry-/i, ""));
     const taken = records.some(
-      (v) => v.data.driverId && String(v.data.driverId).toUpperCase() !== session.driverId.toUpperCase()
+      (v) => v.data.driverId && String(v.data.driverId) !== session.driverId
     );
     if (taken) return null;
   }

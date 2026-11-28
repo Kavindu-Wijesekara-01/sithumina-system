@@ -16,11 +16,11 @@ function resolveDriverLorryId(rawLorryId: unknown, plate: unknown, driverId: unk
 }
 
 function matchDriver(list: any[], cleanId: string) {
-  const cleanCompact = cleanId.replace(/\s+/g, "");
+  const cleanCompact = cleanId.replace(/\s+/g, "").toUpperCase();
   return list.find(
     (d) =>
-      String(d.driverId || "").toUpperCase() === cleanId ||
-      String(d.plate || "").toUpperCase() === cleanId ||
+      String(d.driverId || "") === cleanId ||
+      String(d.plate || "").toUpperCase() === cleanId.toUpperCase() ||
       (d.phone && String(d.phone).replace(/\s+/g, "").toUpperCase() === cleanCompact)
   );
 }
@@ -31,11 +31,11 @@ export async function GET(
 ) {
   const auth = await authorize("admin", "driver");
   if (!auth.ok) return deniedResponse(auth.denied);
-  if (auth.session.role === "driver" && (await params).id.toUpperCase() !== auth.session.driverId) {
+  if (auth.session.role === "driver" && decodeURIComponent((await params).id) !== auth.session.driverId) {
     return deniedResponse(FORBIDDEN);
   }
   const { id } = await params;
-  const cleanId = decodeURIComponent(id || "").trim().toUpperCase();
+  const cleanId = decodeURIComponent(id || "").trim();
   if (!cleanId) {
     return NextResponse.json(
       { success: false, error: "Driver identifier required" },
@@ -89,7 +89,7 @@ export async function PUT(
   if (!auth.ok) return deniedResponse(auth.denied);
   try {
     const { id } = await params;
-    const cleanId = decodeURIComponent(id || "").trim().toUpperCase().replace(/\//g, "-");
+    const cleanId = decodeURIComponent(id || "").trim().replace(/\//g, "-");
     const rawUpdates = await request.json();
     if (!cleanId) {
       return NextResponse.json({ success: false, error: "Driver ID required" }, { status: 400 });

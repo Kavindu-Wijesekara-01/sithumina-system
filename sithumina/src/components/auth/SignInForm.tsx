@@ -82,8 +82,17 @@ export default function SignInForm({ role }: { role: Role }) {
           onChange={(e) => setIdentifier(e.target.value)}
           autoComplete="username"
           inputMode={role === "customer" ? "tel" : "text"}
+          // IDs are case sensitive, so phones must not change what is typed
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           required
         />
+        {role !== "customer" && (
+          <span className="text-xs text-gray-500">
+            Type the ID exactly as issued{role === "driver" ? ", for example r001 or d001" : ""}. Capital letters matter.
+          </span>
+        )}
       </label>
       <label className="flex flex-col gap-1 text-sm text-gray-700">
         Password

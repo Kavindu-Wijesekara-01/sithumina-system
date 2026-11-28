@@ -183,7 +183,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
 
   useEffect(() => {
     if (!employee) return;
-    const cleanDriverId = (employee.driverId || employee.id || "").trim().toLowerCase();
+    const cleanDriverId = (employee.driverId || employee.id || "").trim();
     const cleanPlate = (employee.plateNumber || "").trim().toUpperCase();
 
     void loadDriverBookings(cleanDriverId || cleanPlate);
@@ -194,7 +194,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
         const list: StoredBooking[] = [];
         snap.forEach((d) => {
           const data = d.data() as StoredBooking;
-          const bDriverId = (data.assignedDriverId || "").trim().toLowerCase();
+          const bDriverId = (data.assignedDriverId || "").trim();
           const bPlate = (data.assignedPlate || data.selectedVehiclePlate || "").trim().toUpperCase();
           if (
             (cleanDriverId && bDriverId === cleanDriverId) ||

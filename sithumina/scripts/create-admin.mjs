@@ -1,9 +1,10 @@
 /**
  * Create or reset an Admin sign-in. Run on a trusted computer only.
  *
- *   ADMIN_ID=ADMIN ADMIN_PASSWORD='a long password' \
+ *   ADMIN_ID=admin ADMIN_PASSWORD='a long password' \
  *     node --env-file=.env scripts/create-admin.mjs
  *
+ * The Admin ID is case sensitive: sign in with exactly the letters given here.
  * Needs FIREBASE_SERVICE_ACCOUNT. The password is read from the environment so
  * that it is never stored in the repository.
  */
@@ -23,12 +24,18 @@ initializeApp({ credential: cert(JSON.parse(json)) });
 const auth = getAuth();
 
 // Must match loginEmail() in src/lib/auth/identity.ts
-const slug = id.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-if (!slug || /^\+?[\d\s()-]{9,}$/.test(id)) {
-  console.error("ADMIN_ID must be a name such as ADMIN, not a phone number.");
+if (/^\+?[\d\s()-]{9,}$/.test(id)) {
+  console.error("ADMIN_ID must be a name such as admin, not a phone number.");
   process.exit(1);
 }
-const email = `id-${slug}@users.sithumina.app`;
+const legacy = /^(R|D|ST-OUT)-\d+$/;
+const plain = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const local = legacy.test(id)
+  ? `id-${id.toLowerCase()}`
+  : plain.test(id) && !legacy.test(id.toUpperCase())
+    ? `id-${id}`
+    : `idc-${Array.from(id, (ch) => ch.codePointAt(0).toString(16).padStart(2, "0")).join("").slice(0, 60)}`;
+const email = `${local}@users.sithumina.app`;
 
 let uid;
 try {

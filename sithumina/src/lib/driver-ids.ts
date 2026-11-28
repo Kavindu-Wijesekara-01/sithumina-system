@@ -1,5 +1,5 @@
 /**
- * Firestore-authoritative ID allocation for outside owners (D1, D2, ...).
+ * Firestore-authoritative ID allocation for outside owners (d001, d002, ...).
  * Older IDs such as D-11 or ST-OUT-1001 keep working.
  *
  * IDs are reserved through a counter document inside a transaction, so two
@@ -11,6 +11,7 @@ import { collection, doc, getDocs, runTransaction, type Transaction } from "@/li
 
 const COUNTER_PATH = ["counters", "driver_ids"] as const;
 const FIRST_ID_NUMBER = 1;
+const ownerId = (n: number) => `d${String(n).padStart(3, "0")}`;
 
 /** Highest D-number already present anywhere (covers records created before the counter existed). */
 export async function scanHighestDriverNumber(): Promise<number> {
@@ -25,7 +26,7 @@ export async function scanHighestDriverNumber(): Promise<number> {
     snap.forEach((d) => {
       const data = d.data();
       for (const value of [d.id, data.driverId]) {
-        const match = String(value || "").trim().match(/^D(\d+)$/i);
+        const match = String(value || "").trim().match(/^d(\d{3,})$/);
         if (match) highest = Math.max(highest, Number(match[1]));
       }
     });
@@ -45,19 +46,15 @@ export async function reserveDriverIdInTransaction(
   const counter = await tx.get(counterRef);
   let next = Math.max(Number(counter.data()?.last) || 0, scannedHighest) + 1;
 
-  // Skip any number already written, including its older hyphenated form
+  // Skip any ID that some other code path already wrote
   const isTaken = async (n: number) =>
     (
-      await Promise.all(
-        ["drivers", "outside_employees"].flatMap((name) =>
-          [`D${n}`, `D-${n}`].map((v) => tx.get(doc(db, name, v)))
-        )
-      )
+      await Promise.all(["drivers", "outside_employees"].map((name) => tx.get(doc(db, name, ownerId(n)))))
     ).some((d) => d.exists());
   while (await isTaken(next)) next += 1;
 
   return {
-    id: `D${next}`,
+    id: ownerId(next),
     commit: () => {
       tx.set(counterRef, { last: next, updatedAt: Date.now() }, { merge: true });
     },

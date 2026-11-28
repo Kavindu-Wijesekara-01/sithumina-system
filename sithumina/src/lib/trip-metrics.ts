@@ -53,7 +53,7 @@ const vehicleKey = (v: unknown) => String(v || "").toUpperCase().replace(/[^A-Z0
 export function lookupsFor(entity: Entity): BookingLookup[] {
   const list: BookingLookup[] =
     entity.kind === "rider"
-      ? [["assignedDriverId", entity.id.trim().toUpperCase()]]
+      ? [["assignedDriverId", entity.id.trim()]]
       : entity.kind === "lorry"
         ? [["assignedPlate", entity.plate.trim().toUpperCase()]]
         : [

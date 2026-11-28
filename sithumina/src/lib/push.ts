@@ -16,7 +16,7 @@ export async function sendDispatchPush(dispatch: {
   tripRole?: string;
 }): Promise<number> {
   const tokens = new Set<string>();
-  const driverId = String(dispatch.driverId || "").toUpperCase();
+  const driverId = String(dispatch.driverId || "").trim();
   const plate = String(dispatch.assignedPlate || "").trim().toUpperCase();
 
   // Prefer the named driver; fall back to whoever is registered to the vehicle

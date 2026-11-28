@@ -63,7 +63,7 @@ export async function updateLorryStatusAction(
       plate: identifier.trim().toUpperCase(),
       route: "",
       driverName: "",
-      driverId: identifier.trim().toUpperCase(),
+      driverId: identifier.trim(),
       vehicleType: "Lorry Fleet",
       lat: 6.9271,
       lng: 79.8612,

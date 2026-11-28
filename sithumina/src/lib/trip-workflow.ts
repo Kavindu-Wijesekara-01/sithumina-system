@@ -32,14 +32,14 @@ type Doc = Record<string, any> & { id: string };
 
 const lockKeys = (driverId?: string, plate?: string): string[] => {
   const keys: string[] = [];
-  if (driverId) keys.push(`driver_${String(driverId).trim().toUpperCase()}`);
+  if (driverId) keys.push(`driver_${String(driverId).trim()}`);
   if (normalizeVehicleKey(plate)) keys.push(`plate_${normalizeVehicleKey(plate)}`);
   return keys;
 };
 
 const sameDriverOrVehicle = (b: Record<string, any>, driverId?: string, plate?: string) =>
   Boolean(
-    (driverId && String(b.assignedDriverId || "").toUpperCase() === driverId.toUpperCase()) ||
+    (driverId && String(b.assignedDriverId || "") === driverId) ||
       (normalizeVehicleKey(plate) &&
         normalizeVehicleKey(b.assignedPlate || b.selectedVehiclePlate) === normalizeVehicleKey(plate))
   );
@@ -127,7 +127,7 @@ export async function performTripAction(
   action: TripAction,
   actor: TripActor
 ): Promise<TripResult> {
-  const driverId = String(actor.driverId || "").trim().toUpperCase();
+  const driverId = String(actor.driverId || "").trim();
   if (!dispatchId || !driverId) throw new TripError("Dispatch and Driver ID are required.");
 
   const [driverSnap, dispatchSnap] = await Promise.all([
@@ -141,7 +141,7 @@ export async function performTripAction(
 
   const plate = String(initial.assignedPlate || actor.plate || driver.plate || "").toUpperCase();
   const belongs =
-    String(initial.driverId || "").toUpperCase() === driverId ||
+    String(initial.driverId || "") === driverId ||
     (normalizeVehicleKey(initial.assignedPlate) &&
       normalizeVehicleKey(initial.assignedPlate) === normalizeVehicleKey(driver.plate || actor.plate)) ||
     (phoneTail(driver.phone) && phoneTail(driver.phone) === phoneTail(initial.driverPhone)) ||

@@ -31,7 +31,7 @@ export async function saveFleetVehicle(input: FleetVehicleInput, options: { isNe
     throw new FleetError("The photos are too large. Use smaller images (about 200 KB each).");
   }
 
-  const driverId = String(input.driverId || "").trim().toUpperCase();
+  const driverId = String(input.driverId || "").trim();
   const [registry, mirrors, owner, drivers] = await Promise.all([
     findVehicleDocs("lorries_registry", plate),
     findVehicleDocs("lorries", plate),
@@ -43,7 +43,7 @@ export async function saveFleetVehicle(input: FleetVehicleInput, options: { isNe
   }
   if (options.isNew && registry.length > 0) throw new FleetError(`Vehicle ${plate} is already in the fleet.`);
 
-  const rider = driverId ? drivers.docs.find((d) => d.id.toUpperCase() === driverId) : undefined;
+  const rider = driverId ? drivers.docs.find((d) => d.id === driverId) : undefined;
   if (driverId && !rider) throw new FleetError("The selected rider no longer exists.");
   if (rider?.data().isOutsideDriver) throw new FleetError("An outside owner cannot drive a company vehicle.");
 

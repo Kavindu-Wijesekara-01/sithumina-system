@@ -1,8 +1,9 @@
 /**
  * Company riders. Not a "use server" module: callers apply their own role checks.
  *
- *  - Rider IDs (R1, R2, ...) come from counters/rider_ids and are never issued
- *    twice. Older hyphenated IDs such as R-10 keep working.
+ *  - Rider IDs (r001, r002, ...) come from counters/rider_ids and are never
+ *    issued twice. Older IDs such as R-10 keep working.
+ *  - IDs are case sensitive and are stored and compared exactly as issued.
  *  - Phone, NIC and vehicle are unique across riders and outside owners.
  *  - The assigned vehicle is linked in lorries_registry and lorries.
  *  - Removing a rider also removes their sign-in.
@@ -43,9 +44,10 @@ export interface RiderInput {
 
 const phoneKey = (v: unknown) => String(v || "").replace(/\D/g, "").slice(-9);
 const nicKey = (v: unknown) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const riderNumber = (id: string) => Number(id.match(/^R(\d+)$/i)?.[1] || 0);
-export const cleanDriverId = (v: unknown) => String(v || "").trim().toUpperCase();
-const isValidId = (id: string) => /^[A-Z0-9-]{2,40}$/.test(id);
+const riderNumber = (id: string) => Number(id.match(/^r(\d{3,})$/)?.[1] || 0);
+const riderId = (n: number) => `r${String(n).padStart(3, "0")}`;
+export const cleanDriverId = (v: unknown) => String(v || "").trim();
+const isValidId = (id: string) => /^[A-Za-z0-9-]{2,40}$/.test(id);
 
 const lockIds = (phone: string, nic: string, plate: string) =>
   [
@@ -82,18 +84,18 @@ export async function saveRider(
     getDocs(collection(db, "outside_employees")),
   ]);
 
-  const existing = requested ? drivers.docs.find((d) => d.id.toUpperCase() === requested) : undefined;
+  const existing = requested ? drivers.docs.find((d) => d.id === requested) : undefined;
   if (existing && phoneKey(existing.data().phone) !== phoneKey(phone)) {
     throw new RiderError(`Rider ID ${requested} is already in use.`);
   }
-  if (requested && owners.docs.some((d) => d.id.toUpperCase() === requested)) {
+  if (requested && owners.docs.some((d) => d.id === requested)) {
     throw new RiderError(`ID ${requested} belongs to an outside owner.`);
   }
 
   const others = [
     ...drivers.docs.map((d) => ({ id: d.id, data: d.data(), nic: d.data().nic, plate: d.data().plate })),
     ...owners.docs.map((d) => ({ id: d.id, data: d.data(), nic: d.data().idNumber, plate: d.data().plateNumber })),
-  ].filter((o) => o.id.toUpperCase() !== requested);
+  ].filter((o) => o.id !== requested);
   for (const other of others) {
     const who = `${other.id}${other.data.name ? ` - ${other.data.name}` : ""}`;
     if (phoneKey(other.data.phone) === phoneKey(phone)) {
@@ -130,14 +132,10 @@ export async function saveRider(
     let last = Math.max(Number(counter.data()?.last) || 0, highest);
     let id = requested;
     if (!id) {
-      let taken = true;
-      while (taken) {
+      do {
         last += 1;
-        // R10 is skipped while an older R-10 exists, so no two IDs look alike
-        const found = await Promise.all([`R${last}`, `R-${last}`].map((v) => tx.get(doc(db, "drivers", v))));
-        taken = found.some((d) => d.exists());
-      }
-      id = `R${last}`;
+      } while ((await tx.get(doc(db, "drivers", riderId(last)))).exists());
+      id = riderId(last);
     }
 
     // A lock only counts while its holder still exists (two saves at once)

@@ -67,7 +67,7 @@ export async function setDriverPasswordAction(driverId: string, password: string
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    const id = (driverId || "").trim().toUpperCase();
+    const id = (driverId || "").trim();
     // Rebuilds the driver record for outside owners saved without one
     const driver = await ensureDriverRecord(id);
     if (!driver) return { success: false, error: "Driver not found." };
@@ -104,7 +104,7 @@ export async function disableDriverAccountAction(driverId: string): Promise<Acti
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    await disableAccount((driverId || "").trim().toUpperCase());
+    await disableAccount((driverId || "").trim());
     return { success: true, data: true };
   } catch (err) {
     return failure("disableDriverAccountAction", err);
