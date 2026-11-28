@@ -19,7 +19,7 @@ export interface Session {
   role: Role;
   /** Customers: their 9 digit phone key. */
   customerPhone: string;
-  /** Drivers and external owners: D-10 style ID. */
+  /** Drivers (R1) and external owners (D1). */
   driverId: string;
 }
 

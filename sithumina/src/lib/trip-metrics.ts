@@ -6,10 +6,16 @@
  *  - A finished trip belongs to the day it ended.
  *  - A pending or running trip belongs to the day(s) it is scheduled for.
  *  - Cancelled bookings are not counted anywhere.
+ *
+ * Pure code. The Driver/Admin App keeps identical copies of this file,
+ * ledger.ts, commission.ts, geo-utils.ts and sri-lanka-routes.ts in
+ * sithumina_app/src/services - change both together.
  */
-import { commissionFor } from "@/lib/commission";
-import { getDistanceFromLatLonInKm } from "@/lib/geo-utils";
+import { commissionFor } from "./commission";
+import { getDistanceFromLatLonInKm } from "./geo-utils";
 import {
+  bookingsForDriver,
+  bookingsForVehicle,
   isTripFinished,
   outstandingAmount,
   paymentEntries,
@@ -18,8 +24,8 @@ import {
   tripFinishedAt,
   type LedgerBooking,
   type Period,
-} from "@/lib/ledger";
-import { resolveLocationCoordinates } from "@/lib/sri-lanka-routes";
+} from "./ledger";
+import { resolveLocationCoordinates } from "./sri-lanka-routes";
 
 export interface MetricBooking extends LedgerBooking {
   dates?: string[];
@@ -30,6 +36,87 @@ export interface MetricBooking extends LedgerBooking {
   waypoints?: Array<{ lat: number; lng: number }>;
   driverTripStatus?: string;
   loadedAt?: number;
+}
+
+/** Whose figures are being shown. */
+export type Entity =
+  | { kind: "rider"; id: string; phone?: string; name?: string }
+  | { kind: "lorry"; plate: string }
+  | { kind: "owner"; id: string; plate: string };
+
+/** One equality lookup in the bookings collection. */
+export type BookingLookup = [field: "assignedDriverId" | "assignedPlate" | "externalOwnerId", value: string];
+
+const vehicleKey = (v: unknown) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/** The queries that together return every booking of one entity. */
+export function lookupsFor(entity: Entity): BookingLookup[] {
+  const list: BookingLookup[] =
+    entity.kind === "rider"
+      ? [["assignedDriverId", entity.id.trim().toUpperCase()]]
+      : entity.kind === "lorry"
+        ? [["assignedPlate", entity.plate.trim().toUpperCase()]]
+        : [
+          ["externalOwnerId", entity.id],
+          ["assignedPlate", entity.plate.trim().toUpperCase()],
+          ["assignedDriverId", entity.id],
+        ];
+  return list.filter(([, value]) => value);
+}
+
+/**
+ * The bookings that belong to one entity. External hires never count for company
+ * riders or lorries, and an owner never receives a company trip.
+ */
+export function bookingsForEntity<T extends LedgerBooking>(entity: Entity, all: T[]): T[] {
+  if (entity.kind === "owner") {
+    const plate = vehicleKey(entity.plate);
+    return all.filter((b) => {
+      if (b.externalOwnerId) return b.externalOwnerId === entity.id;
+      // An empty marker on a finished trip means it was a company trip at the time
+      if (b.externalOwnerId === "" && isTripFinished(b)) return false;
+      return Boolean(plate) && vehicleKey(b.assignedPlate || b.selectedVehiclePlate) === plate;
+    });
+  }
+  const matched =
+    entity.kind === "rider"
+      ? bookingsForDriver(all, { id: entity.id, phone: entity.phone, name: entity.name })
+      : bookingsForVehicle(all, entity.plate);
+  return matched.filter((b) => !b.externalOwnerId);
+}
+
+interface PersonRecord {
+  id: string;
+  isOutsideDriver?: boolean;
+}
+interface VehicleRecord {
+  id?: string;
+  plate?: string;
+  isOutsideLorry?: boolean;
+  ownershipType?: string;
+}
+interface OwnerRecord {
+  id: string;
+  plateNumber?: string;
+}
+
+/** Company riders only: outside owners are listed with the outside employees. */
+export function companyRiders<T extends PersonRecord>(drivers: T[], owners: OwnerRecord[]): T[] {
+  const ids = new Set(owners.map((o) => o.id));
+  return drivers.filter((d) => !d.isOutsideDriver && !ids.has(d.id));
+}
+
+/** Company lorries only, one per plate. */
+export function companyLorries<T extends VehicleRecord>(vehicles: T[], owners: OwnerRecord[]): T[] {
+  const outside = new Set(owners.map((o) => vehicleKey(o.plateNumber)));
+  const byPlate = new Map<string, T>();
+  for (const v of vehicles) {
+    const key = vehicleKey(v.plate);
+    if (!key || outside.has(key) || v.isOutsideLorry || v.ownershipType === "outside") continue;
+    // Prefer the record stored under its lorry ID
+    if (!byPlate.has(key) || String(v.id || "").startsWith("lorry-")) byPlate.set(key, v);
+  }
+  return Array.from(byPlate.values());
 }
 
 /** Inclusive day range; an empty side is open. */

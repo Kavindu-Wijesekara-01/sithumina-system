@@ -9,9 +9,7 @@ import { useEffect, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { StoredBooking } from "@/lib/server-store";
-
-/** One equality lookup; entries with an empty value are skipped. */
-export type BookingLookup = [field: "assignedDriverId" | "assignedPlate" | "externalOwnerId", value: string];
+import type { BookingLookup } from "@/lib/trip-metrics";
 
 export function useEntityBookings(lookups: BookingLookup[]) {
   const wanted = lookups.filter(([, value]) => value);

@@ -223,7 +223,7 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                               ? {
                                 driverName: matchedV.driverName,
                                 driverPhone: matchedV.driverPhone || p.driverPhone,
-                                driverId: matchedV.driverId || (matchedV as any).ownerIdNumber || "D-10",
+                                driverId: matchedV.driverId || (matchedV as any).ownerIdNumber || "",
                               }
                               : {}),
                           }

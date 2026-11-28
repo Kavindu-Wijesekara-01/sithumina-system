@@ -1,7 +1,8 @@
 /**
  * Company riders. Not a "use server" module: callers apply their own role checks.
  *
- *  - Rider IDs (R-n) come from counters/rider_ids and are never issued twice.
+ *  - Rider IDs (R1, R2, ...) come from counters/rider_ids and are never issued
+ *    twice. Older hyphenated IDs such as R-10 keep working.
  *  - Phone, NIC and vehicle are unique across riders and outside owners.
  *  - The assigned vehicle is linked in lorries_registry and lorries.
  *  - Removing a rider also removes their sign-in.
@@ -24,7 +25,7 @@ import { findVehicleDocs, isOutsideRecord, lorryDocId, plateKey } from "@/lib/ve
 
 export class RiderError extends Error {}
 
-const FIRST_RIDER_NUMBER = 10;
+const FIRST_RIDER_NUMBER = 1;
 const KEYS = "rider_keys";
 const COUNTER = ["counters", "rider_ids"] as const;
 
@@ -42,7 +43,7 @@ export interface RiderInput {
 
 const phoneKey = (v: unknown) => String(v || "").replace(/\D/g, "").slice(-9);
 const nicKey = (v: unknown) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const riderNumber = (id: string) => Number(id.match(/^R-(\d+)$/i)?.[1] || 0);
+const riderNumber = (id: string) => Number(id.match(/^R(\d+)$/i)?.[1] || 0);
 export const cleanDriverId = (v: unknown) => String(v || "").trim().toUpperCase();
 const isValidId = (id: string) => /^[A-Z0-9-]{2,40}$/.test(id);
 
@@ -129,10 +130,14 @@ export async function saveRider(
     let last = Math.max(Number(counter.data()?.last) || 0, highest);
     let id = requested;
     if (!id) {
-      do {
+      let taken = true;
+      while (taken) {
         last += 1;
-      } while ((await tx.get(doc(db, "drivers", `R-${last}`))).exists());
-      id = `R-${last}`;
+        // R10 is skipped while an older R-10 exists, so no two IDs look alike
+        const found = await Promise.all([`R${last}`, `R-${last}`].map((v) => tx.get(doc(db, "drivers", v))));
+        taken = found.some((d) => d.exists());
+      }
+      id = `R${last}`;
     }
 
     // A lock only counts while its holder still exists (two saves at once)

@@ -9,11 +9,19 @@ import BookingHistory from "./BookingHistory";
 import OwnerWallet from "./OwnerWallet";
 import DriverPassword from "./DriverPassword";
 import { useBookingQuery } from "./useBookingQuery";
-import { useEntityBookings, type BookingLookup } from "./useEntityBookings";
+import { useEntityBookings } from "./useEntityBookings";
 import { fetchBookingsForPeriod } from "@/lib/booking-feed";
 import { formatRs } from "@/lib/commission";
-import { bookingsForDriver, bookingsForVehicle, isTripFinished, periodRange, withExternalOwners } from "@/lib/ledger";
-import { commissionByBooking, dayRange, report, type Report } from "@/lib/trip-metrics";
+import { periodRange, withExternalOwners } from "@/lib/ledger";
+import {
+  bookingsForEntity,
+  commissionByBooking,
+  dayRange,
+  lookupsFor,
+  report,
+  type Entity,
+  type Report,
+} from "@/lib/trip-metrics";
 import { normalizeVehicleKey } from "@/lib/trip-state";
 import type { StoredBooking, StoredCommissionTransaction, StoredOutsideEmployee } from "@/lib/server-store";
 
@@ -43,26 +51,13 @@ interface Item {
   owner?: StoredOutsideEmployee;
 }
 
-/**
- * The bookings that belong to one entry. External hires never count for company
- * riders or lorries, and an owner never receives a company trip.
- */
-function ownBookings(item: Item, all: StoredBooking[]): StoredBooking[] {
-  if (item.owner) {
-    const owner = item.owner;
-    const plate = normalizeVehicleKey(owner.plateNumber);
-    return all.filter((b) => {
-      if (b.externalOwnerId) return b.externalOwnerId === owner.id;
-      // An empty marker on a finished trip means it was a company trip at the time
-      if (b.externalOwnerId === "" && isTripFinished(b)) return false;
-      return Boolean(plate) && normalizeVehicleKey(b.assignedPlate || b.selectedVehiclePlate) === plate;
-    });
-  }
-  const matched = item.driver
-    ? bookingsForDriver(all, { id: item.key, phone: item.driver.phone, name: item.driver.name })
-    : bookingsForVehicle(all, item.plate || "");
-  return matched.filter((b) => !b.externalOwnerId);
+/** Which records belong to a list entry. The rules are shared with the app. */
+function entityOf(item: Item): Entity {
+  if (item.owner) return { kind: "owner", id: item.owner.id, plate: item.owner.plateNumber || "" };
+  if (item.driver) return { kind: "rider", id: item.key, phone: item.driver.phone, name: item.driver.name };
+  return { kind: "lorry", plate: item.plate || "" };
 }
+const ownBookings = (item: Item, all: StoredBooking[]) => bookingsForEntity(entityOf(item), all);
 
 const distanceHint = (r: Report<StoredBooking>) =>
   [
@@ -112,13 +107,7 @@ function Detail({
   owners: StoredOutsideEmployee[];
   range: PeriodValue;
 }) {
-  const plate = String(item.owner?.plateNumber || item.plate || "").trim().toUpperCase();
-  const lookups: BookingLookup[] = item.owner
-    ? [["externalOwnerId", item.owner.id], ["assignedPlate", plate], ["assignedDriverId", item.owner.id]]
-    : item.driver
-      ? [["assignedDriverId", item.key.toUpperCase()]]
-      : [["assignedPlate", plate]];
-  const history = useEntityBookings(lookups);
+  const history = useEntityBookings(lookupsFor(entityOf(item)));
   const wallet = useWallet(item.owner?.id || "");
 
   // The dashboard's live copy wins where both hold the same booking
