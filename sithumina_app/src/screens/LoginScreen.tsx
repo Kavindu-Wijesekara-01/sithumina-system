@@ -88,8 +88,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                   setLoginId(text);
                   if (errorMessage) setErrorMessage(null);
                 }}
-                autoCapitalize="characters"
+                // IDs are case sensitive, so the keyboard must not change what is typed
+                autoCapitalize="none"
                 autoCorrect={false}
+                spellCheck={false}
                 editable={!loading}
               />
             </View>
@@ -112,6 +114,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 onSubmitEditing={handleLogin}
               />
             </View>
+
+            <Text style={styles.idHint}>Type your ID exactly as issued, for example r001. Capital letters matter.</Text>
 
             {/* Error Message */}
             {errorMessage && (
@@ -255,6 +259,7 @@ const styles = StyleSheet.create({
   },
 
   /* Error */
+  idHint: { fontSize: 12, color: "#5B4300", textAlign: "center", marginBottom: 8 },
   errorContainer: {
     marginTop: 10,
     paddingHorizontal: 16,

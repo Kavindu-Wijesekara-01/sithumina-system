@@ -237,8 +237,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   };
 
   useEffect(() => {
-    const driverIdUpper = String(driver.driverId || driver.id || "").trim().toUpperCase();
-    const driverIdLower = String(driver.driverId || driver.id || "").trim().toLowerCase();
+    const myId = String(driver.driverId || driver.id || "").trim();
+    const driverIdLower = myId.toLowerCase();
     const driverNameLower = String(driver.name || "").trim().toLowerCase();
     const driverPhone9 = normalizePhoneTail9(driver.phone);
 
@@ -282,13 +282,13 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         }
 
         const dRiderId = String(data.riderId || "").trim();
-        const dDriverId = String(data.driverId || "").trim().toUpperCase();
+        const dDriverId = String(data.driverId || "").trim();
         const dPlateNorm = normalizePlateKey(data.assignedPlate || data.vehiclePlate || "");
         const dPhone9 = normalizePhoneTail9(data.driverPhone);
 
         const belongsToDriver =
           (dRiderId && fleetLorryIds.has(dRiderId)) ||
-          (driverIdUpper && dDriverId === driverIdUpper) ||
+          (myId && dDriverId === myId) ||
           (dPlateNorm && fleetPlates.has(dPlateNorm)) ||
           (driverPhone9 && dPhone9 === driverPhone9);
 
@@ -372,19 +372,19 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     };
 
     const unsubFleet = onSnapshot(
-      query(collection(db, "lorries_registry"), where("driverId", "==", driverIdUpper)),
+      query(collection(db, "lorries_registry"), where("driverId", "==", myId)),
       (snap) => {
         const nextIds = new Set<string>(matchedLorryIds);
         const nextPlates = new Set<string>(matchedPlates);
         snap.forEach((d) => {
           const data = d.data();
-          const fDriverId = String(data.driverId || "").trim().toUpperCase();
+          const fDriverId = String(data.driverId || "").trim();
           const fDriverName = String(data.driverName || "").trim().toLowerCase();
           const fPhone9 = normalizePhoneTail9(data.driverPhone);
           const fPlateNorm = normalizePlateKey(data.plate);
 
           if (
-            (driverIdUpper && fDriverId === driverIdUpper) ||
+            (myId && fDriverId === myId) ||
             (driverNameLower && fDriverName === driverNameLower) ||
             (driverPhone9 && fPhone9 === driverPhone9) ||
             (fPlateNorm && matchedPlates.has(fPlateNorm))
@@ -411,7 +411,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 
     // A driver can only read the jobs addressed to them
     const unsubDispatches = onSnapshot(
-      query(collection(db, "dispatches"), where("driverId", "==", driverIdUpper)),
+      query(collection(db, "dispatches"), where("driverId", "==", myId)),
       (snap) => {
         latestSnapDocs = snap.docs.map((d) => ({
           id: d.id,

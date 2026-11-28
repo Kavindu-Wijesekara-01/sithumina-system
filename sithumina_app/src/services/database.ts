@@ -354,12 +354,12 @@ export async function updateDriverInDb(
     active?: boolean;
   }
 ): Promise<boolean> {
-  const cleanId = driverId.trim().toUpperCase();
+  const cleanId = driverId.trim();
 
   // 1. Update in local storage cache
   try {
     const drivers = await getCachedDrivers();
-    const idx = drivers.findIndex((d) => d.driverId.toUpperCase() === cleanId);
+    const idx = drivers.findIndex((d) => d.driverId === cleanId);
     if (idx >= 0) {
       drivers[idx] = {
         ...drivers[idx],
@@ -394,14 +394,14 @@ export async function updateDriverInDb(
  * Remove a rider. The server also deletes their sign-in and frees their lorry.
  */
 export async function deleteDriverFromDb(driverId: string): Promise<{ success: boolean; error?: string }> {
-  const cleanId = driverId.trim().toUpperCase();
+  const cleanId = driverId.trim();
   const res = await apiFetch(`/api/drivers?id=${encodeURIComponent(cleanId)}`, { method: "DELETE" });
   if (!res.success) return { success: false, error: res.error };
   try {
     const drivers = await getCachedDrivers();
     await AsyncStorage.setItem(
       LOCAL_DRIVERS_KEY,
-      JSON.stringify(drivers.filter((d) => d.driverId.toUpperCase() !== cleanId))
+      JSON.stringify(drivers.filter((d) => d.driverId !== cleanId))
     );
   } catch (err) {
     console.warn("Could not remove driver from local cache:", err);
