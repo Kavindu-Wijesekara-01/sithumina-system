@@ -19,6 +19,10 @@ export function phoneDigits(value: string): string {
 
 export const looksLikePhone = (value: string) => /^\+?[\d\s()-]{9,}$/.test(String(value || "").trim());
 
+/**
+ * IDs ignore capitals: "r1" and "R1" are the same rider. Older hyphenated IDs
+ * (R-10, D-11, ST-OUT-1001) map to their own addresses as before.
+ */
 export function loginEmail(identifier: string): string {
   const raw = String(identifier || "").trim();
   if (looksLikePhone(raw)) return `p${phoneDigits(raw)}@${DOMAIN}`;

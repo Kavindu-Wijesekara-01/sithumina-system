@@ -38,6 +38,8 @@ import {
   deleteDriverFromDb,
 } from "../services/database";
 import { AdminAnalytics, useCollection, useTodayBookings } from "./AdminAnalytics";
+import { EntityAnalytics } from "./EntityAnalytics";
+import { companyLorries, companyRiders } from "../services/trip-metrics";
 import {
   periodRange,
   summarise,
@@ -52,7 +54,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type TabType = "dash" | "riders" | "veh" | "req" | "rev" | "money" | "map" | "settings" | "complaints";
+type TabType = "dash" | "riders" | "veh" | "owners" | "req" | "rev" | "money" | "map" | "settings" | "complaints";
 
 export interface AppBanner {
   id: string;
@@ -178,6 +180,9 @@ const INITIAL_LORRIES: LiveMapLorry[] = [];
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
   const [activeTab, setActiveTab] = useState<TabType>("dash");
+  // Riders and Fleet lorries open on figures; adding and editing is one tap away
+  const [riderView, setRiderView] = useState<"figures" | "manage">("figures");
+  const [lorryView, setLorryView] = useState<"figures" | "manage">("figures");
   const [riders, setRiders] = useState<LocalRider[]>(INITIAL_RIDERS);
   const [vehicles, setVehicles] = useState<LocalVehicle[]>(INITIAL_VEHICLES);
   const [requests, setRequests] = useState<LocalRequest[]>(INITIAL_REQUESTS);
@@ -650,6 +655,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
     return () => unsubscribe();
   }, []);
 
+  const ownerRecords = ledgerOwners.rows as Array<{ id: string; plateNumber?: string }>;
+  const fleetRiders = companyRiders(riders, ownerRecords);
+  const fleetVehicles = companyLorries(vehicles, ownerRecords);
+
   const filteredComplaints = complaints.filter((c) => {
     if (!complaintSearch.trim()) return true;
     const q = complaintSearch.toLowerCase();
@@ -1028,7 +1037,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
             onPress={() => setActiveTab("veh")}
           >
             <Text style={[styles.navText, activeTab === "veh" && styles.navTextActive]}>
-              Vehicles
+              Fleet lorries
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.navItem, activeTab === "owners" && styles.navItemActive]}
+            onPress={() => setActiveTab("owners")}
+          >
+            <Text style={[styles.navText, activeTab === "owners" && styles.navTextActive]}>
+              Outside employees
             </Text>
           </TouchableOpacity>
 
@@ -1300,138 +1318,189 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
         {/* TAB 2: RIDERS */}
         {activeTab === "riders" && (
           <View style={styles.tabSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>{riders.length} Riders</Text>
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={handleOpenAddRider}
-              >
-                <Text style={styles.addBtnText}>+ Add Rider</Text>
-              </TouchableOpacity>
+            <View style={styles.subTabsRow}>
+              {(
+                [
+                  ["figures", "Figures & bookings"],
+                  ["manage", "Manage riders"],
+                ] as const
+              ).map(([id, label]) => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.subTab, riderView === id && styles.subTabActive]}
+                  onPress={() => setRiderView(id)}
+                >
+                  <Text style={[styles.subTabText, riderView === id && styles.subTabTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
-
-            <View style={styles.card}>
-              {riders.length === 0 ? (
-                <View style={styles.emptyStateCard}>
-                  <Text style={styles.emptyLorriesTitle}>No riders registered yet</Text>
-                  <Text style={styles.emptyLorriesSub}>Tap "+ Add Rider" to register a rider</Text>
+            {riderView === "figures" ? (
+              <EntityAnalytics mode="riders" />
+            ) : (
+              <>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>{fleetRiders.length} Riders</Text>
+                  <TouchableOpacity
+                    style={styles.addBtn}
+                    onPress={handleOpenAddRider}
+                  >
+                    <Text style={styles.addBtnText}>+ Add Rider</Text>
+                  </TouchableOpacity>
                 </View>
-              ) : (
-                riders.map((r, i) => (
-                  <View key={r.id || i} style={styles.tableRow}>
-                    <View style={styles.riderAvatar}>
-                      <Text style={styles.riderAvatarText}>{getInitials(r.name)}</Text>
+
+                <View style={styles.card}>
+                  {fleetRiders.length === 0 ? (
+                    <View style={styles.emptyStateCard}>
+                      <Text style={styles.emptyLorriesTitle}>No riders registered yet</Text>
+                      <Text style={styles.emptyLorriesSub}>Tap "+ Add Rider" to register a rider</Text>
                     </View>
-                    <View style={styles.tableCol}>
-                      <Text style={styles.riderName}>{r.name}</Text>
-                      <Text style={styles.riderMeta}>
-                        Phone: {r.phone}
-                      </Text>
-                      <Text style={styles.riderPlate}>ID: {r.id}</Text>
-                    </View>
-                    <View style={{ alignItems: "flex-end", gap: 6 }}>
-                      <View
-                        style={[
-                          styles.statusPill,
-                          r.status === 1 ? styles.statusPillOk : styles.statusPillMuted,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.statusPillText,
-                            r.status === 1 ? styles.statusPillTextOk : styles.statusPillTextMuted,
-                          ]}
-                        >
-                          {r.status === 1 ? "Active" : "Offline"}
-                        </Text>
+                  ) : (
+                    fleetRiders.map((r, i) => (
+                      <View key={r.id || i} style={styles.tableRow}>
+                        <View style={styles.riderAvatar}>
+                          <Text style={styles.riderAvatarText}>{getInitials(r.name)}</Text>
+                        </View>
+                        <View style={styles.tableCol}>
+                          <Text style={styles.riderName}>{r.name}</Text>
+                          <Text style={styles.riderMeta}>
+                            Phone: {r.phone}
+                          </Text>
+                          <Text style={styles.riderPlate}>ID: {r.id}</Text>
+                        </View>
+                        <View style={{ alignItems: "flex-end", gap: 6 }}>
+                          <View
+                            style={[
+                              styles.statusPill,
+                              r.status === 1 ? styles.statusPillOk : styles.statusPillMuted,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.statusPillText,
+                                r.status === 1 ? styles.statusPillTextOk : styles.statusPillTextMuted,
+                              ]}
+                            >
+                              {r.status === 1 ? "Active" : "Offline"}
+                            </Text>
+                          </View>
+                          <View style={{ flexDirection: "row", gap: 6, marginTop: 4 }}>
+                            <TouchableOpacity
+                              style={styles.actionBtnEdit}
+                              onPress={() => handleOpenEditRider(r)}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={styles.actionBtnEditText}>Edit</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.actionBtnDelete}
+                              onPress={() => handleDeleteRider(r.id, r.name)}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
                       </View>
-                      <View style={{ flexDirection: "row", gap: 6, marginTop: 4 }}>
-                        <TouchableOpacity
-                          style={styles.actionBtnEdit}
-                          onPress={() => handleOpenEditRider(r)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.actionBtnEditText}>Edit</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.actionBtnDelete}
-                          onPress={() => handleDeleteRider(r.id, r.name)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.actionBtnDeleteText}>Delete</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  </View>
-                ))
-              )}
-            </View>
+                    ))
+                  )}
+                </View>
+              </>
+            )}
           </View>
         )}
 
         {/* TAB 3: VEHICLES */}
         {activeTab === "veh" && (
           <View style={styles.tabSection}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>{vehicles.length} Vehicles</Text>
-              <TouchableOpacity
-                style={styles.addBtn}
-                onPress={handleOpenAddVehicle}
-              >
-                <Text style={styles.addBtnText}>+ Add Vehicle</Text>
-              </TouchableOpacity>
+            <View style={styles.subTabsRow}>
+              {(
+                [
+                  ["figures", "Figures & bookings"],
+                  ["manage", "Manage lorries"],
+                ] as const
+              ).map(([id, label]) => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.subTab, lorryView === id && styles.subTabActive]}
+                  onPress={() => setLorryView(id)}
+                >
+                  <Text style={[styles.subTabText, lorryView === id && styles.subTabTextActive]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
-
-            <View style={styles.card}>
-              {vehicles.length === 0 ? (
-                <View style={styles.emptyStateCard}>
-                  <Text style={styles.emptyLorriesTitle}>No vehicles added yet</Text>
-                  <Text style={styles.emptyLorriesSub}>Tap "+ Add Vehicle" to add a vehicle</Text>
+            {lorryView === "figures" ? (
+              <EntityAnalytics mode="lorries" />
+            ) : (
+              <>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>{fleetVehicles.length} Lorries</Text>
+                  <TouchableOpacity
+                    style={styles.addBtn}
+                    onPress={handleOpenAddVehicle}
+                  >
+                    <Text style={styles.addBtnText}>+ Add Vehicle</Text>
+                  </TouchableOpacity>
                 </View>
-              ) : (
-                vehicles.map((v, i) => (
-                  <View key={v.plate || i} style={styles.tableRow}>
-                    {v.images && v.images[0] ? (
-                      <Image
-                        source={{ uri: v.images[0] }}
-                        style={{ width: 50, height: 42, borderRadius: 8, marginRight: 10, backgroundColor: "#EAE7DC" }}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={{ width: 50, height: 42, borderRadius: 8, marginRight: 10, backgroundColor: "#EAE7DC", alignItems: "center", justifyContent: "center" }}>
-                      </View>
-                    )}
-                    <View style={styles.tableCol}>
-                      <Text style={styles.vehPlate}>{v.plate}</Text>
-                      <Text style={styles.vehType}>
-                        {v.type} · Max: {v.maxWeight || "3.5 Tons"}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: "#8C877A", marginTop: 1 }}>
-                        {v.capacity}
-                      </Text>
+
+                <View style={styles.card}>
+                  {fleetVehicles.length === 0 ? (
+                    <View style={styles.emptyStateCard}>
+                      <Text style={styles.emptyLorriesTitle}>No vehicles added yet</Text>
+                      <Text style={styles.emptyLorriesSub}>Tap "+ Add Vehicle" to add a vehicle</Text>
                     </View>
-                    <View style={{ alignItems: "flex-end", justifyContent: "center" }}>
-                      <View style={{ flexDirection: "row", gap: 6 }}>
-                        <TouchableOpacity
-                          style={styles.actionBtnEdit}
-                          onPress={() => handleOpenEditVehicle(v)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.actionBtnEditText}>Edit</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.actionBtnDelete}
-                          onPress={() => handleDeleteVehicle(v.plate)}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={styles.actionBtnDeleteText}>Delete</Text>
-                        </TouchableOpacity>
+                  ) : (
+                    fleetVehicles.map((v, i) => (
+                      <View key={v.plate || i} style={styles.tableRow}>
+                        {v.images && v.images[0] ? (
+                          <Image
+                            source={{ uri: v.images[0] }}
+                            style={{ width: 50, height: 42, borderRadius: 8, marginRight: 10, backgroundColor: "#EAE7DC" }}
+                            resizeMode="cover"
+                          />
+                        ) : (
+                          <View style={{ width: 50, height: 42, borderRadius: 8, marginRight: 10, backgroundColor: "#EAE7DC", alignItems: "center", justifyContent: "center" }}>
+                          </View>
+                        )}
+                        <View style={styles.tableCol}>
+                          <Text style={styles.vehPlate}>{v.plate}</Text>
+                          <Text style={styles.vehType}>
+                            {v.type} · Max: {v.maxWeight || "3.5 Tons"}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: "#8C877A", marginTop: 1 }}>
+                            {v.capacity}
+                          </Text>
+                        </View>
+                        <View style={{ alignItems: "flex-end", justifyContent: "center" }}>
+                          <View style={{ flexDirection: "row", gap: 6 }}>
+                            <TouchableOpacity
+                              style={styles.actionBtnEdit}
+                              onPress={() => handleOpenEditVehicle(v)}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={styles.actionBtnEditText}>Edit</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.actionBtnDelete}
+                              onPress={() => handleDeleteVehicle(v.plate)}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={styles.actionBtnDeleteText}>Delete</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
                       </View>
-                    </View>
-                  </View>
-                ))
-              )}
-            </View>
+                    ))
+                  )}
+                </View>
+              </>
+            )}
+          </View>
+        )}
+
+        {/* OUTSIDE EMPLOYEES */}
+        {activeTab === "owners" && (
+          <View style={styles.tabSection}>
+            <EntityAnalytics mode="owners" />
           </View>
         )}
 
