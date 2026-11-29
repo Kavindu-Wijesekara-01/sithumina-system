@@ -7,14 +7,16 @@ import { MIN_PASSWORD_LENGTH, type Role } from "@/lib/auth/identity";
 
 const COPY: Record<Role, { title: string; id: string; help: string }> = {
   admin: { title: "Admin sign in", id: "Admin ID", help: "Head Office staff only." },
-  driver: { title: "Driver and vehicle owner sign in", id: "Driver ID", help: "Your password is issued by the office." },
+  driver: { title: "Driver and vehicle owner sign in", id: "Driver ID", help: "Enter the ID the office gave you. No password is needed." },
   customer: { title: "Customer sign in", id: "Phone number", help: "Sign in to follow your bookings and upload payments." },
 };
 
 const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-gray-900";
 
 export default function SignInForm({ role }: { role: Role }) {
-  const { profile, signIn, logout, loading } = useAuth();
+  const { profile, signIn, signInDriver, logout, loading } = useAuth();
+  // Riders and owners sign in with their ID alone
+  const idOnly = role === "driver";
   const [register, setRegister] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +55,7 @@ export default function SignInForm({ role }: { role: Role }) {
           return;
         }
       }
-      const result = await signIn(identifier, password);
+      const result = idOnly ? await signInDriver(identifier) : await signIn(identifier, password);
       if (!result.ok) setError(result.error || "Could not sign in.");
     } catch {
       setError("No connection. Please try again.");
@@ -94,19 +96,21 @@ export default function SignInForm({ role }: { role: Role }) {
           </span>
         )}
       </label>
-      <label className="flex flex-col gap-1 text-sm text-gray-700">
-        Password
-        <input
-          className={field}
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={register ? "new-password" : "current-password"}
-          minLength={register ? MIN_PASSWORD_LENGTH : undefined}
-          required
-        />
-        {register && <span className="text-xs text-gray-500">At least {MIN_PASSWORD_LENGTH} characters.</span>}
-      </label>
+      {!idOnly && (
+        <label className="flex flex-col gap-1 text-sm text-gray-700">
+          Password
+          <input
+            className={field}
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={register ? "new-password" : "current-password"}
+            minLength={register ? MIN_PASSWORD_LENGTH : undefined}
+            required
+          />
+          {register && <span className="text-xs text-gray-500">At least {MIN_PASSWORD_LENGTH} characters.</span>}
+        </label>
+      )}
       {register && needsProof && (
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           NIC used on your bookings (or a booking ID if you never gave one)

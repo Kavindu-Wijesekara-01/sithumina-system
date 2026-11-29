@@ -296,7 +296,6 @@ export default function RegisterVehiclePage() {
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
                   <span>{locale === "en" ? "National ID Number (NIC)" : "හැඳුනුම්පත් අංකය (ID)"} *</span>
-                  <span className="text-[10px] text-amber-600 font-bold">Employee Login Key</span>
                 </label>
                 <input
                   required

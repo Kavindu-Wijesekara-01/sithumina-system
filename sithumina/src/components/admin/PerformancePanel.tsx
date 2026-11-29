@@ -7,7 +7,7 @@ import { db } from "@/lib/firebase";
 import { PeriodPicker, Stat, type PeriodValue } from "./ui";
 import BookingHistory from "./BookingHistory";
 import OwnerWallet from "./OwnerWallet";
-import DriverPassword from "./DriverPassword";
+import DriverDevice from "./DriverDevice";
 import { useBookingQuery } from "./useBookingQuery";
 import { useEntityBookings } from "./useEntityBookings";
 import { fetchBookingsForPeriod } from "@/lib/booking-feed";
@@ -183,7 +183,7 @@ function Detail({
         </>
       )}
 
-      {mode !== "vehicles" && <DriverPassword key={`password-${item.key}`} driverId={item.key} />}
+      {mode !== "vehicles" && <DriverDevice key={`device-${item.key}`} driverId={item.key} />}
     </div>
   );
 }

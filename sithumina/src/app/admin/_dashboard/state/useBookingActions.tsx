@@ -1307,7 +1307,7 @@ export function useStage2(previous: Stage1) {
         setRiderError(res.error);
         return;
       }
-      showToast(`Rider ${res.data.driverId} registered. Select them to set a sign-in password.`);
+      showToast(`Rider ${res.data.driverId} registered. They sign in on the Driver App with this ID.`);
       setShowRiderModal(false);
     } catch {
       setRiderError("Could not register the rider. Check your connection and try again.");

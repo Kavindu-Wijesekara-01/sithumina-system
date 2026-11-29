@@ -6,11 +6,12 @@
  *  - IDs are case sensitive and are stored and compared exactly as issued.
  *  - Phone, NIC and vehicle are unique across riders and outside owners.
  *  - The assigned vehicle is linked in lorries_registry and lorries.
- *  - Removing a rider also removes their sign-in.
+ *  - Removing a rider also removes their sign-in and device lock.
  */
 import {
   db,
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -183,7 +184,10 @@ export async function saveRider(
   });
 
   // An account left over from an earlier holder of this ID must never work again
-  if (saved.created) await deleteAccount(saved.driverId);
+  if (saved.created) {
+    await deleteAccount(saved.driverId);
+    await deleteDoc(doc(db, "driver_devices", saved.driverId));
+  }
   await unlinkVehicles(saved.driverId, plate);
   return saved;
 }
@@ -224,6 +228,7 @@ export async function removeRider(rawId: string): Promise<void> {
   const held = await getDocs(query(collection(db, KEYS), where("driverId", "==", id)));
   const batch = writeBatch(db);
   batch.delete(doc(db, "drivers", id));
+  batch.delete(doc(db, "driver_devices", id));
   for (const lock of held.docs) batch.delete(doc(db, KEYS, lock.id));
   await batch.commit();
 

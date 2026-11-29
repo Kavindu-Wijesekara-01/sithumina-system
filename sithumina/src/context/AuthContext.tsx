@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { onIdTokenChanged, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
+import { onIdTokenChanged, signInWithCustomToken, signInWithEmailAndPassword, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { loginEmail, type Role } from "@/lib/auth/identity";
 
@@ -22,7 +22,10 @@ interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
+  /** Customers and the Admin: phone or ID with a password. */
   signIn: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Riders and outside owners: the Driver ID alone, on this one device. */
+  signInDriver: (driverId: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -54,6 +57,21 @@ function startServerSession(user: User, authTime: string): Promise<boolean> {
     });
   }
   return session.ready;
+}
+
+const DEVICE_KEY = "sithumina_device_key";
+
+/** A random value that identifies this browser to the device lock. */
+function deviceKey(): string {
+  try {
+    const saved = localStorage.getItem(DEVICE_KEY);
+    if (saved) return saved;
+  } catch {}
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    localStorage.setItem(DEVICE_KEY, key);
+  } catch {}
+  return key;
 }
 
 const endServerSession = () => {
@@ -126,6 +144,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInDriver = async (driverId: string) => {
+    const id = driverId.trim();
+    if (!id) return { ok: false, error: "Enter your Driver or Owner ID." };
+    try {
+      const res = await fetch("/api/auth/driver-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ driverId: id, deviceKey: deviceKey(), platform: "web" }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.token) return { ok: false, error: body.error || "Sign-in failed. Please try again." };
+      const credential = await signInWithCustomToken(auth, body.token);
+      const { authTime } = await credential.user.getIdTokenResult();
+      if (!(await startServerSession(credential.user, authTime))) {
+        await signOut(auth);
+        return { ok: false, error: "Sign-in could not be verified. Please try again." };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "No connection. Please try again." };
+    }
+  };
+
   const logout = async () => {
     await endServerSession();
     await signOut(auth).catch(() => {});
@@ -137,7 +178,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signInDriver, logout }}>{children}</AuthContext.Provider>
   );
 }
 

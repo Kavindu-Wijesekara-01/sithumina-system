@@ -5,7 +5,7 @@ import { AccountError, upsertAccount, disableAccount } from "@/lib/auth/accounts
 import { authorize } from "@/lib/auth/server";
 import { looksLikePhone } from "@/lib/auth/identity";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
-import { ensureDriverRecord } from "@/lib/riders";
+import { LoginError, describeDevice, resetDevice, type DriverDevice } from "@/lib/auth/driver-login";
 import { getBookingsByCustomerPhone, upsertCustomerInStore } from "@/lib/server-store";
 
 function failure(context: string, err: unknown): { success: false; error: string } {
@@ -62,24 +62,27 @@ export async function registerCustomerAccountAction(input: {
   }
 }
 
-/** Admin: create or reset the sign-in of a driver or external owner. */
-export async function setDriverPasswordAction(driverId: string, password: string): Promise<ActionResult<boolean>> {
+/** Admin: which device a driver or external owner's ID is locked to. */
+export async function getDriverDeviceAction(driverId: string): Promise<ActionResult<DriverDevice>> {
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    const id = (driverId || "").trim();
-    // Rebuilds the driver record for outside owners saved without one
-    const driver = await ensureDriverRecord(id);
-    if (!driver) return { success: false, error: "Driver not found." };
-    await upsertAccount({
-      identifier: id,
-      password,
-      displayName: String(driver.name || id),
-      claims: { role: "driver", driverId: id },
-    });
+    return { success: true, data: await describeDevice(driverId || "") };
+  } catch (err) {
+    return failure("getDriverDeviceAction", err);
+  }
+}
+
+/** Admin: sign the current device out and free the ID for a new one. */
+export async function resetDriverDeviceAction(driverId: string): Promise<ActionResult<boolean>> {
+  const auth = await authorize("admin");
+  if (!auth.ok) return auth.denied;
+  try {
+    await resetDevice(driverId || "");
     return { success: true, data: true };
   } catch (err) {
-    return failure("setDriverPasswordAction", err);
+    if (err instanceof LoginError) return { success: false, error: err.message };
+    return failure("resetDriverDeviceAction", err);
   }
 }
 
