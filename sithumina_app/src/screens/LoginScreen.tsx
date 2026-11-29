@@ -11,13 +11,16 @@ import {
   Platform,
   ScrollView,
 } from "react-native";
-import { signIn, type AppSession } from "../services/session";
+import { signInAdmin, signInDriver, type AppSession } from "../services/session";
 
 interface LoginScreenProps {
   onLoginSuccess: (session: AppSession) => void;
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
+  // Riders and owners need only their ID; the Admin also needs a password
+  const [mode, setMode] = useState<"driver" | "admin">("driver");
+  const isAdmin = mode === "admin";
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -25,8 +28,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
   const handleLogin = async () => {
     const trimmed = loginId.trim();
-    if (!trimmed || !password) {
-      setErrorMessage("Enter your ID and password");
+    if (!trimmed || (isAdmin && !password)) {
+      setErrorMessage(isAdmin ? "Enter your ID and password" : "Enter your Driver or Owner ID");
       return;
     }
 
@@ -34,7 +37,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
     setErrorMessage(null);
 
     try {
-      onLoginSuccess(await signIn(trimmed, password));
+      onLoginSuccess(isAdmin ? await signInAdmin(trimmed, password) : await signInDriver(trimmed));
     } catch (err: any) {
       setErrorMessage(err?.message || "Sign-in failed. Please try again.");
     } finally {
@@ -77,11 +80,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
 
           {/* Form Area */}
           <View style={styles.formContainer}>
+            <View style={styles.modeRow}>
+              {(
+                [
+                  ["driver", "Driver / Owner"],
+                  ["admin", "Admin"],
+                ] as const
+              ).map(([id, label]) => (
+                <TouchableOpacity
+                  key={id}
+                  style={[styles.modeButton, mode === id && styles.modeButtonOn]}
+                  onPress={() => {
+                    setMode(id);
+                    setLoginId("");
+                    setPassword("");
+                    setErrorMessage(null);
+                  }}
+                  disabled={loading}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: mode === id }}
+                >
+                  <Text style={[styles.modeText, mode === id && styles.modeTextOn]}>{label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
             {/* Input Field */}
             <View style={styles.inputContainer}>
               <TextInput
                 style={styles.textInput}
-                placeholder="Driver ID or Admin ID"
+                placeholder={isAdmin ? "Admin ID" : "Driver or Owner ID"}
                 placeholderTextColor="#7D5E06"
                 value={loginId}
                 onChangeText={(text) => {
@@ -93,29 +121,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onLoginSuccess }) => {
                 autoCorrect={false}
                 spellCheck={false}
                 editable={!loading}
+                onSubmitEditing={isAdmin ? undefined : handleLogin}
               />
             </View>
 
-            <View style={styles.inputContainer}>
-              <TextInput
-                style={styles.textInput}
-                placeholder="Password"
-                placeholderTextColor="#7D5E06"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                textContentType="password"
-                editable={!loading}
-                onSubmitEditing={handleLogin}
-              />
-            </View>
+            {isAdmin ? (
+              <View style={styles.inputContainer}>
+                <TextInput
+                  style={styles.textInput}
+                  placeholder="Password"
+                  placeholderTextColor="#7D5E06"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    if (errorMessage) setErrorMessage(null);
+                  }}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  textContentType="password"
+                  editable={!loading}
+                  onSubmitEditing={handleLogin}
+                />
+              </View>
+            ) : null}
 
-            <Text style={styles.idHint}>Type your ID exactly as issued, for example r001. Capital letters matter.</Text>
+            <Text style={styles.idHint}>
+              {isAdmin
+                ? "Type your ID exactly as issued. Capital letters matter."
+                : "Type your ID exactly as issued, for example r001. No password is needed."}
+            </Text>
 
             {/* Error Message */}
             {errorMessage && (
@@ -259,7 +294,19 @@ const styles = StyleSheet.create({
   },
 
   /* Error */
-  idHint: { fontSize: 12, color: "#5B4300", textAlign: "center", marginBottom: 8 },
+  idHint: { fontSize: 12, color: "#5B4300", textAlign: "center", marginTop: 10 },
+  modeRow: {
+    flexDirection: "row",
+    gap: 6,
+    padding: 5,
+    borderRadius: 22,
+    backgroundColor: "rgba(230, 155, 0, 0.35)",
+    marginBottom: 14,
+  },
+  modeButton: { flex: 1, paddingVertical: 11, borderRadius: 18, alignItems: "center" },
+  modeButtonOn: { backgroundColor: "#1F1E1B" },
+  modeText: { fontSize: 14, fontWeight: "800", color: "#1F1E1B" },
+  modeTextOn: { color: "#FDB813" },
   errorContainer: {
     marginTop: 10,
     paddingHorizontal: 16,

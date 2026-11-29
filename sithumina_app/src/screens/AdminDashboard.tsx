@@ -727,7 +727,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
     setRiderVehicle("");
     Alert.alert(
       "Rider Added",
-      `${result.driverId} was registered. Set their sign-in password on the web Admin Dashboard before they log in.`
+      `${result.driverId} was registered. They sign in with this ID, and it locks to the first phone used.`
     );
   };
 
