@@ -3,6 +3,7 @@
 /** Primary trips with their return legs nested underneath. */
 import { useState, type ReactNode } from "react";
 import TripDetails from "@/components/TripDetails";
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { formatRs } from "@/lib/commission";
 import { outstandingAmount } from "@/lib/ledger";
 import { tripStage, TRIP_STAGE_LABEL, type TripGroup } from "@/lib/trip-state";
@@ -36,7 +37,10 @@ function TripRow({
           <span className="block font-medium text-gray-900">
             {b.pickupCity} to {b.deliveryCity}
           </span>
-          <span className="block text-xs text-gray-500">{b.customerName}</span>
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+            {b.customerName}
+            <TripDirectionBadge value={b.tripDirection} />
+          </span>
         </span>
         <span className="text-sm">
           <span className="block text-gray-900">{b.assignedDriverName || "No driver"}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { cleanRiderName } from "@/lib/booking-schedule";
 import TripDetails from "@/components/TripDetails";
 import type { Admin } from "../state/useAdminDashboard";
@@ -115,6 +116,10 @@ export default function InspectBookingModal({ admin }: { admin: Admin }) {
                         </div>
                       </div>
                     )}
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-gray-500 font-medium">Trip Type:</span>
+                      <TripDirectionBadge value={inspectBookingModal.tripDirection} />
+                    </div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-gray-500 font-medium">Measured Distance:</span>
                       <span className="font-mono font-bold text-emerald-800 text-right">

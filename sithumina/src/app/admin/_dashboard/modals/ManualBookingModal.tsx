@@ -5,6 +5,7 @@ import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel
 import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
+import { TripDirectionSelect } from "@/components/TripDirection";
 
 export default function ManualBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -124,7 +125,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                         <div>
                           <label className="block text-sm font-medium text-gray-800 mb-1 flex items-center justify-between">
                             <span>ID / NIC Number</span>
-                            <span className="text-xs text-amber-700 font-semibold font-mono">Mandatory</span>
+                            <span className="text-xs text-gray-500 font-medium">Optional</span>
                           </label>
                           <input
                             type="text"
@@ -316,6 +317,11 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                     </div>
                   )}
                 </div>
+                <TripDirectionSelect
+                  name="manual-trip-direction"
+                  value={manualForm.tripDirection}
+                  onChange={(tripDirection) => setManualForm((p) => ({ ...p, tripDirection }))}
+                />
                 {/* Date + Time Duration Allocation */}
                 <div className="p-4 rounded-md bg-gray-50 border border-gray-200 flex flex-col gap-3">
                   <div>

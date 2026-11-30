@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getAllStoredComplaints } from "@/lib/server-store";
 import { db } from "@/lib/fs-server";
 import { collection, getDocs, doc, deleteDoc } from "@/lib/fs-server";
+import { tripDirectionOf } from "@/lib/trip-direction";
 
 export async function GET() {
   const auth = await authorize("admin");
@@ -25,6 +26,7 @@ export async function GET() {
           vehicleType: String(data.vehicleType || "Lorry"),
           quotedAmount: typeof data.quotedAmount === "number" ? data.quotedAmount : (Number(data.quotedAmount || data.amount) || undefined),
           distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
+          tripDirection: tripDirectionOf(data.tripDirection),
           reason: String(data.reason || "Booking deleted by admin"),
           deletedAt: Number(data.deletedAt) || (data.deletedAt ? new Date(data.deletedAt).getTime() : Date.now()),
           deletedBy: data.deletedBy ? String(data.deletedBy) : undefined,

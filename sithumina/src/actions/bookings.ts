@@ -27,6 +27,7 @@ import { closeDispatchesForBooking } from "@/lib/dispatch-sync";
 import { performTripAction, planTrip, refreshVehicleTripState, TripError } from "@/lib/trip-workflow";
 import { isActiveTrip, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { sendDispatchPush } from "@/lib/push";
+import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
 import { outstandingAmount, todayYmd } from "@/lib/ledger";
 import { resolveLocationCoordinates } from "@/lib/sri-lanka-routes";
@@ -311,6 +312,7 @@ async function syncBookingDispatchDoc(
       dropoffPinned: Boolean(cloud.dropoffPinned),
       tripRole,
       parentBookingId,
+      tripDirection: tripDirectionOf(booking.tripDirection),
       distanceKm: booking.distanceKm ?? null,
       deliveryCity: booking.deliveryCity,
       deliveryLat: cloud.deliveryLat ?? booking.deliveryLat ?? dropGuess?.[0] ?? null,
@@ -375,6 +377,7 @@ async function syncBookingDispatchDoc(
       if (d.id !== dispatchDocId) {
         const legacyUpdates: Record<string, any> = {
           status: targetDispatchStatus,
+          tripDirection: tripDirectionOf(booking.tripDirection),
           updatedAt: Date.now(),
         };
         if (effectiveLorryId) legacyUpdates.riderId = effectiveLorryId;
@@ -388,6 +391,12 @@ async function syncBookingDispatchDoc(
   } catch {
     // non-blocking
   }
+}
+
+/** Update the trip type on a booking's dispatch, if it has one. */
+async function copyTripDirectionToDispatch(bookingId: string, tripDirection: TripDirection): Promise<void> {
+  const ref = doc(db, "dispatches", `dispatch-${bookingId}`);
+  if ((await getDoc(ref)).exists()) await updateDoc(ref, { tripDirection });
 }
 
 /** Run one targeted booking query. */
@@ -548,6 +557,7 @@ export async function createBookingAction(
       deliveryLng: input.deliveryLng,
       customerIdNumber: input.customerIdNumber?.trim(),
       distanceKm: input.distanceKm !== undefined && !Number.isNaN(Number(input.distanceKm)) ? Number(input.distanceKm) : undefined,
+      tripDirection: tripDirectionOf(input.tripDirection),
       date,
       dates: resolvedDates,
       startTime: cleanStartTime || undefined,
@@ -637,6 +647,7 @@ export async function createBookingAction(
         paymentSlipStatus: booking.paymentSlipStatus || "none",
         customerIdNumber: booking.customerIdNumber || "",
         distanceKm: booking.distanceKm ?? null,
+        tripDirection: tripDirectionOf(booking.tripDirection),
         createdAt: booking.createdAt,
         updatedAt: booking.updatedAt,
       };
@@ -1444,6 +1455,7 @@ export async function editBookingAction(
     startTime?: string;
     endTime?: string;
     distanceKm?: number;
+    tripDirection?: TripDirection;
     pickupCity?: string;
     deliveryCity?: string;
     quotedAmount?: number;
@@ -1490,6 +1502,7 @@ export async function editBookingAction(
       ...Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined)),
       updatedAt: Date.now(),
     };
+    if (changes.tripDirection !== undefined) changes.tripDirection = tripDirectionOf(changes.tripDirection);
     // A renamed place invalidates its old map pin
     if (updates.pickupCity && updates.pickupCity !== before.pickupCity) {
       Object.assign(changes, { pickupLat: null, pickupLng: null, pickupPinned: false });
@@ -1513,6 +1526,8 @@ export async function editBookingAction(
     await Promise.all([
       // The driver's job shows the new route, vehicle, driver and fare at once
       syncBookingDispatchDoc(updated, updated.status)
+        // A finished job is not rewritten above, but its trip type can still be corrected
+        .then(() => (changes.tripDirection ? copyTripDirectionToDispatch(cleanId, changes.tripDirection) : undefined))
         .catch((e) => console.warn("Dispatch sync warning:", e)),
       // A changed fare or vehicle posts the commission difference
       settleCommissionSafely(cleanId),
@@ -1613,6 +1628,7 @@ export async function ringDriverAction(
           pickupCity: booking.pickupCity,
           deliveryCity: booking.deliveryCity,
           tripRole: plan.role,
+          tripDirection: booking.tripDirection,
         })) > 0;
     } catch (e) {
       console.warn("Dispatch push notification failed:", e);

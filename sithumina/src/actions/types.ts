@@ -3,6 +3,7 @@ import type {
   BookingStatusValue,
   PaymentSlipStatus,
 } from "@/lib/server-store";
+import type { TripDirection } from "@/lib/trip-direction";
 
 export type ActionResult<T = unknown> =
   | { success: true; data: T; message?: string }
@@ -21,6 +22,7 @@ export interface BookingActionInput {
   customerName?: string;
   customerIdNumber?: string;
   distanceKm?: number;
+  tripDirection?: TripDirection;
   weight?: string;
   notes?: string;
   assignedPlate?: string;

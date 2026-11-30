@@ -2,6 +2,7 @@ import { collection, doc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, onSnaps
 import { db } from "./firebase";
 import { Lorry, LorryStatus } from "./mock-lorries";
 import { StoredBooking } from "./server-store";
+import type { TripDirection } from "./trip-direction";
 import {
   createBookingAction,
   trackBookingAction,
@@ -368,6 +369,7 @@ export interface Booking {
   trackingId: string;
   pickup: string;
   destination: string;
+  tripDirection?: TripDirection;
   vehicleType: string;
   weight?: string;
   date: string;
@@ -397,6 +399,7 @@ export async function createBooking(
     const res = await createBookingAction({
       pickup: input.pickup,
       destination: input.destination,
+      tripDirection: input.tripDirection,
       vehicleType: input.vehicleType,
       weight: input.weight,
       date: input.date,

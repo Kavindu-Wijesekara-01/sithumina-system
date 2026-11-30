@@ -23,6 +23,8 @@ import {
 import { Lorry } from "@/lib/mock-lorries";
 import EmployeePortal from "@/components/EmployeePortal";
 import TripDetails from "@/components/TripDetails";
+import { TripDirectionBadge } from "@/components/TripDirection";
+import { tripDirectionLabel } from "@/lib/trip-direction";
 import { isActiveTrip, tripFields } from "@/lib/trip-state";
 
 type BookingFilterTab = "all" | "pending" | "approved" | "completed" | "cancelled";
@@ -1472,6 +1474,7 @@ export default function CustomerPortalPage() {
                             <span className="font-bold text-[var(--ink)]">
                               {b.pickupCity} → {b.deliveryCity}
                             </span>
+                            <TripDirectionBadge value={b.tripDirection} />
                             {resolvedDates.length > 0 && (
                               <span className="font-mono text-xs text-[#5B4300] bg-[var(--y3)] px-2 py-0.5 rounded border border-[var(--y2)]">
                                 {resolvedDates[0]}
@@ -1631,36 +1634,37 @@ export default function CustomerPortalPage() {
                               </div>
                             </div>
 
-                            {/* Cargo & Spec Chips */}
-                            {(b.cargoNature || b.cargoWeight || Number(b.helpersCount) > 0 || b.packageDetails || b.distanceKm) && (
-                              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mut)]">
-                                {b.distanceKm && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 font-bold text-blue-900 font-mono">
-                                    {locale === "en" ? "Distance:" : "දුර:"} {b.distanceKm} km
-                                  </span>
-                                )}
-                                {b.cargoNature && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
-                                    {locale === "en" ? "Goods:" : "භාණ්ඩ:"} {b.cargoNature}
-                                  </span>
-                                )}
-                                {b.cargoWeight && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
-                                    {locale === "en" ? "Weight:" : "බර:"} {b.cargoWeight}
-                                  </span>
-                                )}
-                                {Number(b.helpersCount) > 0 && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
-                                    {locale === "en" ? "Helpers:" : "සහායකයින්:"} {b.helpersCount}
-                                  </span>
-                                )}
-                                {b.packageDetails && (
-                                  <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
-                                    {b.packageDetails}
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            {/* Trip type, cargo & spec chips */}
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mut)]">
+                              <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
+                                {locale === "en" ? "Trip Type:" : "ගමන් වර්ගය:"} {tripDirectionLabel(b.tripDirection)}
+                              </span>
+                              {b.distanceKm && (
+                                <span className="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 font-bold text-blue-900 font-mono">
+                                  {locale === "en" ? "Distance:" : "දුර:"} {b.distanceKm} km
+                                </span>
+                              )}
+                              {b.cargoNature && (
+                                <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
+                                  {locale === "en" ? "Goods:" : "භාණ්ඩ:"} {b.cargoNature}
+                                </span>
+                              )}
+                              {b.cargoWeight && (
+                                <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
+                                  {locale === "en" ? "Weight:" : "බර:"} {b.cargoWeight}
+                                </span>
+                              )}
+                              {Number(b.helpersCount) > 0 && (
+                                <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] font-semibold text-[var(--ink)]">
+                                  {locale === "en" ? "Helpers:" : "සහායකයින්:"} {b.helpersCount}
+                                </span>
+                              )}
+                              {b.packageDetails && (
+                                <span className="px-2.5 py-1 rounded-lg bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)]">
+                                  {b.packageDetails}
+                                </span>
+                              )}
+                            </div>
 
                             {/* STAGE-SPECIFIC LIVE STATUS BOXES */}
                             {b.status === "pending" && (

@@ -4,6 +4,7 @@
 import { formatRs } from "@/lib/commission";
 import { tripStage, TRIP_STAGE_LABEL } from "@/lib/trip-state";
 import { paymentEntries, outstandingAmount } from "@/lib/ledger";
+import { tripDirectionLabel } from "@/lib/trip-direction";
 import type { StoredBooking } from "@/lib/server-store";
 
 const when = (ts?: number) =>
@@ -52,6 +53,7 @@ export default function TripDetails({
     ["Pickup", b.pickupCity || "—"],
     ["Scheduled date", b.date || "—"],
     ["Drop-off", b.deliveryCity || "—"],
+    ["Trip type", tripDirectionLabel(b.tripDirection)],
     ["Trip started", when(b.rideStartedAt)],
     ["Loaded", when(b.loadedAt)],
     ["Trip ended", when(b.rideEndedAt)],

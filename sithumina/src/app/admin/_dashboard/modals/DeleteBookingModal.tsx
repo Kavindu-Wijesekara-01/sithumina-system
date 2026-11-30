@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function DeleteBookingModal({ admin }: { admin: Admin }) {
@@ -42,6 +43,7 @@ export default function DeleteBookingModal({ admin }: { admin: Admin }) {
                   </span>
                   <span className="font-semibold text-gray-800">
                     {deleteBookingModal.booking.pickupCity} → {deleteBookingModal.booking.deliveryCity}
+                    <TripDirectionBadge value={deleteBookingModal.booking.tripDirection} className="ml-2" />
                   </span>
                 </div>
                 <div className="text-gray-700 flex flex-wrap items-center gap-2">

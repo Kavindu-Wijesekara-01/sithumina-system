@@ -12,6 +12,7 @@ import { subscribeFleetVehicles, subscribeAdminDrivers, AdminDriverRecord } from
 import { Lorry } from "@/lib/mock-lorries";
 import { updateBookingStatusAction, editBookingAction, deleteBookingAction, getAllComplaintsAction, getAllBookingsAction, getAllRegistrationsAction, getAllInquiriesAction, getCustomersAction, getAllOutsideEmployeesAction, registerOutsideEmployeeManuallyAction, getAllTopupSlipsAction, OutsideEmployeeRecord, TopupSlipRecord } from "@/actions";
 import { tripFields } from "@/lib/trip-state";
+import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { todayYmd, withExternalOwners } from "@/lib/ledger";
 import { subscribeBookingFeed, type BookingFeed } from "@/lib/booking-feed";
 import { AssignModalState, BookingStatus, CARGO_NATURE_OPTIONS, LorryFormState, ManualBookingForm, NavSection, RevenueTimeFilter, RiderFormState, ScheduleDraft, StatusFilter, VEHICLE_TYPE_OPTIONS, getSriLankaDateStr } from "../shared";
@@ -197,6 +198,7 @@ export function useStage1() {
     pickupCity: "",
     deliveryCity: "",
     distanceKm: "",
+    tripDirection: "one_way",
     date: todayYmd(),
     startTime: "08:00",
     endTime: "12:00",
@@ -327,6 +329,7 @@ export function useStage1() {
     startTime: string;
     endTime: string;
     distanceKm: string;
+    tripDirection: TripDirection;
     pickupCity: string;
     deliveryCity: string;
     quotedAmount: string;
@@ -355,6 +358,7 @@ export function useStage1() {
       startTime: b.startTime || "08:00",
       endTime: b.endTime || "17:00",
       distanceKm: b.distanceKm ? String(b.distanceKm) : "",
+      tripDirection: tripDirectionOf(b.tripDirection),
       pickupCity: b.pickupCity || "",
       deliveryCity: b.deliveryCity || "",
       quotedAmount: b.quotedAmount ? String(b.quotedAmount) : "",
@@ -381,6 +385,7 @@ export function useStage1() {
       startTime,
       endTime,
       distanceKm,
+      tripDirection,
       pickupCity,
       deliveryCity,
       quotedAmount,
@@ -435,6 +440,7 @@ export function useStage1() {
         startTime: scheduleCheck.startTime,
         endTime: scheduleCheck.endTime,
         distanceKm: distNum,
+        tripDirection,
         pickupCity: pickupCity.trim(),
         deliveryCity: deliveryCity.trim(),
         quotedAmount: amountNum || undefined,
@@ -537,6 +543,7 @@ export function useStage1() {
       pickupCity: "",
       deliveryCity: "",
       distanceKm: "",
+      tripDirection: "one_way",
       date: todayYmd(),
       startTime: "08:00",
       endTime: "12:00",
@@ -780,6 +787,7 @@ export function useStage1() {
             vehicleType: String(data.vehicleType || "Lorry"),
             quotedAmount: typeof data.quotedAmount === "number" ? data.quotedAmount : (Number(data.quotedAmount || data.amount) || undefined),
             distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
+            tripDirection: tripDirectionOf(data.tripDirection),
             reason: String(data.reason || "Booking deleted by admin"),
             deletedAt: Number(data.deletedAt) || (data.deletedAt ? new Date(data.deletedAt).getTime() : Date.now()),
             deletedBy: data.deletedBy ? String(data.deletedBy) : undefined,
@@ -1384,6 +1392,7 @@ export function useStage1() {
           vehicleType: booking.vehicleType || "Lorry",
           quotedAmount: typeof booking.quotedAmount === "number" ? booking.quotedAmount : undefined,
           distanceKm: booking.distanceKm,
+          tripDirection: tripDirectionOf(booking.tripDirection),
           reason: cleanReason,
           deletedAt: Date.now(),
           deletedBy: "Admin",

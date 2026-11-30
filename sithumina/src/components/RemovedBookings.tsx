@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { getMyBookingNoticesAction } from "@/actions/bookings";
 import type { BookingNotice } from "@/lib/cancellations";
+import { tripDirectionLabel } from "@/lib/trip-direction";
 
 export default function RemovedBookings({
   signedIn,
@@ -47,6 +48,7 @@ export default function RemovedBookings({
             <span className="font-mono font-semibold">{n.bookingId}</span>
             {n.pickupCity ? ` · ${n.pickupCity} ➔ ${n.deliveryCity}` : ""}
             {n.date ? ` · ${n.date}` : ""}
+            {` · ${tripDirectionLabel(n.tripDirection)}`}
             <span className="mt-0.5 block font-semibold">
               {locale === "en" ? "Reason: " : "හේතුව: "}
               {n.reason}

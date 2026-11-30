@@ -4,6 +4,7 @@ import { StoredBooking, BookingStatusValue } from "@/lib/server-store";
 import { getSriLankaTimestampForDateTime, parseTimeToMinutes } from "@/lib/booking-schedule";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
 import { getDistanceFromLatLonInKm } from "@/lib/geo-utils";
+import type { TripDirection } from "@/lib/trip-direction";
 
 export function stripSinhalaText(val?: string | null): string {
   if (!val || typeof val !== "string") return "";
@@ -88,6 +89,7 @@ export interface ManualBookingForm {
   pickupCity: string;
   deliveryCity: string;
   distanceKm: string;
+  tripDirection: TripDirection;
   date: string;
   endDate?: string;
   isMultiDate?: boolean;

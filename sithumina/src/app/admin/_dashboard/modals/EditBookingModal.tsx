@@ -3,6 +3,7 @@
 import { normalizePlate } from "@/lib/phone-utils";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
+import { TripDirectionSelect } from "@/components/TripDirection";
 
 export default function EditBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -63,6 +64,11 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
                   />
                 </div>
               </div>
+              <TripDirectionSelect
+                name="edit-trip-direction"
+                value={editingBookingModal.tripDirection}
+                onChange={(tripDirection) => setEditingBookingModal((p) => p ? { ...p, tripDirection } : null)}
+              />
               {/* Distance in KM (Required) & Dates */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>

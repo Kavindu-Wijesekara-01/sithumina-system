@@ -836,17 +836,12 @@ export function useStage2(previous: Stage1) {
       showToast("Please enter the customer's full name to register this number.", "error");
       return;
     }
-    const cleanIdNumber = manualForm.customerIdNumber.trim();
-    if (!cleanIdNumber) {
-      showToast("Customer NIC / ID number is mandatory for registration.", "error");
-      return;
-    }
     setManualRegisteringClient(true);
     try {
       const regRes = await registerCustomerAction({
         phone: manualForm.customerPhone.trim(),
         name: cleanName,
-        idNumber: cleanIdNumber,
+        idNumber: manualForm.customerIdNumber.trim() || undefined,
         city: manualForm.pickupCity.trim() || undefined,
       });
       if (regRes.success) {
@@ -1044,6 +1039,7 @@ export function useStage2(previous: Stage1) {
         pickup: manualForm.pickupCity.trim(),
         destination: manualForm.deliveryCity.trim(),
         distanceKm: parsedDistance,
+        tripDirection: manualForm.tripDirection,
         date: scheduleCheck.startDate,
         dates: scheduleCheck.dates,
         endDate: scheduleCheck.endDate,
@@ -1138,6 +1134,7 @@ export function useStage2(previous: Stage1) {
           pickupCity: "",
           deliveryCity: "",
           distanceKm: "",
+          tripDirection: "one_way",
           date: todayStr,
           endDate: todayStr,
           isMultiDate: false,

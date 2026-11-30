@@ -4,6 +4,7 @@
  */
 import { db } from "@/lib/fs-server";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "@/lib/fs-server";
+import { tripDirectionLabel } from "@/lib/trip-direction";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
@@ -14,6 +15,7 @@ export async function sendDispatchPush(dispatch: {
   pickupCity?: string;
   deliveryCity?: string;
   tripRole?: string;
+  tripDirection?: string;
 }): Promise<number> {
   const tokens = new Set<string>();
   const driverId = String(dispatch.driverId || "").trim();
@@ -40,7 +42,7 @@ export async function sendDispatchPush(dispatch: {
       Array.from(tokens).map((to) => ({
         to,
         title: isReturn ? "↩ New RETURN booking" : "New booking",
-        body: `${dispatch.pickupCity || "Pickup"} → ${dispatch.deliveryCity || "Drop-off"}`,
+        body: `${dispatch.pickupCity || "Pickup"} → ${dispatch.deliveryCity || "Drop-off"} (${tripDirectionLabel(dispatch.tripDirection)})`,
         data: { dispatchId: dispatch.id },
         priority: "high",
         channelId: "dispatch",

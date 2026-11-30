@@ -10,6 +10,7 @@
 import { db, collection, deleteDoc, doc, getDocs, query, setDoc, where } from "@/lib/fs-server";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import type { StoredBooking, StoredComplaint } from "@/lib/server-store";
+import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 
 const NOTICES = "booking_notices";
 
@@ -24,6 +25,7 @@ export interface BookingNotice {
   deliveryCity: string;
   date: string;
   vehicleType: string;
+  tripDirection?: TripDirection;
   at: number;
 }
 
@@ -42,6 +44,7 @@ export async function recordCancellation(
     deliveryCity: booking?.deliveryCity || "",
     date: booking?.date || "",
     vehicleType: booking?.vehicleType || "",
+    tripDirection: tripDirectionOf(booking?.tripDirection),
   };
   const complaint: StoredComplaint = {
     id,

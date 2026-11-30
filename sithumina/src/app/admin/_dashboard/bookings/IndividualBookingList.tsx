@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
@@ -263,6 +264,7 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                             </div>
                             <div className="font-semibold text-gray-900 mt-0.5">
                               {b.pickupCity} → {b.deliveryCity}
+                              <TripDirectionBadge value={b.tripDirection} className="ml-2" />
                             </div>
                           </div>
                           <div>
@@ -374,6 +376,8 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                                       </span>
                                     ) : null}
                                   </dd>
+                                  <dt className="text-gray-500">Trip Type</dt>
+                                  <dd><TripDirectionBadge value={b.tripDirection} /></dd>
                                   <dt className="text-gray-500">Trip Date(s)</dt>
                                   <dd className="font-medium text-gray-900">{bookedDatesDisplay}</dd>
                                   <dt className="text-gray-500">Lorry</dt>

@@ -3,6 +3,7 @@
  *
  * A vehicle runs ONE primary trip plus any number of attached return legs.
  */
+import { tripDirectionOf } from "./trip-direction";
 
 export type TripRole = "primary" | "return";
 
@@ -78,6 +79,7 @@ export const TRIP_STAGE_LABEL: Record<TripStage, { en: string; si: string }> = {
 export function tripFields(data: Record<string, any>) {
   const num = (v: unknown) => (Number(v) > 0 ? Number(v) : undefined);
   return {
+    tripDirection: tripDirectionOf(data.tripDirection),
     tripRole: (data.tripRole === "return" || data.tripRole === "primary" ? data.tripRole : undefined) as
       | TripRole
       | undefined,

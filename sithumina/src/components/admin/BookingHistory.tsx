@@ -3,6 +3,7 @@
 /** Completed and pending bookings of one rider, lorry or owner, in two tabs. */
 import { Fragment, useState } from "react";
 import TripDetails from "@/components/TripDetails";
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { formatRs } from "@/lib/commission";
 import { outstandingAmount } from "@/lib/ledger";
 import { bookingStatusLabel, expectedCommission, reportDay, scheduledDays, tripDistance } from "@/lib/trip-metrics";
@@ -110,6 +111,7 @@ export default function BookingHistory({
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dayLabel(b)}</td>
                       <td className="px-3 py-2 min-w-[10rem]">
                         {b.pickupCity || "?"} to {b.deliveryCity || "?"}
+                        <TripDirectionBadge value={b.tripDirection} className="ml-2" />
                       </td>
                       {showRider && <td className="px-3 py-2">{b.assignedDriverName || b.assignedDriverId || "Not assigned"}</td>}
                       <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">

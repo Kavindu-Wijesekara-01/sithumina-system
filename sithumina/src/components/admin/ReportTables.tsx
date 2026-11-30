@@ -1,5 +1,6 @@
 /** The summary breakdown and one-line-per-hire tables of the Reports tab. */
 import { formatRs } from "@/lib/commission";
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { HIRE_STATUS_LABEL, reportTotals, type BreakdownLine, type HireRow, type HireStatus } from "@/lib/booking-report";
 
 export const km = (value: number) => `${value.toLocaleString("en-US")} km`;
@@ -41,6 +42,7 @@ export function HireTable({ rows, all, showCommission }: { rows: HireRow[]; all:
           <th className={`${cell} font-semibold`}>Customer</th>
           <th className={`${cell} font-semibold`}>Phone</th>
           <th className={`${cell} font-semibold`}>Route</th>
+          <th className={`${cell} font-semibold`}>Trip</th>
           <th className={`${number} font-semibold`}>Distance</th>
           <th className={`${cell} font-semibold`}>Rider / Owner</th>
           <th className={`${cell} font-semibold`}>Vehicle</th>
@@ -67,6 +69,9 @@ export function HireTable({ rows, all, showCommission }: { rows: HireRow[]; all:
               <span className="block max-w-[11rem] truncate" title={`${r.pickup} to ${r.delivery}`}>
                 {r.pickup || "?"} &rarr; {r.delivery || "?"}
               </span>
+            </td>
+            <td className={cell}>
+              <TripDirectionBadge value={r.tripDirection} className="!text-[11px]" />
             </td>
             <td
               className={number}
@@ -113,7 +118,7 @@ export function HireTable({ rows, all, showCommission }: { rows: HireRow[]; all:
       </tbody>
       <tfoot>
         <tr data-testid="hire-total" className="border-t-2 border-gray-400 bg-gray-50 font-bold">
-          <td className={`${cell} border-l-4 border-l-transparent`} colSpan={5}>
+          <td className={`${cell} border-l-4 border-l-transparent`} colSpan={6}>
             Total · {t.hires} {t.hires === 1 ? "hire" : "hires"}
           </td>
           <td className={number}>{km(t.km)}</td>

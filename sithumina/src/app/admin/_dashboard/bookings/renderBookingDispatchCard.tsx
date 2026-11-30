@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import React from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePlate } from "@/lib/phone-utils";
@@ -433,6 +434,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
               <span className="font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 text-xs">
                 {distanceDisplay}
               </span>
+              <TripDirectionBadge value={b.tripDirection} />
             </div>
           </div>
           <div>
@@ -542,6 +544,8 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
                       </dd>
                     </>
                   )}
+                  <dt className="text-gray-500">Trip Type</dt>
+                  <dd><TripDirectionBadge value={b.tripDirection} /></dd>
                   <dt className="text-gray-500">KM Tracking</dt>
                   <dd className="flex flex-col gap-1.5">
                     <div className="flex items-center gap-2 flex-wrap">

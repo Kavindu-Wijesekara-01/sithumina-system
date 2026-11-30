@@ -23,6 +23,7 @@ import { syncHireCommission } from "@/lib/outside-owners";
 import { refreshVehicleTripState } from "@/lib/trip-workflow";
 import { tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { todayYmd } from "@/lib/ledger";
+import { tripDirectionOf } from "@/lib/trip-direction";
 import { collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc, query, where } from "@/lib/fs-server";
 
 function isRealDriverName(val: unknown): string {
@@ -260,6 +261,7 @@ export async function POST(request: Request) {
     const booking = await createBookingInStore({
       customerName: resolvedName,
       customerPhone,
+      tripDirection: tripDirectionOf(body.tripDirection),
       pickupCity,
       deliveryCity,
       pickupLat: body.pickupLat,

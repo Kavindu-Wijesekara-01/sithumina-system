@@ -18,6 +18,7 @@ import { normalizePhoneNumber, phonesMatch, getCanonicalCustomerId } from "@/lib
 import { createWithSequentialId } from "@/lib/sequence";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
 import { todayYmd } from "@/lib/ledger";
+import type { TripDirection } from "@/lib/trip-direction";
 
 
 export interface StoredDriver {
@@ -132,6 +133,8 @@ export interface StoredBooking {
   externalOwnerId?: string;
   tripRole?: "primary" | "return";
   parentBookingId?: string;
+  /** Missing on older bookings, which count as one way. */
+  tripDirection?: TripDirection;
   ringAt?: number;
   cancelReason?: string;
   cancelledAt?: number;
@@ -301,6 +304,7 @@ export interface StoredComplaint {
   vehicleType?: string;
   quotedAmount?: number;
   distanceKm?: number;
+  tripDirection?: TripDirection;
   reason: string;
   deletedAt: number;
   deletedBy?: string;
@@ -598,6 +602,7 @@ export async function createBookingInStore(
   customerWhatsapp?: string;
   customerIdNumber?: string;
   distanceKm?: number;
+  tripDirection?: TripDirection;
   pickupCity: string;
   deliveryCity: string;
   pickupLat?: number;

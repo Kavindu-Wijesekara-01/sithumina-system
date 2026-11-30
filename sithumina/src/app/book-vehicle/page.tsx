@@ -13,6 +13,8 @@ import {
   trackBookingAction,
 } from "@/actions";
 import LocationPicker, { type Pin } from "@/components/LocationPicker";
+import { TripDirectionBadge, TripDirectionSelect } from "@/components/TripDirection";
+import type { TripDirection } from "@/lib/trip-direction";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import { findNearestSriLankanCity, getDistanceFromLatLonInKm } from "@/lib/geo-utils";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
@@ -400,6 +402,7 @@ function BookVehicleContent() {
   const [form, setForm] = useState<{
     pickup: string;
     destination: string;
+    tripDirection: TripDirection;
     date: string;
     dates: string[];
     phone: string;
@@ -413,6 +416,7 @@ function BookVehicleContent() {
   }>({
     pickup: "",
     destination: "",
+    tripDirection: "one_way",
     date: "",
     dates: [],
     phone: profile?.phone || "",
@@ -584,6 +588,7 @@ function BookVehicleContent() {
       const res = await createBookingAction({
         pickup: form.pickup,
         destination: form.destination,
+        tripDirection: form.tripDirection,
         vehicleType: selectedVehicle.vehicleType || "14ft Lorry",
         date: primaryDate,
         dates: allSelectedDates,
@@ -664,6 +669,7 @@ function BookVehicleContent() {
           trackingId: b.id,
           pickup: b.pickupCity,
           destination: b.deliveryCity,
+          tripDirection: b.tripDirection,
           vehicleType: b.vehicleType,
           date: b.date,
           phone: b.customerPhone,
@@ -1306,6 +1312,13 @@ function BookVehicleContent() {
                 locale={locale}
               />
             </div>
+
+            <TripDirectionSelect
+              name="vehicle-trip-direction"
+              value={form.tripDirection}
+              onChange={(tripDirection) => setForm((prev) => ({ ...prev, tripDirection }))}
+              locale={locale}
+            />
           </div>
 
           {/* Simple Booking Date Input (No calendar or date locking — Admin allocates exact time & rider on review) */}
@@ -1466,7 +1479,7 @@ function BookVehicleContent() {
                   onChange={(e) => setForm({ ...form, daysNeeded: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[#26231B]"
                 >
-                  <option value="1">{locale === "en" ? "1 Day (Single Trip)" : "දින 1යි (තනි ගමන)"}</option>
+                  <option value="1">{locale === "en" ? "1 Day" : "දින 1යි"}</option>
                   <option value="2">{locale === "en" ? "2 Days" : "දින 2ක්"}</option>
                   <option value="3">{locale === "en" ? "3 Days" : "දින 3ක්"}</option>
                   <option value="4">{locale === "en" ? "4 Days" : "දින 4ක්"}</option>
@@ -1590,6 +1603,7 @@ function BookVehicleContent() {
                 setForm({
                   pickup: "",
                   destination: "",
+                  tripDirection: "one_way",
                   date: "",
                   dates: [],
                   phone: profile?.phone || "",
@@ -1690,6 +1704,7 @@ function BookVehicleContent() {
                     </div>
                     <div className="text-xs text-[var(--mut)]">
                       <span>{res.pickup} → {res.destination}</span>
+                      <TripDirectionBadge value={res.tripDirection} className="ml-2" />
                       <span className="ml-3 font-semibold">Date: {res.date}</span>
                     </div>
                   </div>

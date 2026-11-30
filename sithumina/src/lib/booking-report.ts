@@ -19,10 +19,12 @@ import {
   tripFinishedAt,
 } from "./ledger";
 import { bookingsForEntity, tripDistance, type DayRange, type Distance, type MetricBooking } from "./trip-metrics";
+import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "./trip-direction";
 
 export interface ReportBooking extends MetricBooking {
   customerName?: string;
   customerPhone?: string;
+  tripDirection?: string;
 }
 
 export interface ReportDriver {
@@ -91,6 +93,7 @@ export interface HireRow {
   customerPhone: string;
   pickup: string;
   delivery: string;
+  tripDirection: TripDirection;
   distance: Distance;
   /** The company rider, or the outside owner of an external hire. */
   personKey: string;
@@ -170,6 +173,7 @@ export function hireRow(
     customerPhone: b.customerPhone || "",
     pickup: b.pickupCity || "",
     delivery: b.deliveryCity || "",
+    tripDirection: tripDirectionOf(b.tripDirection),
     distance: tripDistance(b),
     personKey: person.key,
     personName: person.name,
@@ -330,7 +334,7 @@ const timeInSriLanka = (ts: number) =>
 export function reportCsv(rows: HireRow[]): string {
   const headings = [
     "Booking ID", "Date", "Ended (Sri Lanka time)", "Customer Name", "Customer Phone", "Pickup", "Destination",
-    "Distance (km)", "Distance Basis", "Rider / Outside Owner", "Rider / Owner ID", "Vehicle Plate", "Hire Type",
+    "Trip Type", "Distance (km)", "Distance Basis", "Rider / Outside Owner", "Rider / Owner ID", "Vehicle Plate", "Hire Type",
     "Total Fare (Rs)", "Paid (Rs)", "Pending (Rs)", "Collected by Owner (Rs)", "20% Commission Charged (Rs)", "Status",
   ];
   const basis = { recorded: "Recorded", estimated: "Estimated from route", none: "Not available" } as const;
@@ -342,6 +346,7 @@ export function reportCsv(rows: HireRow[]): string {
     r.customerPhone,
     r.pickup,
     r.delivery,
+    tripDirectionLabel(r.tripDirection),
     r.distance.source === "none" ? "" : r.distance.km,
     basis[r.distance.source],
     r.personName,
@@ -357,7 +362,7 @@ export function reportCsv(rows: HireRow[]): string {
   ]);
   const t = reportTotals(rows);
   const total = [
-    "TOTAL", "", "", `${t.hires} hires`, "", "", "", t.km, "", "", "", "", "",
+    "TOTAL", "", "", `${t.hires} hires`, "", "", "", "", t.km, "", "", "", "", "",
     t.fare, t.paid, t.due, t.ownerCollected, t.commission, `${t.completed} completed, ${t.pending} pending`,
   ];
   const text = [headings, ...lines, [], total].map((line) => line.map(csvCell).join(",")).join("\r\n");

@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function SettleBalanceModal({ admin }: { admin: Admin }) {
@@ -37,6 +38,7 @@ export default function SettleBalanceModal({ admin }: { admin: Admin }) {
                   <span>{settleBalanceModal.booking.id}</span>
                   <span className="font-sans font-semibold text-gray-800">
                     {settleBalanceModal.booking.pickupCity} → {settleBalanceModal.booking.deliveryCity}
+                    <TripDirectionBadge value={settleBalanceModal.booking.tripDirection} className="ml-2" />
                   </span>
                 </div>
                 <div className="text-gray-600">

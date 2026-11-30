@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function ComplaintsSection({ admin }: { admin: Admin }) {
@@ -154,6 +155,7 @@ export default function ComplaintsSection({ admin }: { admin: Admin }) {
                             <div className="font-bold text-[#111827] mt-0.5">
                               {c.pickupCity} → {c.deliveryCity}
                             </div>
+                            <TripDirectionBadge value={c.tripDirection} className="mt-1 mr-1" />
                             {c.distanceKm ? (
                               <div className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-xs mt-1 inline-block">
                                 {c.distanceKm} km

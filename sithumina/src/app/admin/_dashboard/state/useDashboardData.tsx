@@ -1,5 +1,6 @@
 "use client";
 
+import { tripDirectionLabel } from "@/lib/trip-direction";
 import { normalizeVehicleKey } from "@/lib/trip-state";
 import { useCallback, useMemo } from "react";
 import { StoredBooking } from "@/lib/server-store";
@@ -221,6 +222,7 @@ export function useStage3(previous: Stage2) {
       "Customer Phone",
       "Pickup City",
       "Delivery City",
+      "Trip Type",
       "Intermediate Towns (Waypoints)",
       "Distance (KM)",
       "Assigned Driver",
@@ -266,6 +268,7 @@ export function useStage3(previous: Stage2) {
         escapeCSV(b.customerPhone),
         escapeCSV(b.pickupCity),
         escapeCSV(b.deliveryCity),
+        escapeCSV(tripDirectionLabel(b.tripDirection)),
         escapeCSV(Array.isArray(b.waypoints) && b.waypoints.length > 0 ? b.waypoints.map((w) => w.name).join(" -> ") : "Direct Route"),
         escapeCSV(distance),
         escapeCSV(b.assignedDriverName || ""),

@@ -1,5 +1,6 @@
 "use client";
 
+import { TripDirectionBadge } from "@/components/TripDirection";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
@@ -93,7 +94,7 @@ export default function AssignModal({ admin }: { admin: Admin }) {
               </div>
               <div className="text-xs bg-[#F9FAFB] p-3.5 rounded-xl border border-[#E5E7EB] mb-4">
                 <div>Customer: <b>{assignModal.booking.customerName}</b> ({assignModal.booking.customerPhone || "N/A"})</div>
-                <div className="mt-1">Route: <b>{assignModal.booking.pickupCity}</b> → <b>{assignModal.booking.deliveryCity}</b></div>
+                <div className="mt-1">Route: <b>{assignModal.booking.pickupCity}</b> → <b>{assignModal.booking.deliveryCity}</b> <TripDirectionBadge value={assignModal.booking.tripDirection} className="ml-1" /></div>
                 <div className="mt-1">Requested Date: <b>{assignModal.booking.date}</b></div>
               </div>
               <div className="flex flex-col gap-3">

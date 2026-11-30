@@ -6,6 +6,8 @@ import { useLanguage } from "@/context/LanguageContext";
 import { Lorry } from "@/lib/mock-lorries";
 import { createBookingAction } from "@/actions";
 import LocationPicker, { type Pin } from "@/components/LocationPicker";
+import { TripDirectionSelect } from "@/components/TripDirection";
+import type { TripDirection } from "@/lib/trip-direction";
 import { resolveLocationCoordinates } from "@/lib/sri-lanka-routes";
 
 interface LiveLorryBookingModalProps {
@@ -41,6 +43,7 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
   const [pickupPin, setPickupPin] = useState<Pin | null>(null);
   const [dropPin, setDropPin] = useState<Pin | null>(null);
   const [deliveryCity, setDeliveryCity] = useState(lorry?.endLocation || "");
+  const [tripDirection, setTripDirection] = useState<TripDirection>("one_way");
   const [cargoNature, setCargoNature] = useState(CARGO_NATURE_OPTIONS[0].en);
   const [cargoDetails, setCargoDetails] = useState("");
   const [weightKg, setWeightKg] = useState("");
@@ -107,6 +110,7 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
         customerIdNumber: cIdNumber,
         pickup: pCity,
         destination: dCity,
+        tripDirection,
         pickupLat: pickupPin?.lat ?? pCoords?.[0],
         pickupLng: pickupPin?.lng ?? pCoords?.[1],
         deliveryLat: dropPin?.lat ?? dCoords?.[0],
@@ -339,6 +343,13 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
                 />
               </div>
             </div>
+
+            <TripDirectionSelect
+              name="live-trip-direction"
+              value={tripDirection}
+              onChange={setTripDirection}
+              locale={locale}
+            />
 
             {/* Cargo Category */}
             <div>
