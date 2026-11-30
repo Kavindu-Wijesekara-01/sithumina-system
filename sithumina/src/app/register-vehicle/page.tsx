@@ -341,17 +341,13 @@ export default function RegisterVehiclePage() {
                 <label className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Vehicle Type" : "වාහන වර්ගය"} *
                 </label>
-                <select
+                <input
+                  required
+                  type="text"
                   value={form.vehicleType}
                   onChange={(e) => setForm({ ...form, vehicleType: e.target.value })}
-                  className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E] cursor-pointer"
-                >
-                  {VEHICLE_TYPE_PRESETS.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
+                  className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
+                />
               </div>
 
               <div className="flex flex-col gap-1.5">

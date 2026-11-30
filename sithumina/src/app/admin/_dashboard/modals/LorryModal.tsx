@@ -1,7 +1,6 @@
 "use client";
 
 import type { Admin } from "../state/useAdminDashboard";
-import { VEHICLE_TYPE_OPTIONS } from "../shared";
 
 export default function LorryModal({ admin }: { admin: Admin }) {
   const {
@@ -55,15 +54,13 @@ export default function LorryModal({ admin }: { admin: Admin }) {
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#111827] mb-1">Vehicle Type *</label>
-                  <select
+                  <input
+                    type="text"
+                    required
                     value={lorryForm.vehicleType}
                     onChange={(e) => setLorryForm((p) => ({ ...p, vehicleType: e.target.value }))}
                     className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
-                  >
-                    {VEHICLE_TYPE_OPTIONS.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
