@@ -4,6 +4,7 @@ import TripDetails from "@/components/TripDetails";
 import { groupTrips, isActiveTrip } from "@/lib/trip-state";
 import { isTripFinished, outstandingAmount } from "@/lib/ledger";
 import TripGroupList from "@/components/admin/TripGroupList";
+import BookingReports from "@/components/admin/BookingReports";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function TripBookingsSection({ admin }: { admin: Admin }) {
@@ -11,13 +12,16 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
     activeNav,
     allBookingsTab,
     bookings,
+    clockTick,
     completedBookings,
     completedDateFrom,
     completedDateTo,
     completedPaymentMethodFilter,
     completedSearch,
     completedStats,
+    drivers,
     exportCompletedBookingsToCSV,
+    fleetVehicles,
     filteredCompletedBookings,
     filteredOngoingBookings,
     filteredPendingPaymentBookings,
@@ -26,6 +30,7 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
     olderBookings,
     ongoingBookings,
     ongoingSearch,
+    outsideEmployees,
     pendingPaymentBookings,
     pendingPaymentSearch,
     renderBookingDispatchCard,
@@ -36,13 +41,14 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
     setCompletedSearch,
     setOngoingSearch,
     setPendingPaymentSearch,
+    showToast,
   } = admin;
 
   return (
     <>
       {activeNav === "all_bookings" && (
             <div className="flex flex-col gap-4">
-              {/* 3 Navigation Tabs: Ongoing Rides, Pending Payment, Completed Bookings */}
+              {/* Navigation Tabs: Ongoing Rides, Pending Payment, Completed Bookings, Reports */}
               <div className="bg-white border border-gray-300 rounded-xl p-1.5 flex flex-wrap items-center gap-2">
                 {/* Tab 1: Ongoing Rides */}
                 <button
@@ -93,6 +99,21 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
                     }`}>
                     {completedBookings.length}
                   </span>
+                </button>
+                {/* Tab 4: Reports */}
+                <button
+                  type="button"
+                  onClick={() => setAllBookingsTab("reports")}
+                  className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${allBookingsTab === "reports"
+                    ? "bg-gray-900 text-white"
+                    : "text-gray-800 hover:text-gray-950 hover:bg-gray-100"
+                    }`}
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 3v18h18" />
+                    <path d="M7 15v-4M12 15V7M17 15v-6" />
+                  </svg>
+                  <span>Reports</span>
                 </button>
               </div>
               {/* TAB 1: ONGOING RIDES */}
@@ -390,6 +411,17 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
                     )}
                   </div>
                 </div>
+              )}
+              {/* TAB 4: REPORTS */}
+              {allBookingsTab === "reports" && (
+                <BookingReports
+                  bookings={bookings}
+                  drivers={drivers}
+                  vehicles={fleetVehicles}
+                  owners={outsideEmployees}
+                  now={clockTick}
+                  showToast={showToast}
+                />
               )}
             </div>
           )}

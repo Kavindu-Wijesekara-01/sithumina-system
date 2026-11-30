@@ -115,8 +115,8 @@ export function useStage1() {
   const [dashboardDateFrom, setDashboardDateFrom] = useState<string>("");
   const [dashboardDateTo, setDashboardDateTo] = useState<string>("");
   const [expandedDashboardBookings, setExpandedDashboardBookings] = useState<Record<string, boolean>>({});
-  // ---- Dedicated Ongoing, Pending Payment & Completed Sections States ----
-  const [allBookingsTab, setAllBookingsTab] = useState<"ongoing" | "pending_payment" | "completed">("ongoing");
+  // ---- Dedicated Ongoing, Pending Payment, Completed & Reports Sections States ----
+  const [allBookingsTab, setAllBookingsTab] = useState<"ongoing" | "pending_payment" | "completed" | "reports">("ongoing");
   const [ongoingSearch, setOngoingSearch] = useState<string>("");
   const [pendingPaymentSearch, setPendingPaymentSearch] = useState<string>("");
   const [completedSearch, setCompletedSearch] = useState<string>("");

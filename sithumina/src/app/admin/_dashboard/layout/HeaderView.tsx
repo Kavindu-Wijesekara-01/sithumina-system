@@ -37,7 +37,9 @@ export default function HeaderView({ admin }: { admin: Admin }) {
                     ? "All Bookings · Ongoing Rides"
                     : allBookingsTab === "pending_payment"
                       ? "All Bookings · Pending Payment"
-                      : "All Bookings · Completed Bookings"
+                      : allBookingsTab === "reports"
+                        ? "All Bookings · Reports"
+                        : "All Bookings · Completed Bookings"
                 )}
                 {activeNav === "individual_bookings" && "Individual Vehicle Bookings"}
                 {activeNav === "online_bookings" && "Online / Live Lorry Bookings"}
@@ -58,7 +60,9 @@ export default function HeaderView({ admin }: { admin: Admin }) {
                     ? "Live active dispatches in transit · Active during scheduled departure window"
                     : allBookingsTab === "pending_payment"
                       ? "Concluded dispatches with payment pending · Lorry & rider slot is already released"
-                      : "Concluded & fully settled dispatches · Locked historical records"
+                      : allBookingsTab === "reports"
+                        ? "Pending payment & completed hires by date, rider, lorry or outside employee"
+                        : "Concluded & fully settled dispatches · Locked historical records"
                   : activeNav === "customers"
                     ? "Simple list of all registered and booked customers"
                     : activeNav === "complaints"

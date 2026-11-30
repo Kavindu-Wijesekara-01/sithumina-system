@@ -20,6 +20,7 @@ import RegistrationsSection from "../sections/RegistrationsSection";
 export default function ContentView({ admin }: { admin: Admin }) {
   const {
     activeNav,
+    allBookingsTab,
     bookings,
     individualBookings,
     loadingBookings,
@@ -33,7 +34,12 @@ export default function ContentView({ admin }: { admin: Admin }) {
   } = admin;
 
   return (
-    <main className="p-4 sm:p-6 lg:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto">
+    <main
+      className={`p-4 sm:p-6 lg:p-8 flex flex-col gap-6 w-full mx-auto ${
+        // The one-line report table needs the extra width
+        activeNav === "all_bookings" && allBookingsTab === "reports" ? "max-w-[110rem]" : "max-w-7xl"
+      }`}
+    >
           {/* ========================================================= */}
           {/* HIGH-VISIBILITY ALERT BANNER FOR NEW BOOKINGS             */}
           {/* ========================================================= */}
