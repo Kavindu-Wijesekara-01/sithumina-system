@@ -19,6 +19,8 @@ export default function LocationPicker({
   pin,
   onChange,
   locale = "en",
+  near,
+  showStatus = true,
 }: {
   label: string;
   /** Typed address, used to centre the map near the right town. */
@@ -26,6 +28,10 @@ export default function LocationPicker({
   pin: Pin | null;
   onChange: (pin: Pin | null) => void;
   locale?: string;
+  /** Position already found for the typed address. */
+  near?: Pin | null;
+  /** False where the field beside it already says what was found. */
+  showStatus?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Pin | null>(pin);
@@ -41,8 +47,9 @@ export default function LocationPicker({
       try {
         const L = (await import("leaflet")).default;
         if (cancelled || !holder.current) return;
-        const near = pin ? ([pin.lat, pin.lng] as [number, number]) : resolveLocationCoordinates(address);
-        map = L.map(holder.current).setView(near || SRI_LANKA, pin ? 16 : near ? 13 : 8);
+        const chosen = pin || near;
+        const centre = chosen ? ([chosen.lat, chosen.lng] as [number, number]) : resolveLocationCoordinates(address);
+        map = L.map(holder.current).setView(centre || SRI_LANKA, chosen ? 16 : centre ? 13 : 8);
         L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
           maxZoom: 19,
           attribution: "&copy; OpenStreetMap contributors",
@@ -91,9 +98,11 @@ export default function LocationPicker({
       </button>
       {pin && (
         <>
-          <span className="text-emerald-700 font-semibold">
-            {si ? "ස්ථානය ලකුණු කර ඇත" : "Exact location pinned"}
-          </span>
+          {showStatus && (
+            <span className="text-emerald-700 font-semibold">
+              {si ? "ස්ථානය ලකුණු කර ඇත" : "Exact location pinned"}
+            </span>
+          )}
           <button type="button" onClick={() => onChange(null)} className="underline text-gray-500 cursor-pointer">
             {si ? "ඉවත් කරන්න" : "Remove"}
           </button>

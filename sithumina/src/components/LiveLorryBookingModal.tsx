@@ -8,7 +8,8 @@ import { createBookingAction } from "@/actions";
 import LocationPicker, { type Pin } from "@/components/LocationPicker";
 import { TripDirectionSelect } from "@/components/TripDirection";
 import type { TripDirection } from "@/lib/trip-direction";
-import { resolveLocationCoordinates } from "@/lib/sri-lanka-routes";
+import PlaceInput from "@/components/PlaceInput";
+import type { MapPoint } from "@/lib/geo-places";
 
 interface LiveLorryBookingModalProps {
   lorry: Lorry | null;
@@ -42,6 +43,11 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
   const [pickupCity, setPickupCity] = useState(lorry?.startLocation || "");
   const [pickupPin, setPickupPin] = useState<Pin | null>(null);
   const [dropPin, setDropPin] = useState<Pin | null>(null);
+  // Positions of the typed places; a map pin overrides them
+  const [pickupPoint, setPickupPoint] = useState<MapPoint | null>(null);
+  const [dropPoint, setDropPoint] = useState<MapPoint | null>(null);
+  const pickupAt: MapPoint | null = pickupPin ? { ...pickupPin, exact: true } : pickupPoint;
+  const dropAt: MapPoint | null = dropPin ? { ...dropPin, exact: true } : dropPoint;
   const [deliveryCity, setDeliveryCity] = useState(lorry?.endLocation || "");
   const [tripDirection, setTripDirection] = useState<TripDirection>("one_way");
   const [cargoNature, setCargoNature] = useState(CARGO_NATURE_OPTIONS[0].en);
@@ -98,10 +104,6 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
     setIsSubmitting(true);
 
     try {
-      // Resolve coordinates for pickup and delivery
-      const pCoords = resolveLocationCoordinates(pCity);
-      const dCoords = resolveLocationCoordinates(dCity);
-
       const fullCargoDescription = `${cargoNature} | ${cDetails}${weightKg ? ` | Weight approx: ${weightKg}` : ""}${cWhatsapp ? ` | WhatsApp: ${cWhatsapp}` : ""}`;
 
       const res = await createBookingAction({
@@ -111,12 +113,13 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
         pickup: pCity,
         destination: dCity,
         tripDirection,
-        pickupLat: pickupPin?.lat ?? pCoords?.[0],
-        pickupLng: pickupPin?.lng ?? pCoords?.[1],
-        deliveryLat: dropPin?.lat ?? dCoords?.[0],
-        deliveryLng: dropPin?.lng ?? dCoords?.[1],
-        pickupPinned: Boolean(pickupPin),
-        dropoffPinned: Boolean(dropPin),
+        // A place without a position yet is looked up by the server
+        pickupLat: pickupAt?.lat,
+        pickupLng: pickupAt?.lng,
+        deliveryLat: dropAt?.lat,
+        deliveryLng: dropAt?.lng,
+        pickupPinned: Boolean(pickupAt?.exact),
+        dropoffPinned: Boolean(dropAt?.exact),
         date: todayYmd(),
         vehicleType: lorry.vehicleType || "Live Empty Lorry",
         notes: fullCargoDescription,
@@ -307,16 +310,21 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
                 <label className="block text-[11px] font-black text-[#26231B] mb-1">
                   {locale === "en" ? "Pickup Location (බඩු ගන්නා තැන) *" : "බඩු පටවන ස්ථානය / නගරය *"}
                 </label>
-                <input
-                  type="text"
+                <PlaceInput
                   required
+                  aria-label="Pickup location"
                   value={pickupCity}
-                  onChange={(e) => setPickupCity(e.target.value)}
+                  onChange={setPickupCity}
+                  point={pickupAt}
+                  onPoint={setPickupPoint}
+                  onChoose={() => setPickupPin(null)}
+                  locale={locale}
                   className="w-full px-3 py-2 rounded-xl border border-[#E7E2D0] bg-[#F7F5EE] text-xs text-[#26231B] font-bold focus:outline-none focus:border-[#FFC20E]"
                 />
                 <LocationPicker
                   label="Pickup location"
                   address={pickupCity}
+                  near={pickupPoint}
                   pin={pickupPin}
                   onChange={setPickupPin}
                   locale={locale}
@@ -327,16 +335,21 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
                 <label className="block text-[11px] font-black text-[#26231B] mb-1">
                   {locale === "en" ? "Delivery Location (බඩු බාන තැන) *" : "බඩු බාන ස්ථානය / නගරය *"}
                 </label>
-                <input
-                  type="text"
+                <PlaceInput
                   required
+                  aria-label="Delivery location"
                   value={deliveryCity}
-                  onChange={(e) => setDeliveryCity(e.target.value)}
+                  onChange={setDeliveryCity}
+                  point={dropAt}
+                  onPoint={setDropPoint}
+                  onChoose={() => setDropPin(null)}
+                  locale={locale}
                   className="w-full px-3 py-2 rounded-xl border border-[#E7E2D0] bg-[#F7F5EE] text-xs text-[#26231B] font-bold focus:outline-none focus:border-[#FFC20E]"
                 />
                 <LocationPicker
                   label="Drop-off location"
                   address={deliveryCity}
+                  near={dropPoint}
                   pin={dropPin}
                   onChange={setDropPin}
                   locale={locale}

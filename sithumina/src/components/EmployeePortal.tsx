@@ -18,6 +18,9 @@ import {
 } from "@/actions";
 import { formatRs } from "@/lib/commission";
 import { TripDirectionBadge } from "@/components/TripDirection";
+import PlaceInput from "@/components/PlaceInput";
+import { bookingPoint, type MapPoint } from "@/lib/geo-places";
+import { geocodePlace } from "@/lib/places-client";
 import {
   StoredOutsideEmployee,
   StoredCommissionTransaction,
@@ -44,21 +47,6 @@ const isRinging = (b: StoredBooking) => APPROVED.includes(b.status) && b.driverT
 const isUpcomingTrip = (b: StoredBooking) => APPROVED.includes(b.status) && b.driverTripStatus === "scheduled";
 
 const LOCAL_STORAGE_EMP_KEY = "sithumina_outside_employee_session";
-
-const WAYPOINT_CITY_CHOICES = [
-  "Colombo", "Kiribathgoda", "Kadawatha", "Peliyagoda", "Kelaniya", "Wattala",
-  "Gampaha", "Nittambuwa", "Negombo", "Ja-Ela", "Katunayake", "Mirigama",
-  "Kandy", "Peradeniya", "Katugastota", "Gampola", "Nawalapitiya", "Matale",
-  "Kurunegala", "Kegalle", "Mawanella", "Warakapola", "Puttalam", "Chilaw",
-  "Kalutara", "Panadura", "Wadduwa", "Beruwala", "Aluthgama", "Bentota",
-  "Galle", "Hikkaduwa", "Ambalangoda", "Baddegama", "Elpitiya",
-  "Matara", "Weligama", "Akuressa", "Hakmana", "Deniyaya",
-  "Hambantota", "Tangalle", "Beliatta", "Ambalantota", "Tissamaharama",
-  "Ratnapura", "Avissawella", "Pelmadulla", "Balangoda", "Embilipitiya",
-  "Badulla", "Bandarawela", "Haputale", "Ella", "Mahiyanganaya", "Monaragala",
-  "Anuradhapura", "Polonnaruwa", "Dambulla", "Habarana",
-  "Trincomalee", "Batticaloa", "Jaffna", "Vavuniya"
-];
 
 export default function EmployeePortal({ locale }: EmployeePortalProps) {
   const { profile, logout } = useAuth();
@@ -236,8 +224,13 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
   ) => {
     setCalcLoading(true);
     try {
-      const startCoord = resolveLocationCoordinates(startCity);
-      const endCoord = resolveLocationCoordinates(endCity);
+      // The booking's own positions first; its typed towns only if it has none
+      const saved = (end: "pickup" | "dropoff"): [number, number] | null => {
+        const p = bookingPoint(activeTrip, end);
+        return p ? [p.lat, p.lng] : null;
+      };
+      const startCoord = saved("pickup") || resolveLocationCoordinates(startCity);
+      const endCoord = saved("dropoff") || resolveLocationCoordinates(endCity);
       if (!startCoord || !endCoord) {
         setCalcLoading(false);
         return;
@@ -282,22 +275,22 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
     }
   };
 
-  const handleAddWaypoint = (cityName: string) => {
+  const handleAddWaypoint = async (cityName: string, chosen?: MapPoint) => {
     if (selectedWaypoints.length >= 3) {
       alert("උපරිම අතරමැදි නගර 3ක් පමණක් තෝරාගත හැකිය (Maximum 3 waypoints allowed).");
       return;
     }
     const cleanCity = cityName.trim();
     if (!cleanCity) return;
-    const coords = resolveLocationCoordinates(cleanCity);
-    if (!coords) {
+    const point = chosen || (await geocodePlace(cleanCity));
+    if (!point) {
       alert(`නගරය හඳුනාගත නොහැක: "${cleanCity}". කරුණාකර ලැයිස්තුවෙන් නගරයක් තෝරන්න.`);
       return;
     }
     const newWp = {
       name: cleanCity.charAt(0).toUpperCase() + cleanCity.slice(1),
-      lat: coords[0],
-      lng: coords[1],
+      lat: point.lat,
+      lng: point.lng,
     };
     const updated = [...selectedWaypoints, newWp];
     setSelectedWaypoints(updated);
@@ -365,7 +358,10 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
         );
         watchIdRef.current = id;
       }
-      const startCoord = resolveLocationCoordinates(activeTrip.pickupCity) || [6.9271, 79.8612];
+      const pickedUpAt = bookingPoint(activeTrip, "pickup");
+      const startCoord: [number, number] = pickedUpAt
+        ? [pickedUpAt.lat, pickedUpAt.lng]
+        : resolveLocationCoordinates(activeTrip.pickupCity) || [6.9271, 79.8612];
       setGpsCoords({ lat: startCoord[0], lng: startCoord[1], speed: 45 });
       void driverShareLiveGpsAction(
         activeTrip.id,
@@ -981,27 +977,25 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                 {/* Waypoint Add Input */}
                 {selectedWaypoints.length < 3 && (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <select
-                      value={waypointCityInput}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setWaypointCityInput(val);
-                        if (val) handleAddWaypoint(val);
-                      }}
-                      className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs text-[var(--ink)] font-medium focus:outline-none focus:border-[#FFC20E]"
+                    <div className="w-full sm:w-80">
+                      <PlaceInput
+                        aria-label="Add intermediate town"
+                        placeholder="+ Add a town or junction (අතරමැදි ස්ථානයක්)"
+                        value={waypointCityInput}
+                        onChange={setWaypointCityInput}
+                        onChoose={(label, point) => void handleAddWaypoint(label, point)}
+                        locale={locale}
+                        className="w-full px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs text-[var(--ink)] font-medium focus:outline-none focus:border-[#FFC20E]"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      disabled={waypointCityInput.trim().length < 3}
+                      onClick={() => void handleAddWaypoint(waypointCityInput)}
+                      className="px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs font-bold text-[var(--ink)] cursor-pointer disabled:opacity-50"
                     >
-                      <option value="">+ Add Intermediate City (අතරමැදි නගරයක් තෝරන්න)...</option>
-                      {WAYPOINT_CITY_CHOICES.filter(
-                        (c) =>
-                          c.toLowerCase() !== activeTrip.pickupCity.toLowerCase() &&
-                          c.toLowerCase() !== activeTrip.deliveryCity.toLowerCase() &&
-                          !selectedWaypoints.some((w) => w.name.toLowerCase() === c.toLowerCase())
-                      ).map((city) => (
-                        <option key={city} value={city}>
-                          {city}
-                        </option>
-                      ))}
-                    </select>
+                      Add
+                    </button>
 
                     <span className="text-xs text-[var(--mut)]">
                       {3 - selectedWaypoints.length} more waypoint(s) can be added.
@@ -1159,17 +1153,13 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                     <label className="block text-xs font-bold text-purple-900 mb-1">
                       Return Destination (ආපසු එන නගරය)
                     </label>
-                    <select
+                    <PlaceInput
+                      aria-label="Return destination"
                       value={emptyReturnDestination}
-                      onChange={(e) => setEmptyReturnDestination(e.target.value)}
+                      onChange={setEmptyReturnDestination}
+                      locale={locale}
                       className="w-full px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs font-semibold text-purple-950 focus:outline-none"
-                    >
-                      {WAYPOINT_CITY_CHOICES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>

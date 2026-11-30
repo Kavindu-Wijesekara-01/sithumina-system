@@ -13,6 +13,9 @@ import {
   trackBookingAction,
 } from "@/actions";
 import LocationPicker, { type Pin } from "@/components/LocationPicker";
+import PlaceInput from "@/components/PlaceInput";
+import type { MapPoint } from "@/lib/geo-places";
+import { reverseGeocode } from "@/lib/places-client";
 import { TripDirectionBadge, TripDirectionSelect } from "@/components/TripDirection";
 import type { TripDirection } from "@/lib/trip-direction";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
@@ -338,21 +341,27 @@ function BookVehicleContent() {
   const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [pickupPin, setPickupPin] = useState<Pin | null>(null);
   const [dropPin, setDropPin] = useState<Pin | null>(null);
+  // Positions of the typed places; a map pin overrides them
+  const [pickupPoint, setPickupPoint] = useState<MapPoint | null>(null);
+  const [dropPoint, setDropPoint] = useState<MapPoint | null>(null);
+  const pickupAt: MapPoint | null = pickupPin ? { ...pickupPin, exact: true } : pickupPoint;
+  const dropAt: MapPoint | null = dropPin ? { ...dropPin, exact: true } : dropPoint;
   const [gpsError, setGpsError] = useState<string | null>(null);
 
   // Location Proximity Search state
   const [searchLocation, setSearchLocation] = useState("");
+  const [searchPoint, setSearchPoint] = useState<MapPoint | null>(null);
 
   // Active coordinates derived from search city or live GPS
   const activeSearchCoords = React.useMemo<[number, number] | null>(() => {
     if (searchLocation.trim()) {
-      return resolveCityCoords(searchLocation);
+      return searchPoint ? [searchPoint.lat, searchPoint.lng] : resolveCityCoords(searchLocation);
     }
     if (gpsCoords) {
       return [gpsCoords.lat, gpsCoords.lng];
     }
     return null;
-  }, [searchLocation, gpsCoords]);
+  }, [searchLocation, searchPoint, gpsCoords]);
 
   // Proximity sorted and filtered fleet list
   const filteredAndSortedFleet = React.useMemo(() => {
@@ -493,17 +502,19 @@ function BookVehicleContent() {
     setGpsError(null);
 
     navigator.geolocation.getCurrentPosition(
-      (position) => {
+      async (position) => {
         const lat = position.coords.latitude;
         const lng = position.coords.longitude;
         setGpsCoords({ lat, lng });
 
-        // Resolve nearest Sri Lankan city name
-        const nearestCity = findNearestSriLankanCity(lat, lng);
+        // The village or street at the fix, or the nearest town if that is unknown
+        const found = await reverseGeocode(lat, lng);
         setForm((prev) => ({
           ...prev,
-          pickup: nearestCity,
+          pickup: found?.label || findNearestSriLankanCity(lat, lng),
         }));
+        setPickupPin(null);
+        setPickupPoint({ lat, lng, exact: true });
         setIsLocating(false);
       },
       (err) => {
@@ -598,12 +609,12 @@ function BookVehicleContent() {
         notes: form.notes,
         assignedPlate: selectedVehicle.plate,
         assignedLorryId: selectedVehicle.id,
-        pickupLat: pickupPin?.lat ?? gpsCoords?.lat,
-        pickupLng: pickupPin?.lng ?? gpsCoords?.lng,
-        pickupPinned: Boolean(pickupPin || gpsCoords),
-        deliveryLat: dropPin?.lat,
-        deliveryLng: dropPin?.lng,
-        dropoffPinned: Boolean(dropPin),
+        pickupLat: pickupAt?.lat,
+        pickupLng: pickupAt?.lng,
+        pickupPinned: Boolean(pickupAt?.exact),
+        deliveryLat: dropAt?.lat,
+        deliveryLng: dropAt?.lng,
+        dropoffPinned: Boolean(dropAt?.exact),
         bookingType: "individual_vehicle",
         cargoNature: form.cargoNature,
         daysNeeded: String(allSelectedDates.length || form.daysNeeded || 1),
@@ -759,15 +770,19 @@ function BookVehicleContent() {
                     <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                   </svg>
                 </span>
-                <input
-                  type="text"
+                <PlaceInput
+                  aria-label={locale === "en" ? "Find lorries near a place" : "ස්ථානයකට ආසන්න ලොරි සොයන්න"}
                   placeholder={
                     locale === "en"
-                      ? "Search city to find nearest lorries (e.g. Kiribathgoda, Colombo, Kandy, Negombo)..."
-                      : "ළඟම ඇති ලොරි සෙවීමට ඔබ සිටින නගරය ඇතුළත් කරන්න (උදා: කිරිබත්ගොඩ, කොළඹ, මහනුවර)..."
+                      ? "Town, village or junction near you..."
+                      : "ඔබ අසල නගරය, ගම හෝ හන්දිය..."
                   }
                   value={searchLocation}
-                  onChange={(e) => setSearchLocation(e.target.value)}
+                  onChange={setSearchLocation}
+                  point={searchPoint}
+                  onPoint={setSearchPoint}
+                  locale={locale}
+                  hideStatus
                   className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--mut)] focus:outline-none focus:border-[#FFC20E] transition-colors"
                 />
                 {searchLocation && (
@@ -1263,22 +1278,28 @@ function BookVehicleContent() {
                 </button>
               </div>
 
-              <input
-                type="text"
+              <PlaceInput
                 required
+                aria-label="Pickup location"
+                placeholder={locale === "en" ? "Village, junction, street or landmark" : "ගම, හන්දිය, පාර හෝ ස්ථානය"}
                 value={form.pickup}
-                onChange={(e) => setForm({ ...form, pickup: e.target.value })}
+                onChange={(pickup) => setForm((prev) => ({ ...prev, pickup }))}
+                point={pickupAt}
+                onPoint={setPickupPoint}
+                onChoose={() => setPickupPin(null)}
+                locale={locale}
                 className="w-full px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--ink)] font-semibold"
               />
               <LocationPicker
                 label={locale === "en" ? "Pickup location" : "බඩු ගන්නා ස්ථානය"}
                 address={form.pickup}
                 pin={pickupPin}
+                near={pickupPoint}
                 onChange={setPickupPin}
                 locale={locale}
               />
 
-              {gpsCoords && (
+              {gpsCoords && pickupAt?.lat === gpsCoords.lat && (
                 <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 border border-green-200 text-green-800 text-[11px] font-bold">
                   <span className="w-2 h-2 rounded-full bg-green-600 animate-pulse" />
                   <span>
@@ -1297,17 +1318,23 @@ function BookVehicleContent() {
               <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                 {locale === "en" ? "Delivery Destination (Cargo Drop-off)" : "බඩු බාන ස්ථානය (Destination)"} *
               </label>
-              <input
-                type="text"
+              <PlaceInput
                 required
+                aria-label="Delivery destination"
+                placeholder={locale === "en" ? "Village, junction, street or landmark" : "ගම, හන්දිය, පාර හෝ ස්ථානය"}
                 value={form.destination}
-                onChange={(e) => setForm({ ...form, destination: e.target.value })}
+                onChange={(destination) => setForm((prev) => ({ ...prev, destination }))}
+                point={dropAt}
+                onPoint={setDropPoint}
+                onChoose={() => setDropPin(null)}
+                locale={locale}
                 className="w-full px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--ink)] font-semibold"
               />
               <LocationPicker
                 label={locale === "en" ? "Drop-off location" : "බඩු බාන ස්ථානය"}
                 address={form.destination}
                 pin={dropPin}
+                near={dropPoint}
                 onChange={setDropPin}
                 locale={locale}
               />
@@ -1617,6 +1644,10 @@ function BookVehicleContent() {
                   notes: "",
                 });
                 setGpsCoords(null);
+                setPickupPin(null);
+                setDropPin(null);
+                setPickupPoint(null);
+                setDropPoint(null);
                 setView("fleet");
               }}
               className="px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-bold text-[var(--ink)] cursor-pointer hover:bg-[var(--y3)]"

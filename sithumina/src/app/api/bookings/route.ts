@@ -24,6 +24,7 @@ import { refreshVehicleTripState } from "@/lib/trip-workflow";
 import { tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { todayYmd } from "@/lib/ledger";
 import { tripDirectionOf } from "@/lib/trip-direction";
+import { pointFor } from "@/lib/booking-places";
 import { collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc, query, where } from "@/lib/fs-server";
 
 function isRealDriverName(val: unknown): string {
@@ -258,16 +259,24 @@ export async function POST(request: Request) {
     }
 
     const resolvedName = customerName || `Customer (${customerPhone.slice(-4)})`;
+    const [pickupPoint, dropoffPoint] = await Promise.all([
+      pointFor(pickupCity, body.pickupLat, body.pickupLng, body.pickupPinned),
+      pointFor(deliveryCity, body.deliveryLat ?? body.dropoffLat, body.deliveryLng ?? body.dropoffLng, body.dropoffPinned),
+    ]);
     const booking = await createBookingInStore({
       customerName: resolvedName,
       customerPhone,
       tripDirection: tripDirectionOf(body.tripDirection),
       pickupCity,
       deliveryCity,
-      pickupLat: body.pickupLat,
-      pickupLng: body.pickupLng,
-      deliveryLat: body.deliveryLat,
-      deliveryLng: body.deliveryLng,
+      pickupLat: pickupPoint?.lat,
+      pickupLng: pickupPoint?.lng,
+      pickupPinned: Boolean(pickupPoint?.exact),
+      deliveryLat: dropoffPoint?.lat,
+      deliveryLng: dropoffPoint?.lng,
+      dropoffLat: dropoffPoint?.lat,
+      dropoffLng: dropoffPoint?.lng,
+      dropoffPinned: Boolean(dropoffPoint?.exact),
       date,
       dates,
       startTime: cleanStartTime || undefined,

@@ -4,6 +4,8 @@ import { normalizePlate } from "@/lib/phone-utils";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
+import PlaceInput from "@/components/PlaceInput";
+import LocationPicker from "@/components/LocationPicker";
 
 export default function EditBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -45,22 +47,40 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Pickup City *</label>
-                  <input
-                    type="text"
+                  <PlaceInput
                     required
+                    aria-label="Edit pickup location"
                     value={editingBookingModal.pickupCity}
-                    onChange={(e) => setEditingBookingModal((p) => p ? { ...p, pickupCity: e.target.value } : null)}
+                    onChange={(pickupCity) => setEditingBookingModal((p) => p ? { ...p, pickupCity } : null)}
+                    point={editingBookingModal.pickupPoint}
+                    onPoint={(pickupPoint) => setEditingBookingModal((p) => p ? { ...p, pickupPoint } : null)}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-medium text-gray-900 focus:outline-none focus:border-gray-900"
+                  />
+                  <LocationPicker
+                    label="Pickup location"
+                    address={editingBookingModal.pickupCity}
+                    pin={editingBookingModal.pickupPoint}
+                    showStatus={false}
+                    onChange={(pin) => setEditingBookingModal((p) => p ? { ...p, pickupPoint: pin ? { ...pin, exact: true } : null } : null)}
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Delivery City *</label>
-                  <input
-                    type="text"
+                  <PlaceInput
                     required
+                    aria-label="Edit delivery destination"
                     value={editingBookingModal.deliveryCity}
-                    onChange={(e) => setEditingBookingModal((p) => p ? { ...p, deliveryCity: e.target.value } : null)}
+                    onChange={(deliveryCity) => setEditingBookingModal((p) => p ? { ...p, deliveryCity } : null)}
+                    point={editingBookingModal.deliveryPoint}
+                    onPoint={(deliveryPoint) => setEditingBookingModal((p) => p ? { ...p, deliveryPoint } : null)}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-medium text-gray-900 focus:outline-none focus:border-gray-900"
+                  />
+                  <LocationPicker
+                    label="Delivery destination"
+                    address={editingBookingModal.deliveryCity}
+                    pin={editingBookingModal.deliveryPoint}
+                    showStatus={false}
+                    onChange={(pin) => setEditingBookingModal((p) => p ? { ...p, deliveryPoint: pin ? { ...pin, exact: true } : null } : null)}
                   />
                 </div>
               </div>

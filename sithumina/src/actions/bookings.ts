@@ -30,7 +30,8 @@ import { sendDispatchPush } from "@/lib/push";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
 import { outstandingAmount, todayYmd } from "@/lib/ledger";
-import { resolveLocationCoordinates } from "@/lib/sri-lanka-routes";
+import { bookingPoint, coordinateFields, dropoffFields, pickupFields } from "@/lib/geo-places";
+import { editedPoint, pointFor } from "@/lib/booking-places";
 import {
   normalizePhoneNumber,
   phonesMatch,
@@ -285,8 +286,7 @@ async function syncBookingDispatchDoc(
 
   const hasDriver = Boolean(newDriverId || extra?.driverName || booking.assignedDriverName);
   if (effectiveLorryId && (isLive || hasDriver)) {
-    const pickupGuess = resolveLocationCoordinates(booking.pickupCity);
-    const dropGuess = resolveLocationCoordinates(booking.deliveryCity);
+    const places = await dispatchPlaces(booking, cloud);
     const hasSlip = Boolean(
       booking.paymentSlipId ||
       booking.paymentSlipStatus === "approved" ||
@@ -303,20 +303,18 @@ async function syncBookingDispatchDoc(
       customerPhone: booking.customerPhone,
       customerWhatsapp: booking.customerWhatsapp || "",
       pickupCity: booking.pickupCity,
-      pickupLat: cloud.pickupLat ?? booking.pickupLat ?? pickupGuess?.[0] ?? null,
-      pickupLng: cloud.pickupLng ?? booking.pickupLng ?? pickupGuess?.[1] ?? null,
-      // Only a customer pin or GPS fix is exact; other coordinates are town centres
-      pickupFromGps: Boolean(cloud.pickupPinned),
+      pickupLat: places.pickup?.lat ?? null,
+      pickupLng: places.pickup?.lng ?? null,
+      // The Driver App steers to the coordinates only when they are exact
+      pickupFromGps: Boolean(places.pickup?.exact),
       externalFare: Boolean(owner),
       cashDue: outstandingAmount({ ...booking, ...cloud, id: booking.id, externalOwnerId: "" }),
-      dropoffPinned: Boolean(cloud.dropoffPinned),
+      ...dropoffFields(places.dropoff),
       tripRole,
       parentBookingId,
       tripDirection: tripDirectionOf(booking.tripDirection),
       distanceKm: booking.distanceKm ?? null,
       deliveryCity: booking.deliveryCity,
-      deliveryLat: cloud.deliveryLat ?? booking.deliveryLat ?? dropGuess?.[0] ?? null,
-      deliveryLng: cloud.deliveryLng ?? booking.deliveryLng ?? dropGuess?.[1] ?? null,
       cargo: booking.packageDetails || booking.cargoNature || "",
       cargoNature: booking.cargoNature || "",
       vehicleType: booking.vehicleType,
@@ -391,6 +389,24 @@ async function syncBookingDispatchDoc(
   } catch {
     // non-blocking
   }
+}
+
+/** Both ends of a job. An end saved without a position is geocoded and kept on the booking. */
+async function dispatchPlaces(booking: StoredBooking, cloud: object) {
+  // The saved record wins: the object in hand may still hold a renamed place's old position
+  const saved = Object.keys(cloud).length > 0 ? cloud : booking;
+  const pickup = bookingPoint(saved, "pickup");
+  const dropoff = bookingPoint(saved, "dropoff");
+  const [newPickup, newDropoff] = await Promise.all([
+    pickup ? null : pointFor(booking.pickupCity),
+    dropoff ? null : pointFor(booking.deliveryCity),
+  ]);
+  const found = {
+    ...(newPickup ? pickupFields(newPickup) : {}),
+    ...(newDropoff ? dropoffFields(newDropoff) : {}),
+  };
+  if (newPickup || newDropoff) await setDoc(doc(db, "bookings", booking.id), found, { merge: true });
+  return { pickup: pickup || newPickup, dropoff: dropoff || newDropoff };
 }
 
 /** Update the trip type on a booking's dispatch, if it has one. */
@@ -545,16 +561,26 @@ export async function createBookingAction(
       }
     }
 
+    // Positions chosen in the form are kept; typed text is geocoded now
+    const [pickupPoint, dropoffPoint] = await Promise.all([
+      pointFor(pickup, input.pickupLat, input.pickupLng, input.pickupPinned),
+      pointFor(destination, input.deliveryLat, input.deliveryLng, input.dropoffPinned),
+    ]);
+
     // 2. Atomic store creation in server memory + file persistence
     const booking = await createBookingInStore({
       customerName,
       customerPhone: phone,
       pickupCity: pickup,
       deliveryCity: destination,
-      pickupLat: input.pickupLat,
-      pickupLng: input.pickupLng,
-      deliveryLat: input.deliveryLat,
-      deliveryLng: input.deliveryLng,
+      pickupLat: pickupPoint?.lat,
+      pickupLng: pickupPoint?.lng,
+      pickupPinned: Boolean(pickupPoint?.exact),
+      deliveryLat: dropoffPoint?.lat,
+      deliveryLng: dropoffPoint?.lng,
+      dropoffLat: dropoffPoint?.lat,
+      dropoffLng: dropoffPoint?.lng,
+      dropoffPinned: Boolean(dropoffPoint?.exact),
       customerIdNumber: input.customerIdNumber?.trim(),
       distanceKm: input.distanceKm !== undefined && !Number.isNaN(Number(input.distanceKm)) ? Number(input.distanceKm) : undefined,
       tripDirection: tripDirectionOf(input.tripDirection),
@@ -620,12 +646,7 @@ export async function createBookingAction(
         pickup,
         deliveryCity: destination,
         destination,
-        pickupLat: input.pickupLat ?? null,
-        pickupLng: input.pickupLng ?? null,
-        deliveryLat: input.deliveryLat ?? null,
-        deliveryLng: input.deliveryLng ?? null,
-        pickupPinned: Boolean(input.pickupPinned),
-        dropoffPinned: Boolean(input.dropoffPinned),
+        ...coordinateFields(pickupPoint, dropoffPoint),
         date: booking.date,
         dates: booking.dates || (input.dates && input.dates.length > 0 ? input.dates : [date]),
         startTime: cleanStartTime || "",
@@ -1458,6 +1479,12 @@ export async function editBookingAction(
     tripDirection?: TripDirection;
     pickupCity?: string;
     deliveryCity?: string;
+    pickupLat?: number;
+    pickupLng?: number;
+    pickupPinned?: boolean;
+    deliveryLat?: number;
+    deliveryLng?: number;
+    dropoffPinned?: boolean;
     quotedAmount?: number;
     advanceAmount?: number;
     pendingAmount?: number;
@@ -1503,13 +1530,18 @@ export async function editBookingAction(
       updatedAt: Date.now(),
     };
     if (changes.tripDirection !== undefined) changes.tripDirection = tripDirectionOf(changes.tripDirection);
-    // A renamed place invalidates its old map pin
-    if (updates.pickupCity && updates.pickupCity !== before.pickupCity) {
-      Object.assign(changes, { pickupLat: null, pickupLng: null, pickupPinned: false });
-    }
-    if (updates.deliveryCity && updates.deliveryCity !== before.deliveryCity) {
-      Object.assign(changes, { deliveryLat: null, deliveryLng: null, dropoffPinned: false });
-    }
+    // Positions are saved only after checking; a renamed place drops its old one
+    for (const key of Object.keys(coordinateFields(null, null))) delete changes[key];
+    const [movedPickup, movedDropoff] = await Promise.all([
+      editedPoint("pickup", before, {
+        text: updates.pickupCity, lat: updates.pickupLat, lng: updates.pickupLng, pinned: updates.pickupPinned,
+      }),
+      editedPoint("dropoff", before, {
+        text: updates.deliveryCity, lat: updates.deliveryLat, lng: updates.deliveryLng, pinned: updates.dropoffPinned,
+      }),
+    ]);
+    if (movedPickup !== undefined) Object.assign(changes, pickupFields(movedPickup));
+    if (movedDropoff !== undefined) Object.assign(changes, dropoffFields(movedDropoff));
     const driverChanged = Boolean(
       (changes.assignedDriverId && changes.assignedDriverId !== before.assignedDriverId) ||
       (targetPlate && normalizePlate(targetPlate) !== normalizePlate(before.assignedPlate))

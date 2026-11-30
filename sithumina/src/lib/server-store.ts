@@ -152,6 +152,9 @@ export interface StoredBooking {
   pickupLng?: number;
   deliveryLat?: number;
   deliveryLng?: number;
+  /** The same position as deliveryLat and deliveryLng. */
+  dropoffLat?: number;
+  dropoffLng?: number;
   date: string;
   dates?: string[];
   startTime?: string;
@@ -609,6 +612,10 @@ export async function createBookingInStore(
   pickupLng?: number;
   deliveryLat?: number;
   deliveryLng?: number;
+  dropoffLat?: number;
+  dropoffLng?: number;
+  pickupPinned?: boolean;
+  dropoffPinned?: boolean;
   date: string;
   dates?: string[];
   startTime?: string;

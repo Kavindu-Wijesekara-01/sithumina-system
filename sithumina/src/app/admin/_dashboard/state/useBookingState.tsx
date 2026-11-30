@@ -13,6 +13,7 @@ import { Lorry } from "@/lib/mock-lorries";
 import { updateBookingStatusAction, editBookingAction, deleteBookingAction, getAllComplaintsAction, getAllBookingsAction, getAllRegistrationsAction, getAllInquiriesAction, getCustomersAction, getAllOutsideEmployeesAction, registerOutsideEmployeeManuallyAction, getAllTopupSlipsAction, OutsideEmployeeRecord, TopupSlipRecord } from "@/actions";
 import { tripFields } from "@/lib/trip-state";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
+import { bookingPoint, type MapPoint } from "@/lib/geo-places";
 import { todayYmd, withExternalOwners } from "@/lib/ledger";
 import { subscribeBookingFeed, type BookingFeed } from "@/lib/booking-feed";
 import { AssignModalState, BookingStatus, CARGO_NATURE_OPTIONS, LorryFormState, ManualBookingForm, NavSection, RevenueTimeFilter, RiderFormState, ScheduleDraft, StatusFilter, VEHICLE_TYPE_OPTIONS, getSriLankaDateStr } from "../shared";
@@ -332,6 +333,8 @@ export function useStage1() {
     tripDirection: TripDirection;
     pickupCity: string;
     deliveryCity: string;
+    pickupPoint: MapPoint | null;
+    deliveryPoint: MapPoint | null;
     quotedAmount: string;
     advanceAmount: string;
     pendingAmount: string;
@@ -361,6 +364,8 @@ export function useStage1() {
       tripDirection: tripDirectionOf(b.tripDirection),
       pickupCity: b.pickupCity || "",
       deliveryCity: b.deliveryCity || "",
+      pickupPoint: bookingPoint(b, "pickup"),
+      deliveryPoint: bookingPoint(b, "dropoff"),
       quotedAmount: b.quotedAmount ? String(b.quotedAmount) : "",
       advanceAmount: b.advanceAmount ? String(b.advanceAmount) : "0",
       pendingAmount: b.pendingAmount ? String(b.pendingAmount) : "",
@@ -388,6 +393,8 @@ export function useStage1() {
       tripDirection,
       pickupCity,
       deliveryCity,
+      pickupPoint,
+      deliveryPoint,
       quotedAmount,
       advanceAmount,
       cargoNature,
@@ -443,6 +450,13 @@ export function useStage1() {
         tripDirection,
         pickupCity: pickupCity.trim(),
         deliveryCity: deliveryCity.trim(),
+        // Without a position the server looks the typed place up
+        pickupLat: pickupPoint?.lat,
+        pickupLng: pickupPoint?.lng,
+        pickupPinned: pickupPoint?.exact,
+        deliveryLat: deliveryPoint?.lat,
+        deliveryLng: deliveryPoint?.lng,
+        dropoffPinned: deliveryPoint?.exact,
         quotedAmount: amountNum || undefined,
         advanceAmount: advNum || undefined,
         pendingAmount: calcPending,

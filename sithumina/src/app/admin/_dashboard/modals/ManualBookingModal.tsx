@@ -6,6 +6,8 @@ import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
+import PlaceInput from "@/components/PlaceInput";
+import LocationPicker from "@/components/LocationPicker";
 
 export default function ManualBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -176,27 +178,43 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                     </>
                   );
                 })()}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Pickup Location *</label>
-                    <input
-                      type="text"
+                    <PlaceInput
                       required
                       aria-label="Manual booking pickup location"
                       value={manualForm.pickupCity}
-                      onChange={(e) => setManualForm((p) => ({ ...p, pickupCity: e.target.value }))}
+                      onChange={(pickupCity) => setManualForm((p) => ({ ...p, pickupCity }))}
+                      point={manualForm.pickupPoint}
+                      onPoint={(pickupPoint) => setManualForm((p) => ({ ...p, pickupPoint }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
+                    />
+                    <LocationPicker
+                      label="Pickup location"
+                      address={manualForm.pickupCity}
+                      pin={manualForm.pickupPoint ?? null}
+                      showStatus={false}
+                      onChange={(pin) => setManualForm((p) => ({ ...p, pickupPoint: pin ? { ...pin, exact: true } : null }))}
                     />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Delivery Destination *</label>
-                    <input
-                      type="text"
+                    <PlaceInput
                       required
                       aria-label="Manual booking delivery destination"
                       value={manualForm.deliveryCity}
-                      onChange={(e) => setManualForm((p) => ({ ...p, deliveryCity: e.target.value }))}
+                      onChange={(deliveryCity) => setManualForm((p) => ({ ...p, deliveryCity }))}
+                      point={manualForm.deliveryPoint}
+                      onPoint={(deliveryPoint) => setManualForm((p) => ({ ...p, deliveryPoint }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
+                    />
+                    <LocationPicker
+                      label="Delivery destination"
+                      address={manualForm.deliveryCity}
+                      pin={manualForm.deliveryPoint ?? null}
+                      showStatus={false}
+                      onChange={(pin) => setManualForm((p) => ({ ...p, deliveryPoint: pin ? { ...pin, exact: true } : null }))}
                     />
                   </div>
                   <div>
