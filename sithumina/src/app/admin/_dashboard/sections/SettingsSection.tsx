@@ -1,6 +1,7 @@
 "use client";
 
 import type { Admin } from "../state/useAdminDashboard";
+import DataReset from "@/components/admin/DataReset";
 
 export default function SettingsSection({ admin }: { admin: Admin }) {
   const {
@@ -13,6 +14,7 @@ export default function SettingsSection({ admin }: { admin: Admin }) {
     openSlipReviewModal,
     savingBankSettings,
     setBankAccounts,
+    showToast,
     storedSlips,
   } = admin;
 
@@ -266,6 +268,8 @@ export default function SettingsSection({ admin }: { admin: Admin }) {
                   </div>
                 )}
               </div>
+              {/* 3. Temporary reset tools for live testing */}
+              <DataReset showToast={showToast} />
             </div>
           )}
     </>
