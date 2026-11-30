@@ -22,7 +22,6 @@ import {
   stopLorryLiveBroadcasting,
   updateBookingDispatch,
   LiveTripDetails,
-  resolveCityCoordinates,
   resolveSafeLorryDocId,
 } from "../services/database";
 import { db } from "../config/firebase";
@@ -54,6 +53,8 @@ import CityAutocomplete from "../components/CityAutocomplete";
 import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "../services/trip-direction";
 import { UpcomingTrips, type UpcomingTrip } from "../components/UpcomingTrips";
 import { CityEntry } from "../data/sri-lanka-cities";
+import { bookingPoint, navigationLinks, type MapPoint, type ResolvedPlace, type TripEnd } from "../services/geo-places";
+import { geocodePlace, knownPoint, locatePlace } from "../services/places";
 
 interface DriverInterfaceProps {
   driver: DriverRecord;
@@ -200,7 +201,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     tripRole?: "primary" | "return";
     parentBookingId?: string;
     loadedAt?: number;
+    /** The coordinates are exact enough to navigate to. */
     pickupFromGps?: boolean;
+    dropoffPinned?: boolean;
     cashDue?: number;
     externalFare?: boolean;
     hasPaymentSlip?: boolean;
@@ -311,10 +314,10 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           customerPhone: data.customerPhone || "",
           pickupCity: data.pickupCity || "",
           deliveryCity: data.deliveryCity || "",
-          pickupLat: typeof data.pickupLat === "number" ? data.pickupLat : undefined,
-          pickupLng: typeof data.pickupLng === "number" ? data.pickupLng : undefined,
-          deliveryLat: typeof data.deliveryLat === "number" ? data.deliveryLat : undefined,
-          deliveryLng: typeof data.deliveryLng === "number" ? data.deliveryLng : undefined,
+          pickupLat: bookingPoint(data, "pickup")?.lat,
+          pickupLng: bookingPoint(data, "pickup")?.lng,
+          deliveryLat: bookingPoint(data, "dropoff")?.lat,
+          deliveryLng: bookingPoint(data, "dropoff")?.lng,
           cargo: data.cargo || "",
           vehicleType: data.vehicleType || "",
           date: data.date || "",
@@ -323,6 +326,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           tripRole: data.tripRole === "return" ? "return" : "primary",
           parentBookingId: data.parentBookingId || "",
           pickupFromGps: data.pickupFromGps === true,
+          dropoffPinned: data.dropoffPinned === true,
           cashDue: Number(data.cashDue) || 0,
           externalFare: data.externalFare === true,
           loadedAt: Number(data.loadedAt) || (st === "goods_collected" ? Number(data.updatedAt) || 1 : 0),
@@ -513,7 +517,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     }
   };
 
-  const handleAddDispatchViaTown = async (dispatch: DispatchRecord, city: CityEntry) => {
+  const handleAddDispatchViaTown = async (dispatch: DispatchRecord, chosen: CityEntry) => {
+    // Route text is split on commas, so a via town goes by its name alone
+    const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
     const curWaypoints = dispatch.waypoints || [];
     if (curWaypoints.length >= 3) {
       Alert.alert("Limit Reached", "You can select up to 3 intermediate towns only.");
@@ -619,64 +625,88 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     registerForDispatchPush(String(driver.driverId || driver.id || ""));
   }, [driver.driverId, driver.id]);
 
-  const openGoogleMaps = (city: string, lat?: number, lng?: number) => {
-    let url = "";
-    if (typeof lat === "number" && typeof lng === "number" && !isNaN(lat) && !isNaN(lng)) {
-      url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-    } else {
-      const encoded = encodeURIComponent(city + ", Sri Lanka");
-      url = `https://maps.google.com/maps?q=${encoded}`;
+  // Places saved without coordinates are looked up, scoped to Sri Lanka
+  const [lookedUp, setLookedUp] = useState<Record<string, ResolvedPlace>>({});
+  const unplaced = Array.from(
+    new Set(
+      jobs.flatMap((d) => [
+        bookingPoint(d, "pickup") ? "" : d.pickupCity,
+        bookingPoint(d, "dropoff") ? "" : d.deliveryCity,
+      ])
+    )
+  ).filter(Boolean);
+  const unplacedKey = unplaced.join("|");
+  useEffect(() => {
+    let current = true;
+    for (const text of unplaced) {
+      if (lookedUp[text]) continue;
+      geocodePlace(text).then((place) => {
+        if (current && place) setLookedUp((found) => ({ ...found, [text]: place }));
+      });
     }
-    Linking.openURL(url).catch(() => {
+    return () => {
+      current = false;
+    };
+  }, [unplacedKey]);
+
+  /** Where one end of a job is: saved on it, looked up, or the listed town. */
+  const jobPoint = (d: DispatchRecord, end: TripEnd): MapPoint | null => {
+    const text = end === "pickup" ? d.pickupCity : d.deliveryCity;
+    const saved = bookingPoint(d, end) || lookedUp[text];
+    if (saved) return saved;
+    const town = knownPoint(text);
+    return town ? { lat: town[0], lng: town[1], exact: false } : null;
+  };
+
+  const openGoogleMaps = (d: DispatchRecord, end: TripEnd) => {
+    const links = navigationLinks(jobPoint(d, end), end === "pickup" ? d.pickupCity : d.deliveryCity);
+    // Turn-by-turn starts straight away in the Google Maps app; the web link is the fallback
+    const start =
+      Platform.OS === "android"
+        ? Linking.openURL(links.app).catch(() => Linking.openURL(links.web))
+        : Linking.openURL(links.web);
+    start.catch(() => {
       Alert.alert("Error", "Could not open Google Maps.");
     });
   };
 
-  const customerMapPins = pendingDispatches
-    .filter((d) => d.status === "pending_acceptance" || d.status === "accepted" || d.status === "in_transit" || d.status === "goods_collected")
+  const navigateUpcoming = (trip: UpcomingTrip, end: TripEnd) => {
+    const dispatch = jobs.find((d) => d.id === trip.id);
+    if (dispatch) openGoogleMaps(dispatch, end);
+  };
+
+  const customerMapPins = jobs
+    .filter((d) => ["scheduled", "pending_acceptance", "accepted", "in_transit", "goods_collected"].includes(d.status))
     .flatMap((d) => {
       const pins: any[] = [];
-      const legTag = d.tripRole === "return" ? "RETURN " : "";
-      let pLat = typeof d.pickupLat === "number" && Number.isFinite(d.pickupLat) ? d.pickupLat : null;
-      let pLng = typeof d.pickupLng === "number" && Number.isFinite(d.pickupLng) ? d.pickupLng : null;
-      if (pLat === null || pLng === null) {
-        const resolved = resolveCityCoordinates(d.pickupCity);
-        if (resolved) {
-          pLat = resolved[0];
-          pLng = resolved[1];
-        }
-      }
-      if (pLat !== null && pLng !== null) {
+      const upcoming = d.status === "scheduled";
+      const legTag = `${upcoming ? "UPCOMING " : ""}${d.tripRole === "return" ? "RETURN " : ""}`;
+      const note = (p: MapPoint) => (p.exact ? "" : " · approximate position");
+
+      const pickup = jobPoint(d, "pickup");
+      if (pickup) {
         pins.push({
-          lat: pLat,
-          lng: pLng,
+          lat: pickup.lat,
+          lng: pickup.lng,
           kind: "pickup",
-          isNext: !d.loadedAt,
+          isNext: !upcoming && !d.loadedAt,
           title: `${legTag}Pickup: ${d.customerName || "Customer"}`,
-          subtitle: `${d.pickupCity} (${d.bookingId})`,
+          subtitle: `${d.pickupCity} (${d.bookingId})${note(pickup)}`,
           bookingId: d.bookingId,
           phone: d.customerPhone,
           packageDetails: d.cargo || d.vehicleType,
         });
       }
 
-      let dLat = typeof d.deliveryLat === "number" && Number.isFinite(d.deliveryLat) ? d.deliveryLat : null;
-      let dLng = typeof d.deliveryLng === "number" && Number.isFinite(d.deliveryLng) ? d.deliveryLng : null;
-      if (dLat === null || dLng === null) {
-        const resolved = resolveCityCoordinates(d.deliveryCity);
-        if (resolved) {
-          dLat = resolved[0];
-          dLng = resolved[1];
-        }
-      }
-      if (dLat !== null && dLng !== null) {
+      const dropoff = jobPoint(d, "dropoff");
+      if (dropoff) {
         pins.push({
-          lat: dLat,
-          lng: dLng,
+          lat: dropoff.lat,
+          lng: dropoff.lng,
           kind: "dropoff",
-          isNext: Boolean(d.loadedAt),
+          isNext: !upcoming && Boolean(d.loadedAt),
           title: `${legTag}Drop-off: ${d.deliveryCity}`,
-          subtitle: `Deliver to ${d.customerName || "Customer"}`,
+          subtitle: `Deliver to ${d.customerName || "Customer"}${note(dropoff)}`,
           bookingId: d.bookingId,
           phone: d.customerPhone,
           packageDetails: d.cargo || d.vehicleType,
@@ -870,7 +900,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setModalVisible(true);
   };
 
-  const handleAddViaTown = (city: CityEntry, targetType: "loaded" | "empty") => {
+  const handleAddViaTown = (chosen: CityEntry, targetType: "loaded" | "empty") => {
+    const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
     if (viaWaypoints.length >= 3) return;
     if (!viaWaypoints.some((w) => w.name.toLowerCase() === city.name.toLowerCase())) {
       const next = [...viaWaypoints, { name: city.name, lat: city.lat, lng: city.lng }];
@@ -968,8 +999,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       return;
     }
 
-    const startCoords = resolveCityCoordinates(chosenStart);
-    const endCoords = resolveCityCoordinates(chosenEnd);
+    const [startCoords, endCoords] = await Promise.all([locatePlace(chosenStart), locatePlace(chosenEnd)]);
 
     let finalViaWaypoints = viaWaypoints;
     if (finalViaWaypoints.length === 0) {
@@ -980,7 +1010,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         for (const tok of tokens) {
           const t = tok.trim();
           if (t.length < 3) continue;
-          const c = resolveCityCoordinates(t);
+          const c = await locatePlace(t);
           if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
             if (startCoords && Math.abs(startCoords[0] - c[0]) < 0.02 && Math.abs(startCoords[1] - c[1]) < 0.02) continue;
             if (endCoords && Math.abs(endCoords[0] - c[0]) < 0.02 && Math.abs(endCoords[1] - c[1]) < 0.02) continue;
@@ -1083,6 +1113,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     (async () => {
       const plate = resolvePlateForDispatch(activeJob);
       const position = await getCurrentGpsPosition();
+      const from = jobPoint(activeJob, "pickup");
+      const to = jobPoint(activeJob, "dropoff");
       const trip: LiveTripDetails = {
         lorryId: resolveSafeLorryDocId(liveDriver.lorryId || driver.lorryId, plate, driver.driverId),
         driverId: driver.driverId,
@@ -1093,8 +1125,10 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         status: "on_trip",
         startLocation: activeJob.pickupCity,
         endLocation: activeJob.deliveryCity,
-        endLat: activeJob.deliveryLat,
-        endLng: activeJob.deliveryLng,
+        startLat: from?.lat,
+        startLng: from?.lng,
+        endLat: to?.lat,
+        endLng: to?.lng,
         isLive: true,
         isOnline: true,
         lat: position?.latitude ?? activeJob.pickupLat ?? 6.9271,
@@ -1166,11 +1200,11 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   // Resolve exact GPS coordinates for origin and destination
   const resolvedStartCoords = (activeTrip?.startLat && activeTrip?.startLng)
     ? [activeTrip.startLat, activeTrip.startLng]
-    : resolveCityCoordinates(effStartLocation);
+    : knownPoint(effStartLocation);
 
   const resolvedEndCoords = (activeTrip?.endLat && activeTrip?.endLng)
     ? [activeTrip.endLat, activeTrip.endLng]
-    : resolveCityCoordinates(effEndLocation);
+    : knownPoint(effEndLocation);
 
   // Prepare map vehicle item for the live OpenStreetMap view
   const mapLorries: MapLorryItem[] = [
@@ -1418,14 +1452,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 )}
                 <TouchableOpacity
                   style={styles.dispatchNavBtn}
-                  onPress={() =>
-                    // Search the typed address unless we hold a real GPS point
-                    isLoadedJob
-                      ? openGoogleMaps(dispatch.deliveryCity)
-                      : dispatch.pickupFromGps
-                        ? openGoogleMaps(dispatch.pickupCity, dispatch.pickupLat, dispatch.pickupLng)
-                        : openGoogleMaps(dispatch.pickupCity)
-                  }
+                  onPress={() => openGoogleMaps(dispatch, isLoadedJob ? "dropoff" : "pickup")}
                   activeOpacity={0.8}
                 >
                   <Text style={styles.dispatchNavBtnText}>
@@ -1512,6 +1539,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           trips={upcomingTrips}
           busy={Boolean(busyDispatchId)}
           onDecline={handleDeclineUpcoming}
+          onNavigate={navigateUpcoming}
         />
 
         {/* 2. REAL SRI LANKA MAP VIEW (Showing rider's real GPS location) */}
@@ -1884,11 +1912,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                   </View>
 
                   <Text style={styles.inputLabel}>Ending point (ගමන අවසන් කරන තැන)</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={finalDest}
-                    onChangeText={setFinalDest}
-                  />
+                  <CityAutocomplete value={finalDest} onChangeText={setFinalDest} inlineMode={true} />
                 </View>
               ) : (
                 /* DYNAMIC FORM 2: IF EMPTY */

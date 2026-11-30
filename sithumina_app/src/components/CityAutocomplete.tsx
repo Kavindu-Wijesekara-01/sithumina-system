@@ -1,10 +1,14 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+/**
+ * A place field that suggests any village, junction, street or landmark in Sri
+ * Lanka. Listed towns appear at once; wider results follow from the server.
+ * Typed text can be used as it is.
+ */
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   TextInput,
   Text,
   TouchableOpacity,
-  FlatList,
   StyleSheet,
   Keyboard,
   ViewStyle,
@@ -12,10 +16,13 @@ import {
   Platform,
 } from 'react-native';
 import { CityEntry, searchCities } from '../data/sri-lanka-cities';
+import type { PlaceSuggestion } from '../services/geo-places';
+import { locatePlace, rememberPlace, searchPlaces, suggestionPoint } from '../services/places';
 
 interface CityAutocompleteProps {
   value: string;
   onChangeText: (text: string) => void;
+  /** A place was chosen and its position is known. */
   onSelectCity?: (city: CityEntry) => void;
   placeholder?: string;
   inputStyle?: TextStyle;
@@ -28,134 +35,139 @@ export default function CityAutocomplete({
   value,
   onChangeText,
   onSelectCity,
-  placeholder = '',
+  placeholder = 'Village, junction or town',
   inputStyle,
   containerStyle,
   maxSuggestions = 8,
   inlineMode = false,
 }: CityAutocompleteProps) {
-  const [suggestions, setSuggestions] = useState<CityEntry[]>([]);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const selectedNameRef = useRef<string | null>(null);
-  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // Suggestions open only for text typed here, not for values set by the screen
+  const [open, setOpen] = useState(false);
+  const [remote, setRemote] = useState<{ query: string; items: PlaceSuggestion[] | null }>({ query: '', items: [] });
+  const [notFound, setNotFound] = useState('');
+  const session = useRef('');
+  const latest = useRef(value);
+  latest.current = value;
+  const query = value.trim();
 
-  // Update suggestions when value changes
   useEffect(() => {
-    // If value matches what was just clicked/selected, don't reopen dropdown
-    if (selectedNameRef.current !== null) {
-      if (value.trim().toLowerCase() === selectedNameRef.current.trim().toLowerCase()) {
-        setShowDropdown(false);
-        setSuggestions([]);
-        return;
-      }
-      // Value has changed after selection -> allow new search
-      selectedNameRef.current = null;
-    }
+    if (!open || query.length < 2) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      session.current = session.current || `app-${Date.now()}`;
+      const items = await searchPlaces(query, session.current);
+      if (current) setRemote({ query, items });
+    }, 400);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [open, query]);
 
-    if (value.trim().length === 0) {
-      setSuggestions([]);
-      setShowDropdown(false);
-      return;
-    }
+  const searching = open && query.length >= 2 && remote.query !== query;
 
-    const results = searchCities(value, maxSuggestions);
-    setSuggestions(results);
-    setShowDropdown(results.length > 0);
-  }, [value, maxSuggestions]);
+  const suggestions = useMemo<PlaceSuggestion[]>(() => {
+    if (!query) return [];
+    const wider = remote.query === query ? remote.items || [] : [];
+    const names = new Set(wider.map((s) => s.name.toLowerCase()));
+    const listed = searchCities(query, maxSuggestions)
+      .filter((c) => !names.has(c.name.toLowerCase()))
+      .map((c) => ({ id: `town:${c.name}`, label: c.name, name: c.name, context: c.sinhala, lat: c.lat, lng: c.lng }));
+    return [...wider, ...listed].slice(0, maxSuggestions);
+  }, [query, remote, maxSuggestions]);
 
   // Close dropdown only if in absolute mode when keyboard is dismissed
   useEffect(() => {
     if (inlineMode) return;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      setTimeout(() => setShowDropdown(false), 200);
+      setTimeout(() => setOpen(false), 200);
     });
     return () => sub.remove();
   }, [inlineMode]);
 
+  const deliver = useCallback(
+    (label: string, lat: number, lng: number) => {
+      onSelectCity?.({ name: label, sinhala: '', lat, lng, aliases: [] });
+    },
+    [onSelectCity],
+  );
+
   const handleSelect = useCallback(
-    (city: CityEntry) => {
-      selectedNameRef.current = city.name;
-      setShowDropdown(false);
-      setSuggestions([]);
-      onChangeText(city.name);
-      onSelectCity?.(city);
+    async (s: PlaceSuggestion) => {
+      setOpen(false);
+      setNotFound('');
+      onChangeText(s.label);
       Keyboard.dismiss();
+      const point = await suggestionPoint(s, session.current);
+      session.current = '';
+      if (!point) return;
+      rememberPlace(s.label, point);
+      deliver(s.label, point.lat, point.lng);
     },
-    [onChangeText, onSelectCity],
+    [onChangeText, deliver],
   );
 
-  const handleChangeText = useCallback(
-    (text: string) => {
-      onChangeText(text);
-    },
-    [onChangeText],
-  );
-
-  const handleFocus = useCallback(() => {
-    if (value.trim().length > 0) {
-      const results = searchCities(value, maxSuggestions);
-      setSuggestions(results);
-      setShowDropdown(results.length > 0);
-    }
-  }, [value, maxSuggestions]);
-
-  const renderItem = useCallback(
-    ({ item }: { item: CityEntry }) => (
-      <TouchableOpacity
-        style={styles.suggestionItem}
-        onPress={() => handleSelect(item)}
-        activeOpacity={0.6}
-      >
-        <Text style={styles.suggestionName}>{item.name}</Text>
-        <Text style={styles.suggestionSinhala}>{item.sinhala}</Text>
-      </TouchableOpacity>
-    ),
-    [handleSelect],
-  );
-
-  const keyExtractor = useCallback(
-    (item: CityEntry, index: number) => `${item.name}-${index}`,
-    [],
-  );
+  const handleUseTyped = useCallback(async () => {
+    const typed = latest.current.trim();
+    setOpen(false);
+    Keyboard.dismiss();
+    const found = await locatePlace(typed);
+    if (found) deliver(typed, found[0], found[1]);
+    else setNotFound(typed);
+  }, [deliver]);
 
   return (
     <View style={[styles.container, containerStyle]}>
       <TextInput
-        ref={inputRef}
         style={[styles.input, inputStyle]}
         value={value}
-        onChangeText={handleChangeText}
-        onFocus={handleFocus}
+        onChangeText={(text) => {
+          setOpen(true);
+          setNotFound('');
+          onChangeText(text);
+        }}
+        // Typed text is looked up as soon as the field is left
+        onBlur={() => {
+          if (latest.current.trim().length >= 3) void locatePlace(latest.current.trim());
+        }}
         placeholder={placeholder}
         placeholderTextColor="#9E9A8F"
         autoCorrect={false}
         autoCapitalize="words"
       />
 
-      {showDropdown && suggestions.length > 0 && (
+      {open && query.length > 0 && (
         <View style={inlineMode ? styles.dropdownInline : styles.dropdown}>
-          {suggestions.slice(0, maxSuggestions).map((item, idx) => (
-            <React.Fragment key={`${item.name}-${idx}`}>
+          {suggestions.map((item, idx) => (
+            <React.Fragment key={item.id}>
               {idx > 0 && <Separator />}
               <TouchableOpacity
                 style={styles.suggestionItem}
                 onPress={() => handleSelect(item)}
-                delayPressIn={0}
                 activeOpacity={0.5}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <View pointerEvents="none" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <View pointerEvents="none" style={styles.suggestionText}>
                   <Text style={styles.suggestionName}>{item.name}</Text>
-                  <Text style={styles.suggestionSinhala}>{item.sinhala}</Text>
-                </View>
-                <View pointerEvents="none" style={styles.selectBadge}>
-                  <Text style={styles.selectBadgeText}>Select ✓</Text>
+                  {item.context ? <Text style={styles.suggestionContext}>{item.context}</Text> : null}
                 </View>
               </TouchableOpacity>
             </React.Fragment>
           ))}
+          {searching ? <Text style={styles.note}>Searching all of Sri Lanka...</Text> : null}
+          {!searching && remote.query === query && remote.items === null ? (
+            <Text style={styles.note}>Wider search is unavailable. Showing listed towns only.</Text>
+          ) : null}
+          {query.length >= 3 && (
+            <>
+              <Separator />
+              <TouchableOpacity style={styles.suggestionItem} onPress={handleUseTyped} activeOpacity={0.5}>
+                <Text style={styles.useTyped}>Use "{query}" as typed</Text>
+              </TouchableOpacity>
+            </>
+          )}
         </View>
       )}
+      {notFound ? <Text style={styles.note}>"{notFound}" was not found on the map.</Text> : null}
     </View>
   );
 }
@@ -184,7 +196,6 @@ const styles = StyleSheet.create({
     top: '100%',
     left: 0,
     right: 0,
-    maxHeight: 200,
     backgroundColor: '#FFFFFF',
     borderRadius: 10,
     marginTop: 4,
@@ -230,29 +241,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
+  suggestionText: {
+    flex: 1,
+  },
   suggestionName: {
     fontSize: 14.5,
     color: '#26231B',
-    fontWeight: '500',
-    flexShrink: 1,
+    fontWeight: '600',
   },
-  suggestionSinhala: {
+  suggestionContext: {
+    fontSize: 12,
+    color: '#6F6A5A',
+    marginTop: 2,
+  },
+  useTyped: {
+    flex: 1,
     fontSize: 13,
-    color: '#7A7565',
-    marginLeft: 8,
-  },
-  selectBadge: {
-    backgroundColor: '#FFC20E',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-    borderColor: '#26231B',
-  },
-  selectBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#26231B',
+  },
+  note: {
+    fontSize: 12,
+    color: '#6F6A5A',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

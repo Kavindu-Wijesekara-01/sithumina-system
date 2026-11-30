@@ -106,9 +106,11 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
   }, [lorries, filter, selectedPlate]);
 
   const generateMapHtml = (fullscreenMode = false) => {
-    const lorriesJson = JSON.stringify(filteredLorries);
-    const selectedJson = JSON.stringify(selectedPlate || "");
-    const customerPinsJson = JSON.stringify(customerPins || []);
+    // Names and places are typed by the public: "<" must not close the script tag
+    const embed = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+    const lorriesJson = embed(filteredLorries);
+    const selectedJson = embed(selectedPlate || "");
+    const customerPinsJson = embed(customerPins || []);
     const allSlCitiesJson = JSON.stringify(SRI_LANKA_CITIES);
 
     return `<!DOCTYPE html>
@@ -1229,6 +1231,10 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
     var customerMarkers = [];
     var customerRouteLines = [];
 
+    function safeText(value) {
+      return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
     function renderCustomerPins(pins) {
       if (!map) return;
       for (var ci = 0; ci < customerMarkers.length; ci++) {
@@ -1270,13 +1276,13 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
           });
 
           var marker = L.marker([cp.lat, cp.lng], { icon: custIcon }).addTo(map);
-          var phoneHtml = cp.phone ? ('<div style="font-size:11px; color:#60A5FA; margin-top:2px; font-weight:700;">' + cp.phone + '</div>') : '';
-          var pkgHtml = cp.packageDetails ? ('<div style="font-size:10.5px; color:#E5E7EB; margin-top:3px; background:rgba(255,255,255,0.08); padding:3px 6px; border-radius:6px;">' + cp.packageDetails + '</div>') : '';
+          var phoneHtml = cp.phone ? ('<div style="font-size:11px; color:#60A5FA; margin-top:2px; font-weight:700;">' + safeText(cp.phone) + '</div>') : '';
+          var pkgHtml = cp.packageDetails ? ('<div style="font-size:10.5px; color:#E5E7EB; margin-top:3px; background:rgba(255,255,255,0.08); padding:3px 6px; border-radius:6px;">' + safeText(cp.packageDetails) + '</div>') : '';
 
           var popHtml = '<div style="background:#26231B; color:#F6F1DF; padding:8px 10px; border-radius:12px; border:1.5px solid ' + style.color + '; min-width:190px;">' +
             '<div style="color:#ffffff; background:' + style.color + '; display:inline-block; padding:1px 6px; border-radius:5px; font-weight:900; font-size:10px; text-transform:uppercase;">' + style.label + '</div>' +
-            '<div style="color:#FFFFFF; font-weight:800; font-size:14px; margin:2px 0;">' + (cp.title || 'Stop') + '</div>' +
-            '<div style="font-size:11px; color:#D1D5DB;">' + (cp.subtitle || '') + '</div>' +
+            '<div style="color:#FFFFFF; font-weight:800; font-size:14px; margin:2px 0;">' + safeText(cp.title || 'Stop') + '</div>' +
+            '<div style="font-size:11px; color:#D1D5DB;">' + safeText(cp.subtitle) + '</div>' +
             phoneHtml +
             pkgHtml +
             '</div>';

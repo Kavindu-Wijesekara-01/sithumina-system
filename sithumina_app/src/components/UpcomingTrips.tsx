@@ -6,6 +6,7 @@
 import React from "react";
 import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { tripDirectionLabel, type TripDirection } from "../services/trip-direction";
+import type { TripEnd } from "../services/geo-places";
 
 export interface UpcomingTrip {
   id: string;
@@ -58,10 +59,12 @@ export function UpcomingTrips({
   trips,
   busy,
   onDecline,
+  onNavigate,
 }: {
   trips: UpcomingTrip[];
   busy: boolean;
   onDecline: (trip: UpcomingTrip) => void;
+  onNavigate: (trip: UpcomingTrip, end: TripEnd) => void;
 }) {
   const confirmDecline = (trip: UpcomingTrip) =>
     Alert.alert("Decline Trip", `Decline ${trip.bookingId}? The office will give it to another rider.`, [
@@ -117,6 +120,12 @@ export function UpcomingTrips({
                 }
               />
               <View style={styles.actions}>
+                <TouchableOpacity style={styles.callBtn} onPress={() => onNavigate(trip, "pickup")} activeOpacity={0.8}>
+                  <Text style={styles.callText}>Navigate to Pickup</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.callBtn} onPress={() => onNavigate(trip, "dropoff")} activeOpacity={0.8}>
+                  <Text style={styles.callText}>Navigate to Drop-off</Text>
+                </TouchableOpacity>
                 {trip.customerPhone && trip.hasPaymentSlip ? (
                   <TouchableOpacity
                     style={styles.callBtn}
