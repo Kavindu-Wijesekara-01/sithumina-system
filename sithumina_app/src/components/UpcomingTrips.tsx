@@ -5,6 +5,7 @@
  */
 import React from "react";
 import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { tripDirectionLabel, type TripDirection } from "../services/trip-direction";
 
 export interface UpcomingTrip {
   id: string;
@@ -30,6 +31,7 @@ export interface UpcomingTrip {
   cashDue?: number;
   externalFare?: boolean;
   tripRole?: "primary" | "return";
+  tripDirection?: TripDirection;
 }
 
 const money = (amount?: number) => `Rs. ${(amount || 0).toLocaleString()}`;
@@ -95,6 +97,7 @@ export function UpcomingTrips({
               {trip.tripRole === "return" ? <Text style={styles.returnNote}>Return load</Text> : null}
               <Row label="PICKUP" value={trip.pickupCity} />
               <Row label="DESTINATION" value={trip.deliveryCity} />
+              <Row label="TRIP TYPE" value={tripDirectionLabel(trip.tripDirection)} />
               <Row label="DISTANCE" value={trip.distanceKm ? `${trip.distanceKm} km` : ""} />
               <Row label="CUSTOMER" value={trip.customerName} />
               <Row label="CARGO" value={cargo} />

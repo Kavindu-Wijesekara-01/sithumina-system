@@ -51,6 +51,7 @@ import {
 import { apiFetch } from "../config/api";
 import { SriLankaMapViewer, MapLorryItem } from "../components/SriLankaMapViewer";
 import CityAutocomplete from "../components/CityAutocomplete";
+import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "../services/trip-direction";
 import { UpcomingTrips, type UpcomingTrip } from "../components/UpcomingTrips";
 import { CityEntry } from "../data/sri-lanka-cities";
 
@@ -208,6 +209,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     pendingAmount?: number;
     advanceAmount?: number;
     distanceKm?: number;
+    tripDirection?: TripDirection;
     waypoints?: Array<{ name: string; lat: number; lng: number }>;
     travelRoute?: string;
     createdAt: number;
@@ -337,6 +339,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           pendingAmount: typeof data.pendingAmount === "number" ? data.pendingAmount : undefined,
           advanceAmount: typeof data.advanceAmount === "number" ? data.advanceAmount : undefined,
           distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
+          tripDirection: tripDirectionOf(data.tripDirection),
           waypoints: Array.isArray(data.waypoints) ? data.waypoints : undefined,
           travelRoute: data.travelRoute || "",
           startTime: data.startTime || "",
@@ -1306,6 +1309,12 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 <View style={styles.dispatchRow}>
                   <Text style={styles.dispatchLabel}>DESTINATION</Text>
                   <Text style={styles.dispatchValue}>{dispatch.deliveryCity}</Text>
+                </View>
+                <View style={styles.dispatchRow}>
+                  <Text style={styles.dispatchLabel}>TRIP TYPE</Text>
+                  <Text style={[styles.dispatchValue, styles.dispatchTripType]}>
+                    {tripDirectionLabel(dispatch.tripDirection)}
+                  </Text>
                 </View>
                 {dispatch.distanceKm ? (
                   <View style={styles.dispatchRow}>
@@ -2836,6 +2845,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
     color: "#26231B",
+  },
+  dispatchTripType: {
+    fontWeight: "800",
   },
   tripTypeToggleRow: {
     flexDirection: "row",

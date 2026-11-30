@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../config/api";
 import { db } from "../config/firebase";
 import { SRI_LANKA_CITIES } from "../data/sri-lanka-cities";
+import { tripDirectionOf, type TripDirection } from "./trip-direction";
 import { doc, setDoc, deleteDoc, runTransaction, getDoc, getDocs, collection, query, where, onSnapshot, updateDoc, orderBy, limit } from "firebase/firestore";
 
 /**
@@ -782,6 +783,7 @@ export interface BookingRecord {
   packageDetails?: string;
   customerIdNumber?: string;
   distanceKm?: number;
+  tripDirection?: TripDirection;
   status: "pending" | "assigned" | "goods_collected" | "in_transit" | "delivered" | "cancelled";
   assignedLorryId?: string;
   assignedDriverName?: string;
@@ -1125,6 +1127,7 @@ export function subscribeAdminBookings(
             packageDetails: data.packageDetails || data.notes || "",
             customerIdNumber: data.customerIdNumber || data.idNumber || "",
             distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
+            tripDirection: tripDirectionOf(data.tripDirection),
             status: data.status || "pending",
             assignedLorryId: data.assignedLorryId,
             assignedDriverName: data.assignedDriverName,
@@ -1798,6 +1801,7 @@ export interface ComplaintRecord {
   vehicleType?: string;
   quotedAmount?: number;
   distanceKm?: number;
+  tripDirection?: TripDirection;
   reason: string;
   deletedAt: number;
   deletedBy?: string;
@@ -1831,6 +1835,7 @@ export function subscribeAdminComplaints(
               vehicleType: String(data.vehicleType || "Lorry"),
               quotedAmount: typeof data.quotedAmount === "number" ? data.quotedAmount : (Number(data.quotedAmount || data.amount) || undefined),
               distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
+              tripDirection: tripDirectionOf(data.tripDirection),
               // Older cancellations were stored as "Cancelled: reason" with no type
               type:
                 data.type === "cancelled" || data.type === "deleted"

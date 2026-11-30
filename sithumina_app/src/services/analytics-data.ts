@@ -24,6 +24,7 @@ export type AnalyticsBooking = MetricBooking &
     customerName?: string;
     customerPhone?: string;
     acceptedAt?: number;
+    tripDirection?: string;
   };
 
 export interface WalletRecord {

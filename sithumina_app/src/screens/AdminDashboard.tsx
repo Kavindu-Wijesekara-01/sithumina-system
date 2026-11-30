@@ -39,6 +39,7 @@ import {
 } from "../services/database";
 import { AdminAnalytics, useCollection, useTodayBookings } from "./AdminAnalytics";
 import { EntityAnalytics } from "./EntityAnalytics";
+import { tripDirectionLabel } from "../services/trip-direction";
 import { companyLorries, companyRiders } from "../services/trip-metrics";
 import {
   periodRange,
@@ -1217,7 +1218,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                   {complaints.slice(0, 3).map((item) => (
                     <View key={item.id} style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: "#FECACA" }}>
                       <Text style={{ fontSize: 12, fontWeight: "700", color: "#1F1E19" }}>
-                        {item.bookingId} · {item.type === "cancelled" ? "Cancelled" : "Deleted"}
+                        {item.bookingId} · {item.type === "cancelled" ? "Cancelled" : "Deleted"} ·{" "}
+                        {tripDirectionLabel(item.tripDirection)}
                       </Text>
                       <Text style={{ fontSize: 12, color: "#7F1D1D", marginTop: 2 }}>{item.reason}</Text>
                     </View>
@@ -2352,6 +2354,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                       <Text style={{ fontSize: 12, color: "#1F1E19", fontWeight: "700" }}>
                         {item.pickupCity || "Pickup"} ➔ {item.deliveryCity || "Delivery"}
                         {item.distanceKm ? ` (${item.distanceKm} km)` : ""}
+                      </Text>
+                      <Text style={{ fontSize: 12, color: "#54524B", fontWeight: "700", marginTop: 2 }}>
+                        Trip type: {tripDirectionLabel(item.tripDirection)}
                       </Text>
                       {item.quotedAmount ? (
                         <Text style={{ fontSize: 12, color: "#B45309", fontWeight: "800", marginTop: 2 }}>

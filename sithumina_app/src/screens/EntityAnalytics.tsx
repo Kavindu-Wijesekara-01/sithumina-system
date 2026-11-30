@@ -26,6 +26,7 @@ import {
   type Entity,
   type Report,
 } from "../services/trip-metrics";
+import { tripDirectionLabel } from "../services/trip-direction";
 
 export type AnalyticsMode = "riders" | "lorries" | "owners";
 
@@ -194,6 +195,7 @@ function BookingCard({
         {b.pickupCity || "?"} to {b.deliveryCity || "?"}
       </Text>
       <Line label="Date" value={day} />
+      <Line label="Trip type" value={tripDirectionLabel(b.tripDirection)} />
       {mode === "lorries" ? <Line label="Rider" value={b.assignedDriverName || b.assignedDriverId || "Not assigned"} /> : null}
       <Line
         label="Distance"
