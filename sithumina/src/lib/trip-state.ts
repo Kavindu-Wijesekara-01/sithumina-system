@@ -26,9 +26,36 @@ export const OPEN_STATUSES = [
 const FINISHED = ["delivered", "completed", "cancelled"];
 const ON_ROAD = ["in_transit", "goods_collected"];
 
+const BEFORE_TRIP = ["pending", "awaiting_payment", "payment_submitted", "accepted", "booked", "assigned"];
+
+/**
+ * A trip the driver started whose status was later moved back, for example by
+ * recording a payment. The lorry is still on the road.
+ */
+function isInterruptedTrip(b: TripLike): boolean {
+  return (
+    ["accepted", "booked", "assigned"].includes(String(b.status || "")) &&
+    Number(b.rideStartedAt) > 0 &&
+    !b.rideEndedAt &&
+    ["accepted", "loaded"].includes(String(b.driverTripStatus || ""))
+  );
+}
+
 /** True while a driver has accepted the job and not yet ended it. */
 export function isActiveTrip(b: TripLike): boolean {
-  return ON_ROAD.includes(String(b.status || "")) && !FINISHED.includes(String(b.status || ""));
+  return (ON_ROAD.includes(String(b.status || "")) && !FINISHED.includes(String(b.status || ""))) || isInterruptedTrip(b);
+}
+
+/**
+ * The status to save when the office asks for `requested`. Payment and schedule
+ * screens send a status from before the trip; a trip that has started keeps
+ * running, and a finished one stays finished.
+ */
+export function statusAfterUpdate<S extends string>(current: TripLike | null | undefined, requested: S): S {
+  if (!current || !BEFORE_TRIP.includes(requested)) return requested;
+  const status = String(current.status || "");
+  if (isActiveTrip(current)) return (ON_ROAD.includes(status) ? status : "in_transit") as S;
+  return status === "delivered" || status === "completed" ? (status as S) : requested;
 }
 
 export function normalizeVehicleKey(plate?: string | null): string {

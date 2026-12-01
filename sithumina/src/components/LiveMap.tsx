@@ -36,7 +36,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
     loading,
     selectedLorryId,
     selectLorry,
-  } = useLiveLorries({ onlyOngoing: true });
+  } = useLiveLorries();
 
   const [userLocation] = useState<[number, number] | null>(null);
 
@@ -69,9 +69,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
               {loading
                 ? "Connecting live GPS..."
                 : lorries.length > 0
-                ? `Live · ${lorries.length} ${
-                    lorries.length === 1 ? "lorry" : "lorries"
-                  } on the road`
+                ? `Live · ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`
                 : "Live · Fleet standby"}
             </span>
             <span className="sm:hidden">

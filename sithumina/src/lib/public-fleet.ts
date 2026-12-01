@@ -5,6 +5,7 @@
  */
 import { db, collection, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
 import { isOutsideRecord, plateKey } from "@/lib/vehicle-docs";
+import { listActiveBookings } from "@/lib/trip-workflow";
 
 /** A position older than this is no longer shown (allows for weak signal). */
 const STALE_AFTER_MS = 15 * 60 * 1000;
@@ -101,18 +102,36 @@ export async function publicFleet(): Promise<PublicLorry[]> {
 
 let liveCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
 
+/** Vehicles with a booking trip running. The map still works if this cannot be read. */
+async function platesOnTrip(): Promise<Set<string>> {
+  try {
+    const active = await listActiveBookings();
+    return new Set(active.map((b) => plateKey(String(b.assignedPlate || b.selectedVehiclePlate || ""))));
+  } catch (e) {
+    console.warn("Running trips could not be read:", e);
+    return new Set();
+  }
+}
+
 async function readLive(): Promise<PublicLorry[]> {
-  const [live, mirror] = await Promise.all(
-    ["lorries_live", "lorries"].map((name) => getDocs(query(collection(db, name), where("isLive", "==", true))))
-  );
+  const [live, mirror, onTrip] = await Promise.all([
+    getDocs(query(collection(db, "lorries_live"), where("isLive", "==", true))),
+    getDocs(query(collection(db, "lorries"), where("isLive", "==", true))),
+    platesOnTrip(),
+  ]);
   const now = Date.now();
   const byPlate = new Map<string, PublicLorry>();
   for (const d of [...live.docs, ...mirror.docs]) {
     const lorry = toPublic(d.id, d.data());
     const key = plateKey(lorry.plate);
-    if (!key || byPlate.has(key) || lorry.status === "offline") continue;
-    if (now - lorry.updatedAt > STALE_AFTER_MS) continue;
-    byPlate.set(key, lorry);
+    if (!key || lorry.status === "offline") continue;
+    // Judged by when the database heard from it, so a phone with a wrong clock stays visible
+    const heard = d.updatedTime() || lorry.updatedAt;
+    if (now - heard > STALE_AFTER_MS) continue;
+    // A vehicle can have several records; the most recent one counts
+    const other = byPlate.get(key);
+    if (other && other.updatedAt >= heard) continue;
+    byPlate.set(key, { ...lorry, updatedAt: heard, status: onTrip.has(key) ? "on_trip" : lorry.status });
   }
   return Array.from(byPlate.values());
 }

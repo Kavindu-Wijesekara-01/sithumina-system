@@ -11,7 +11,7 @@ import { Lorry } from "@/lib/mock-lorries";
 
 export default function FindEmptyLorryPage() {
   const { locale } = useLanguage();
-  const { lorries: liveLorries, loading } = useLiveLorries({ onlyOngoing: true });
+  const { lorries: liveLorries, loading } = useLiveLorries();
   const [searchTerm, setSearchTerm] = useState("");
   const [activeModalLorry, setActiveModalLorry] = useState<Lorry | null>(null);
   const [bookingLorry, setBookingLorry] = useState<Lorry | null>(null);
@@ -36,20 +36,20 @@ export default function FindEmptyLorryPage() {
           <span>
             {loading
               ? locale === "en"
-                ? "Checking lorries on the road..."
+                ? "Checking live lorries..."
                 : "සජීවී හිස් ලොරි පරීක්ෂා කරමින්..."
               : `${emptyLorries.length} ${
-                  locale === "en" ? "Lorries On Trip Now" : "ගමන් කරන ලොරි"
+                  locale === "en" ? "Lorries Live Now" : "සජීවී ලොරි"
                 }`}
           </span>
         </div>
         <h1 className="text-2xl lg:text-3xl font-extrabold text-[var(--ink)] tracking-tight">
-          {locale === "en" ? "Book a Return Trip" : "ආපසු ගමනක් වෙන්කරන්න"}
+          {locale === "en" ? "Book a Live Lorry" : "සජීවී ලොරියක් වෙන්කරන්න"}
         </h1>
         <p className="text-[var(--mut)] text-sm leading-relaxed max-w-2xl">
           {locale === "en"
-            ? "These lorries are on a trip right now with live GPS. Book one for a return or on-the-way load."
-            : "මෙම ලොරි දැන් ගමනක යෙදී සිටී. ආපසු හෝ මගදී බඩු ප්‍රවාහනයකට වෙන්කරන්න."}
+            ? "These lorries are sharing live GPS now. Book an empty one, or a return or on-the-way load."
+            : "මෙම ලොරි දැන් සජීවී GPS බෙදා ගනී. හිස් ලොරියක් හෝ ආපසු සහ මගදී බඩු ප්‍රවාහනයක් වෙන්කරන්න."}
         </p>
       </div>
 

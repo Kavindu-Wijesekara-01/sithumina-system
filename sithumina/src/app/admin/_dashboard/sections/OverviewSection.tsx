@@ -1,6 +1,7 @@
 "use client";
 
 import type { Admin } from "../state/useAdminDashboard";
+import { LiveMap } from "@/components/LiveMap";
 
 export default function OverviewSection({ admin }: { admin: Admin }) {
   const {
@@ -262,6 +263,11 @@ export default function OverviewSection({ admin }: { admin: Admin }) {
                   dashboardDispatchList.map((b) => renderBookingDispatchCard(b, "dashboard"))
                 )}
               </div>
+              {/* Every lorry broadcasting its position now */}
+              <section aria-label="Live map" className="flex flex-col gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-gray-900">Live Map</h2>
+                <LiveMap />
+              </section>
             </div>
           )}
     </>

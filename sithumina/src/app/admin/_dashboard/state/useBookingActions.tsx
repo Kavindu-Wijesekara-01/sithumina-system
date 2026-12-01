@@ -1,5 +1,6 @@
 "use client";
 
+import { statusAfterUpdate } from "@/lib/trip-state";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { StoredBooking, StoredRegistration } from "@/lib/server-store";
 import { normalizePlate, normalizePhoneNumber, phonesMatch } from "@/lib/phone-utils";
@@ -278,7 +279,11 @@ export function useStage2(previous: Stage1) {
     }
     let scheduleAssignment: Parameters<typeof updateBookingStatusAction>[2] | undefined;
     let targetStatus: BookingStatus = "accepted";
-    if (booking.bookingType !== "live_lorry") {
+    // Recording a payment on a trip that has started leaves its status and schedule alone
+    const keptStatus = statusAfterUpdate(booking, "accepted");
+    if (keptStatus !== "accepted") {
+      targetStatus = keptStatus;
+    } else if (booking.bookingType !== "live_lorry") {
       const draft = getScheduleDraft(booking);
       const hasFullSchedule = Boolean(
         draft.date &&

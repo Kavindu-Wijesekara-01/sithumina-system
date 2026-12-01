@@ -3,15 +3,10 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { Lorry, LorryStatus } from "@/lib/mock-lorries";
 import { subscribeLorries } from "@/lib/db-services";
-import { db } from "@/lib/firebase";
-import { collection, onSnapshot } from "firebase/firestore";
-import { normalizeVehicleKey } from "@/lib/trip-state";
 
 export interface UseLiveLorriesOptions {
   pollingIntervalMs?: number;
   simulateMovement?: boolean;
-  /** Customer views: only vehicles that are currently on an ongoing trip. */
-  onlyOngoing?: boolean;
 }
 
 export interface UseLiveLorriesReturn {
@@ -31,33 +26,14 @@ export interface UseLiveLorriesReturn {
 }
 
 /**
- * Live lorry locations for public pages, refreshed every few seconds from the
- * sanitised vehicle API.
+ * Every lorry broadcasting its position now, on a booking trip or not,
+ * refreshed every few seconds from the sanitised vehicle API.
  */
 export function useLiveLorries({
   pollingIntervalMs = 4000,
   simulateMovement = false,
-  onlyOngoing = false,
 }: UseLiveLorriesOptions = {}): UseLiveLorriesReturn {
-  const [allLorries, setLorries] = useState<Lorry[]>([]);
-  const [ongoingPlates, setOngoingPlates] = useState<Set<string> | null>(null);
-
-  useEffect(() => {
-    if (!onlyOngoing) return;
-    return onSnapshot(
-      collection(db, "active_trips"),
-      (snap) => setOngoingPlates(new Set(snap.docs.map((d) => d.id))),
-      () => setOngoingPlates(new Set())
-    );
-  }, [onlyOngoing]);
-
-  const lorries = useMemo(
-    () =>
-      onlyOngoing
-        ? allLorries.filter((l) => ongoingPlates?.has(normalizeVehicleKey(l.plate)))
-        : allLorries,
-    [allLorries, ongoingPlates, onlyOngoing]
-  );
+  const [lorries, setLorries] = useState<Lorry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
   const [selectedLorryId, setSelectedLorryId] = useState<string | null>(null);
@@ -160,7 +136,7 @@ export function useLiveLorries({
   return {
     lorries,
     nearbyLorries,
-    loading: loading || (onlyOngoing && ongoingPlates === null),
+    loading,
     error,
     isLive: true,
     activeCount,

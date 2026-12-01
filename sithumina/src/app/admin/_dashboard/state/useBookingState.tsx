@@ -1317,7 +1317,8 @@ export function useStage1() {
               ? {
                 ...b,
                 ...(updatedFromServer || {}),
-                status,
+                // The server keeps a running or finished trip's own status
+                status: updatedFromServer?.status || status,
                 ...(effectiveAssignment || {}),
                 ...(paymentMeta || {}),
                 updatedAt: updatedFromServer?.updatedAt || Date.now(),

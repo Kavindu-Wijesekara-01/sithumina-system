@@ -54,6 +54,8 @@ const row = (s: QueryDocumentSnapshot) => ({
   id: s.id,
   exists: () => true,
   data: () => s.data() as Data,
+  /** When the database last received a write, by the server's clock. */
+  updatedTime: () => s.updateTime?.toMillis() || 0,
 });
 
 const target = (ref: Ref) => adminDb().doc(ref.path);

@@ -25,7 +25,7 @@ import {
 import { findOutsideOwnerByPlate, listOutsideOwners, syncHireCommission } from "@/lib/outside-owners";
 import { closeDispatchesForBooking } from "@/lib/dispatch-sync";
 import { performTripAction, planTrip, refreshVehicleTripState, TripError } from "@/lib/trip-workflow";
-import { isActiveTrip, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
+import { isActiveTrip, statusAfterUpdate, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { sendDispatchPush } from "@/lib/push";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
@@ -1060,6 +1060,7 @@ export async function updateBookingStatusAction(
     if (target) combinedMap.set(id, target);
 
     const existingBooking = combinedMap.get(id);
+    status = statusAfterUpdate(existingBooking, status);
     const isIndividual = (existingBooking?.bookingType || "individual_vehicle") !== "live_lorry";
 
     if (isIndividual && status !== "cancelled" && status !== "delivered") {
@@ -1632,7 +1633,7 @@ export async function ringDriverAction(
     const cleanId = (bookingId || "").trim();
     const raw = cleanId ? await getStoredBooking(cleanId) : null;
     if (!raw) return { success: false, error: "Booking not found." };
-    if (!["accepted", "assigned", "booked"].includes(raw.status)) {
+    if (!["accepted", "assigned", "booked"].includes(raw.status) || isActiveTrip(raw)) {
       return { success: false, error: "Only an approved booking that has not started can be rung." };
     }
     const job = await resolveJob({ ...raw, ...mapFirestoreBooking(cleanId, raw) });

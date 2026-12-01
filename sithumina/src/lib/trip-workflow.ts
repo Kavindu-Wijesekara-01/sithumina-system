@@ -18,7 +18,7 @@ import {
   setDoc,
   where,
 } from "@/lib/fs-server";
-import { isActiveTrip, normalizeVehicleKey, type TripRole } from "@/lib/trip-state";
+import { isActiveTrip, normalizeVehicleKey, type TripLike, type TripRole } from "@/lib/trip-state";
 import { findOutsideOwnerByPlate, syncHireCommission } from "@/lib/outside-owners";
 import { outstandingAmount } from "@/lib/ledger";
 import { closeDispatchesForBooking } from "@/lib/dispatch-sync";
@@ -44,13 +44,16 @@ const sameDriverOrVehicle = (b: Record<string, any>, driverId?: string, plate?: 
         normalizeVehicleKey(b.assignedPlate || b.selectedVehiclePlate) === normalizeVehicleKey(plate))
   );
 
-async function listActiveBookings(): Promise<Doc[]> {
-  const snaps = await Promise.all(
-    ["in_transit", "goods_collected"].map((status) =>
-      getDocs(query(collection(db, "bookings"), where("status", "==", status)))
-    )
-  );
-  return snaps.flatMap((s) => s.docs.map((d) => ({ ...d.data(), id: d.id }) as Doc));
+export async function listActiveBookings(): Promise<Doc[]> {
+  const bookings = collection(db, "bookings");
+  const snaps = await Promise.all([
+    getDocs(query(bookings, where("status", "in", ["in_transit", "goods_collected"]))),
+    // Started trips whose status was moved back
+    getDocs(query(bookings, where("driverTripStatus", "in", ["accepted", "loaded"]))),
+  ]);
+  const found = new Map<string, Doc>();
+  for (const s of snaps) for (const d of s.docs) found.set(d.id, { ...d.data(), id: d.id } as Doc);
+  return Array.from(found.values()).filter((b) => isActiveTrip(b as TripLike));
 }
 
 /** Decide the role of a new job given the trips already running. */
