@@ -8,8 +8,13 @@ import { isOutsideRecord, plateKey } from "@/lib/vehicle-docs";
 import { listActiveBookings } from "@/lib/trip-workflow";
 import { readAllVehicleSpace } from "@/lib/vehicle-space";
 
-/** A position older than this is no longer shown (allows for weak signal). */
-const STALE_AFTER_MS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+/** A moving lorry on a booking trip reports often (allows for weak signal). */
+const TRIP_STALE_AFTER_MS = 15 * MINUTE;
+/** A parked, available lorry only checks in every 3 minutes. */
+const AVAILABLE_STALE_AFTER_MS = 30 * MINUTE;
+/** A stand listing is made without GPS and ends by itself. */
+const STANDBY_ENDS_AFTER_MS = 12 * 60 * MINUTE;
 
 type Data = Record<string, any>;
 
@@ -61,6 +66,8 @@ function toPublic(id: string, data: Data) {
     routeTo: text(data.routeTo || data.endLocation),
     hasAvailableSpace: data.hasAvailableSpace !== false,
     spaceNotes: text(data.spaceNotes),
+    /** "standby": waiting at a stand without live GPS. */
+    availabilityMode: data.availabilityMode === "standby" ? "standby" : "gps",
     /** True while a booking trip is running: a new booking travels as a shared load. */
     onBookingTrip: false,
     travelRoute: text(data.travelRoute),
@@ -135,7 +142,14 @@ async function readLive(): Promise<PublicLorry[]> {
     if (!key || lorry.status === "offline") continue;
     // Judged by when the database heard from it, so a phone with a wrong clock stays visible
     const heard = d.updatedTime() || lorry.updatedAt;
-    if (now - heard > STALE_AFTER_MS) continue;
+    const status = onTrip.has(key) ? "on_trip" : lorry.status;
+    const keptFor =
+      status === "on_trip"
+        ? TRIP_STALE_AFTER_MS
+        : lorry.availabilityMode === "standby"
+          ? STANDBY_ENDS_AFTER_MS
+          : AVAILABLE_STALE_AFTER_MS;
+    if (now - heard > keptFor) continue;
     // A vehicle can have several records; the most recent one counts
     const other = byPlate.get(key);
     if (other && other.updatedAt >= heard) continue;
@@ -143,7 +157,7 @@ async function readLive(): Promise<PublicLorry[]> {
     byPlate.set(key, {
       ...lorry,
       updatedAt: heard,
-      status: onTrip.has(key) ? "on_trip" : lorry.status,
+      status,
       onBookingTrip: onTrip.has(key),
       hasAvailableSpace: space ? space.hasAvailableSpace : lorry.hasAvailableSpace,
       spaceNotes: space ? text(space.spaceNotes) : lorry.spaceNotes,

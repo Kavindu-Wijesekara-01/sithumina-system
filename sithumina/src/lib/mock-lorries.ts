@@ -16,6 +16,8 @@ export interface Lorry {
   /** Set by the driver or the office. */
   hasAvailableSpace?: boolean;
   spaceNotes?: string;
+  /** "standby": waiting at a stand without live GPS. */
+  availabilityMode?: "gps" | "standby";
   /** A booking trip is running, so a new booking travels as a shared load. */
   onBookingTrip?: boolean;
   startLat?: number;

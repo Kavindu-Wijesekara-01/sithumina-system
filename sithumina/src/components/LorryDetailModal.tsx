@@ -8,6 +8,7 @@ import { LorryStatusBadge } from "./LorryStatusBadge";
 import { useLanguage } from "@/context/LanguageContext";
 import { LiveLorryBookingModal } from "./LiveLorryBookingModal";
 import { CargoSpace } from "./CargoSpace";
+import { updatedAgo } from "@/lib/lorry-status";
 
 // Dynamically import the Leaflet dedicated map with SSR disabled
 const DynamicDedicatedRouteMap = dynamic(
@@ -161,10 +162,10 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
                   >
                     {lorry.plate}
                   </h3>
-                  <LorryStatusBadge status={lorry.status} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
                 </div>
                 <span className="text-[11.5px] font-semibold text-[#6F6A5A] truncate">
-                  {lorry.vehicleType || "Commercial Lorry Fleet"}
+                  {lorry.vehicleType || "Commercial Lorry Fleet"} · {updatedAgo(lorry.updatedAt, locale)}
                 </span>
               </div>
             </div>
@@ -175,7 +176,9 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
               <span>
                 {isMoving
                   ? `${Math.round(lorry.speedKmH!)} km/h`
-                  : (locale === "en" ? "Standby" : "නැවතී ඇත")}
+                  : lorry.availabilityMode === "standby"
+                    ? (locale === "en" ? "At stand" : "නැවතුම්පොළේ")
+                    : (locale === "en" ? "Parked" : "නැවතී ඇත")}
               </span>
             </div>
           </div>
@@ -188,7 +191,9 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
                 <span className="text-[#1E9E5A] font-bold">
                   {isMoving
                     ? (locale === "en" ? `Moving · ${Math.round(lorry.speedKmH!)} km/h` : `ධාවනය වේ · ${Math.round(lorry.speedKmH!)} km/h`)
-                    : (locale === "en" ? "Live on standby" : "සජීවීව පවතී")}
+                    : lorry.availabilityMode === "standby"
+                      ? (locale === "en" ? "Waiting at this stand" : "නැවතුම්පොළේ රැඳී සිටී")
+                      : (locale === "en" ? "Parked, live GPS" : "සජීවීව පවතී")}
                 </span>
               </div>
 
@@ -413,7 +418,7 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
                     : (lorry.route || "")}
                 </span>
               </div>
-              <LorryStatusBadge status={lorry.status} />
+              <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
             </div>
 
             <button

@@ -2,34 +2,35 @@
 
 import React from "react";
 import { LorryStatus } from "@/lib/mock-lorries";
+import { availabilityLabel } from "@/lib/lorry-status";
 import { useLanguage } from "@/context/LanguageContext";
 
 interface LorryStatusBadgeProps {
   status: LorryStatus;
+  /** False once the driver or the office marks the lorry full. */
+  hasSpace?: boolean;
   className?: string;
 }
 
+const TONES = {
+  available: "bg-[#FFE08A] text-[#5B4300]",
+  trip: "bg-[#DDF3E7] text-[#12663A]",
+  full: "bg-[#ECEAE2] text-[#5F5A4A]",
+};
+
 export const LorryStatusBadge: React.FC<LorryStatusBadgeProps> = ({
   status,
+  hasSpace,
   className = "",
 }) => {
-  const { t } = useLanguage();
-
-  if (status === "empty") {
-    return (
-      <span
-        className={`font-extrabold text-[11px] px-2 py-[3px] rounded-full bg-[#FFE08A] text-[#5B4300] tracking-tight select-none ${className}`}
-      >
-        {t.map.status.empty}
-      </span>
-    );
-  }
+  const { locale } = useLanguage();
+  const { text, tone } = availabilityLabel({ status, hasAvailableSpace: hasSpace }, locale);
 
   return (
     <span
-      className={`font-extrabold text-[11px] px-2 py-[3px] rounded-full bg-[#DDF3E7] text-[#12663A] tracking-tight select-none ${className}`}
+      className={`inline-block w-fit whitespace-nowrap font-extrabold text-[11px] px-2 py-[3px] rounded-full tracking-tight select-none ${TONES[tone]} ${className}`}
     >
-      {t.map.status.onTrip}
+      {text}
     </span>
   );
 };

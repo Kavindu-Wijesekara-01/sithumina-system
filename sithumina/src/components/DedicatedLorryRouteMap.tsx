@@ -188,7 +188,9 @@ export const DedicatedLorryRouteMap: React.FC<DedicatedLorryRouteMapProps> = ({
       {/* Floating Live Telemetry Badge (Top Left) */}
       <div className="absolute top-3 left-3 z-[1000] bg-[#26231B]/90 backdrop-blur-md text-[#FFFFFF] text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-2 border border-white/10 pointer-events-none">
         <span className="w-2.5 h-2.5 rounded-full bg-[#1E9E5A] animate-pulse"></span>
-        <span className="tracking-wide">LIVE ROUTE TRACKING</span>
+        <span className="tracking-wide">
+          {lorry?.availabilityMode === "standby" ? "PARKED AT STAND" : "LIVE ROUTE TRACKING"}
+        </span>
       </div>
     </div>
   );

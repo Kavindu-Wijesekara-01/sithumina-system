@@ -1,13 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useCallback } from "react";
-import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Lorry, LorryStatus } from "@/lib/mock-lorries";
 import { LorryStatusBadge } from "./LorryStatusBadge";
 import { LiveRoute } from "./LiveRoute";
 import { CargoSpace } from "./CargoSpace";
+import { availabilityLabel, updatedAgo } from "@/lib/lorry-status";
 
 interface LeafletMapInnerProps {
   lorries: Lorry[];
@@ -260,6 +261,12 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
               click: () => onSelectLorry?.(lorry.id),
             }}
           >
+            <Tooltip direction="top" offset={[0, -40]}>
+              <div className="font-sans text-[11.5px] leading-snug">
+                <b>{lorry.plate}</b> · {availabilityLabel(lorry).text}
+                <div className="text-[#6F6A5A]">{updatedAgo(lorry.updatedAt)}</div>
+              </div>
+            </Tooltip>
             <Popup className="sithumina-popup">
               <div className="p-2 flex flex-col gap-1.5 min-w-[210px] max-w-[280px] font-sans">
                 {/* Header: Plate & Status Badge */}
@@ -267,7 +274,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                   <span className="font-black text-[14px] text-[#26231B] tracking-wide">
                     {lorry.plate}
                   </span>
-                  <LorryStatusBadge status={lorry.status} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
                 </div>
 
                 {/* Driver Info & Phone */}
@@ -374,18 +381,16 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                       {lorry.vehicleType}
                     </div>
                   )}
-                  {lorry.speedKmH !== undefined && (
-                    <div className="text-[10.5px] mt-0.5 text-[#1E9E5A] font-bold">
-                      Moving at {Math.round(lorry.speedKmH)} km/h
-                    </div>
-                  )}
-
                   {/* Live Speed / Telemetry */}
                   <div className="flex items-center justify-between text-[10.5px] text-[#6F6A5A] pt-1 border-t border-[#E7E2D0]">
                     <span className="text-[#1E9E5A] font-bold">
-                      ● {lorry.speedKmH && lorry.speedKmH > 0 ? `Moving: ${lorry.speedKmH} km/h` : "Live GPS Active"}
+                      ● {lorry.availabilityMode === "standby"
+                        ? "Parked at stand"
+                        : lorry.speedKmH && lorry.speedKmH > 0
+                          ? `Moving: ${Math.round(lorry.speedKmH)} km/h`
+                          : "Parked"}
                     </span>
-                    <span className="text-[10px]">{lorry.lastUpdated || "Live"}</span>
+                    <span className="text-[10px]">{updatedAgo(lorry.updatedAt)}</span>
                   </div>
                 </div>
 

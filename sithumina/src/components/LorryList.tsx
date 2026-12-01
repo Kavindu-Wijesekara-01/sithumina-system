@@ -4,6 +4,7 @@ import React from "react";
 import { Lorry } from "@/lib/mock-lorries";
 import { LorryStatusBadge } from "./LorryStatusBadge";
 import { useLanguage } from "@/context/LanguageContext";
+import { updatedAgo } from "@/lib/lorry-status";
 
 interface LorryListProps {
   lorries: Lorry[];
@@ -72,7 +73,7 @@ export const LorryList: React.FC<LorryListProps> = ({
                     onSelectLorry?.(lorry.id);
                   }
                 }}
-                className={`flex items-center justify-between p-[9px_10px] border border-[var(--line)] rounded-[10px] text-[12px] cursor-pointer transition-all ${
+                className={`flex flex-col items-start gap-1.5 p-[9px_10px] border border-[var(--line)] rounded-[10px] text-[12px] cursor-pointer transition-all ${
                   isSelected
                     ? "bg-[var(--y3)] border-[#FFC20E] ring-1 ring-[#FFC20E]"
                     : "bg-[var(--card)] hover:bg-[var(--y3)]"
@@ -86,7 +87,10 @@ export const LorryList: React.FC<LorryListProps> = ({
                     {lorry.route}
                   </span>
                 </div>
-                <LorryStatusBadge status={lorry.status} />
+                <div className="flex w-full flex-wrap items-center justify-between gap-1">
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                  <span className="text-[10.5px] text-[var(--mut)]">{updatedAgo(lorry.updatedAt)}</span>
+                </div>
               </div>
             );
           })

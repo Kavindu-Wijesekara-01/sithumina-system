@@ -7,6 +7,7 @@ import { LorryList } from "./LorryList";
 import { useLiveLorries } from "@/hooks/useLiveLorries";
 import { LorryDetailModal } from "./LorryDetailModal";
 import { LorryStatusBadge } from "./LorryStatusBadge";
+import { updatedAgo } from "@/lib/lorry-status";
 
 // Dynamic import with SSR disabled so Leaflet window/document references are purely client-side
 const DynamicLeafletMap = dynamic(
@@ -130,15 +131,14 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
                       : "bg-[#FFFFFF] border-[var(--line)] hover:bg-[var(--y3)]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1.5 w-full">
-                    <span className="font-extrabold text-[12.5px] text-[#26231B] truncate">
-                      {lorry.plate}
-                    </span>
-                    <LorryStatusBadge status={lorry.status} />
-                  </div>
+                  <span className="font-extrabold text-[12.5px] text-[#26231B] truncate w-full">
+                    {lorry.plate}
+                  </span>
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
                   <span className="text-[11px] text-[#6F6A5A] font-medium truncate w-full">
                     {lorry.route || "Island-wide"}
                   </span>
+                  <span className="text-[10px] text-[#6F6A5A]">{updatedAgo(lorry.updatedAt)}</span>
                   <span className="text-[10px] text-[#1E9E5A] font-bold">
                     View Route & Contact
                   </span>

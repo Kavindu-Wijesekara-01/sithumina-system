@@ -9,6 +9,7 @@ import { LorryDetailModal } from "@/components/LorryDetailModal";
 import { LiveLorryBookingModal } from "@/components/LiveLorryBookingModal";
 import { Lorry } from "@/lib/mock-lorries";
 import { CargoSpace } from "@/components/CargoSpace";
+import { updatedAgo } from "@/lib/lorry-status";
 
 export default function FindEmptyLorryPage() {
   const { locale } = useLanguage();
@@ -21,7 +22,7 @@ export default function FindEmptyLorryPage() {
   const activeModalLorry = latest(openedLorry);
   const bookingLorry = latest(chosenLorry);
 
-  // Every lorry sharing its live position
+  // Every lorry that is online or on a trip
   const emptyLorries = liveLorries.filter((l) => l.isLive === true);
 
   const filtered = emptyLorries.filter(
@@ -53,8 +54,8 @@ export default function FindEmptyLorryPage() {
         </h1>
         <p className="text-[var(--mut)] text-sm leading-relaxed max-w-2xl">
           {locale === "en"
-            ? "These lorries are sharing live GPS now. Book an empty one, or a return or on-the-way load."
-            : "මෙම ලොරි දැන් සජීවී GPS බෙදා ගනී. හිස් ලොරියක් හෝ ආපසු සහ මගදී බඩු ප්‍රවාහනයක් වෙන්කරන්න."}
+            ? "These lorries are online now. Book an available one, or add a load to one that is on a trip."
+            : "මෙම ලොරි දැන් සබැඳිව ඇත. ලබාගත හැකි ලොරියක් වෙන්කරන්න, නැතහොත් ගමනක යෙදෙන ලොරියකට බඩු එක් කරන්න."}
         </p>
       </div>
 
@@ -149,11 +150,17 @@ export default function FindEmptyLorryPage() {
                 className="p-4 rounded-2xl bg-[var(--card)] border border-[var(--line)] hover:border-[#FFC20E] transition-all shadow-xs flex flex-col justify-between gap-4 cursor-pointer hover:shadow-md"
               >
                 <div className="flex flex-col gap-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-base font-extrabold text-[var(--ink)] tracking-tight">
                       {lorry.plate}
                     </span>
-                    <LorryStatusBadge status={lorry.status} />
+                    <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                    <span className="w-full text-[11px] text-[var(--mut)]">
+                      {lorry.availabilityMode === "standby"
+                        ? `${locale === "en" ? "Parked at" : "නැවතී ඇත්තේ"} ${lorry.startLocation} · `
+                        : ""}
+                      {updatedAgo(lorry.updatedAt, locale)}
+                    </span>
                   </div>
 
                   <div className="text-xs text-[var(--mut)] flex flex-col gap-1.5 bg-[var(--y3)] p-2.5 rounded-xl border border-[var(--line)]">

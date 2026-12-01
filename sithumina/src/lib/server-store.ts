@@ -60,6 +60,7 @@ export interface StoredLorry {
   routeTo?: string;
   hasAvailableSpace?: boolean;
   spaceNotes?: string;
+  availabilityMode?: "gps" | "standby";
   travelRoute?: string;
   viaWaypoints?: Array<{ name: string; lat: number; lng: number }>;
   startLat?: number;
