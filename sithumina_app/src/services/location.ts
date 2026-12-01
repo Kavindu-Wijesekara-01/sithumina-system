@@ -1,5 +1,8 @@
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { auth } from "../config/firebase";
+import { updateLorryGpsLocation, type LorryGpsMetadata } from "./database";
 
 export interface GpsCoordinate {
   latitude: number;
@@ -10,13 +13,64 @@ export interface GpsCoordinate {
   timestamp: number;
 }
 
-export type LocationCallback = (coord: GpsCoordinate) => void;
+export type LocationCallback = (coord: GpsCoordinate) => void | Promise<void>;
 
 export const SITHUMINA_BACKGROUND_LOCATION_TASK = "SITHUMINA_BACKGROUND_LOCATION_TASK";
 
 let locationSubscription: Location.LocationSubscription | null = null;
 let activeLocationCallback: LocationCallback | null = null;
 let lastSentCoordinate: { lat: number; lng: number; time: number } | null = null;
+
+/* ------------------------------------------------ What is being broadcast */
+
+const CONTEXT_KEY = "@sithumina_live_tracking";
+/** A broadcast older than this is not picked up again. */
+const RESUME_WITHIN_MS = 12 * 60 * 60 * 1000;
+
+export interface TrackingContext {
+  lorryId: string;
+  meta: LorryGpsMetadata;
+  /** Started by accepting a booking, so it ends with the booking. */
+  auto: boolean;
+  at: number;
+}
+
+/**
+ * Remember the broadcast, so positions keep flowing if Android runs the location
+ * task without the app's screen, and the app can resume after being reopened.
+ */
+export async function saveTrackingContext(context: Omit<TrackingContext, "at">): Promise<void> {
+  // A position still in flight must not revive a broadcast that was stopped
+  if (!activeLocationCallback) return;
+  await AsyncStorage.setItem(CONTEXT_KEY, JSON.stringify({ ...context, at: Date.now() })).catch(() => {});
+}
+
+export async function loadTrackingContext(): Promise<TrackingContext | null> {
+  try {
+    const raw = await AsyncStorage.getItem(CONTEXT_KEY);
+    const context = raw ? (JSON.parse(raw) as TrackingContext) : null;
+    return context && Date.now() - context.at < RESUME_WITHIN_MS ? context : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearTrackingContext(): Promise<void> {
+  await AsyncStorage.removeItem(CONTEXT_KEY).catch(() => {});
+}
+
+/** The location task running with no screen mounted: send the position itself. */
+async function sendWithoutScreen(coord: GpsCoordinate): Promise<void> {
+  const context = await loadTrackingContext();
+  if (!context) return;
+  await auth.authStateReady();
+  // The rules accept positions only from the signed-in driver
+  if (!auth.currentUser) return;
+  await updateLorryGpsLocation(
+    context.lorryId, coord.latitude, coord.longitude, coord.heading, coord.speed, context.meta
+  );
+  await AsyncStorage.setItem(CONTEXT_KEY, JSON.stringify({ ...context, at: Date.now() })).catch(() => {});
+}
 
 /**
  * Request GPS Location permissions (Foreground & Background)
@@ -127,12 +181,15 @@ function calculateDistanceMeters(
  * Filter and process location reading with satellite accuracy check and intelligent debounce.
  * Invoked by both foreground watcher and background task manager.
  */
-function processLocationReading(loc: Location.LocationObject): void {
+async function processLocationReading(loc: Location.LocationObject): Promise<void> {
   if (!loc || !loc.coords) return;
 
-  // Skip erratic cell-tower readings with poor accuracy (> 50m) to prevent erratic location jumping
-  if (typeof loc.coords.accuracy === "number" && loc.coords.accuracy > 50) {
-    return;
+  // Rough readings (> 50m) make the lorry jump, so they are skipped while good
+  // ones arrive. After a quiet minute a rough one is better than disappearing.
+  const accuracy = loc.coords.accuracy;
+  if (typeof accuracy === "number" && accuracy > 50) {
+    const quiet = !lastSentCoordinate || Date.now() - lastSentCoordinate.time >= 60_000;
+    if (!quiet || accuracy > 500) return;
   }
 
   const lat = loc.coords.latitude;
@@ -174,9 +231,12 @@ function processLocationReading(loc: Location.LocationObject): void {
     timestamp: loc.timestamp,
   };
 
-  if (activeLocationCallback) {
-    activeLocationCallback(coord);
-  }
+  // Waiting keeps the background task alive until the position has been sent
+  const send = activeLocationCallback || sendWithoutScreen;
+  await Promise.race([
+    Promise.resolve(send(coord)).catch((e) => console.warn("Position not sent:", e)),
+    new Promise((done) => setTimeout(done, 10_000)),
+  ]);
 }
 
 // Register the Background Task at global module scope
@@ -190,7 +250,7 @@ if (!TaskManager.isTaskDefined(SITHUMINA_BACKGROUND_LOCATION_TASK)) {
       }
       if (data && data.locations && Array.isArray(data.locations)) {
         for (const loc of data.locations) {
-          processLocationReading(loc);
+          await processLocationReading(loc);
         }
       }
     }
@@ -226,9 +286,8 @@ export async function startGpsTracking(
       await Location.startLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK, {
         accuracy: Location.Accuracy.High,
         timeInterval: 3000, // sample every 3 seconds
-        distanceInterval: 5, // trigger when moved at least 5 meters
-        deferredUpdatesInterval: 3000,
-        deferredUpdatesDistance: 5,
+        // A distance here would silence a parked lorry, which then leaves the map
+        distanceInterval: 0,
         showsBackgroundLocationIndicator: true,
         pausesUpdatesAutomatically: false,
         activityType: Location.ActivityType.AutomotiveNavigation,

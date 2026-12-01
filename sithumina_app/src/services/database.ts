@@ -852,7 +852,8 @@ export function subscribeAdminLorries(
   const emitMerged = () => {
     if (!isMounted || !liveReady || !lorriesReady) return;
     const now = Date.now();
-    const STALE_THRESHOLD_MS = 180_000;
+    // The website uses the same limit; phones with weak signal send late
+    const STALE_THRESHOLD_MS = 15 * 60 * 1000;
     const merged = new Map<string, LorryRecord>();
 
     liveMap.forEach((lorry, key) => {
@@ -933,7 +934,7 @@ export function subscribeAdminLorries(
           const item = parseDoc(d);
           if (item) {
             const key = (item.plate || item.id).toUpperCase();
-            liveMap.set(key, item);
+            if ((liveMap.get(key)?.updatedAt || 0) <= item.updatedAt) liveMap.set(key, item);
           }
         });
         liveReady = true;

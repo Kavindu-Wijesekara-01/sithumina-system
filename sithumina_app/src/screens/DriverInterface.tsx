@@ -38,6 +38,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   startGpsTracking,
   stopGpsTracking,
+  saveTrackingContext,
+  loadTrackingContext,
+  clearTrackingContext,
   getCurrentGpsPosition,
   GpsCoordinate,
 } from "../services/location";
@@ -823,6 +826,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         hasHelper: curTrip?.hasHelper ?? (!isLoaded ? hasHelper : undefined),
       };
 
+      await saveTrackingContext({ lorryId: safeLorryId, meta, auto: autoTrackingRef.current });
       await updateLorryGpsLocation(
         safeLorryId,
         coord.latitude,
@@ -866,6 +870,46 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       clearInterval(interval);
     };
   }, [isTracking]);
+
+  // The app was closed while broadcasting: carry on where it left off
+  useEffect(() => {
+    let current = true;
+    (async () => {
+      const saved = await loadTrackingContext();
+      const myId = String(driver.driverId || driver.id || "");
+      // A booking trip restarts from its job instead, and stops when the job does
+      if (!current || !saved || saved.auto || saved.meta.driverId !== myId) return;
+      if (isTrackingRef.current || autoTrackingRef.current) return;
+      const m = saved.meta;
+      const trip: LiveTripDetails = {
+        lorryId: saved.lorryId,
+        driverId: myId,
+        driverName: m.driverName || driver.name,
+        driverPhone: m.driverPhone,
+        vehicleType: m.vehicleType,
+        plate: m.plate || driver.plate,
+        status: m.status || "empty",
+        startLocation: m.startLocation || "",
+        endLocation: m.endLocation || "",
+        startLat: m.startLat,
+        startLng: m.startLng,
+        endLat: m.endLat,
+        endLng: m.endLng,
+        travelRoute: m.travelRoute,
+        viaWaypoints: m.viaWaypoints,
+        isLive: true,
+        isOnline: true,
+        updatedAt: Date.now(),
+      };
+      activeTripRef.current = trip;
+      setActiveTrip(trip);
+      setEnteredVehiclePlate(trip.plate);
+      if (await startGpsTracking(handleLocationUpdate)) setIsTracking(true);
+    })();
+    return () => {
+      current = false;
+    };
+  }, []);
 
   // Open the Trip Details Modal to start or edit live broadcasting
   const handleOpenLiveModal = () => {
@@ -1090,6 +1134,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       driverRef.current.driverId || driver.driverId
     );
     stopGpsTracking();
+    await clearTrackingContext();
     setIsTracking(false);
     setActiveTrip(null);
     try {
@@ -1167,6 +1212,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       driverRef.current.driverId || driver.driverId
     );
     stopGpsTracking();
+    await clearTrackingContext();
     setIsTracking(false);
     setActiveTrip(null);
     try {
