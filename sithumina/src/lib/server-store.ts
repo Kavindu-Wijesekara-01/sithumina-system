@@ -56,6 +56,10 @@ export interface StoredLorry {
   description?: string;
   startLocation?: string;
   endLocation?: string;
+  routeFrom?: string;
+  routeTo?: string;
+  hasAvailableSpace?: boolean;
+  spaceNotes?: string;
   travelRoute?: string;
   viaWaypoints?: Array<{ name: string; lat: number; lng: number }>;
   startLat?: number;
@@ -133,6 +137,9 @@ export interface StoredBooking {
   externalOwnerId?: string;
   tripRole?: "primary" | "return";
   parentBookingId?: string;
+  /** "shared_en_route" for a load added to a running trip. */
+  bookingCategory?: string;
+  primaryBookingNumber?: string;
   /** Missing on older bookings, which count as one way. */
   tripDirection?: TripDirection;
   ringAt?: number;
@@ -421,6 +428,11 @@ const lorryDocId = (identifier: string, meta?: AnyRecord) => {
   return raw && raw !== "lorry-" ? raw : `lorry-${slug(meta?.plate || meta?.driverId) || Date.now()}`;
 };
 
+/** Sent empty by the app when the driver removes a route or note. */
+const CLEARABLE = new Set([
+  "endLocation", "routeTo", "travelRoute", "emptyTime", "returnRoute", "finalDestination", "spaceNotes",
+]);
+
 export async function updateLorryGpsInStore(
   identifier: string,
   lat: number,
@@ -433,7 +445,9 @@ export async function updateLorryGpsInStore(
   const ref = doc(db, "lorries", id);
   const existing = (await getDoc(ref)).data() || {};
   const provided = Object.fromEntries(
-    Object.entries(meta || {}).filter(([key, v]) => v !== undefined && v !== "" && key !== "id")
+    Object.entries(meta || {}).filter(
+      ([key, v]) => v !== undefined && (v !== "" || CLEARABLE.has(key)) && key !== "id"
+    )
   );
   if (!realName(provided.driverName)) delete provided.driverName;
   const patch = clean({
@@ -628,6 +642,9 @@ export async function createBookingInStore(
   assignedDriverName?: string;
   assignedDriverPhone?: string;
   bookingType?: "individual_vehicle" | "live_lorry";
+  bookingCategory?: string;
+  primaryBookingNumber?: string;
+  parentBookingId?: string;
   cargoNature?: string;
   daysNeeded?: number | string;
   cargoWeight?: string;

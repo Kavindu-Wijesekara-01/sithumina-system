@@ -40,7 +40,7 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
-  const [pickupCity, setPickupCity] = useState(lorry?.startLocation || "");
+  const [pickupCity, setPickupCity] = useState((!lorry?.onBookingTrip && lorry?.startLocation) || "");
   const [pickupPin, setPickupPin] = useState<Pin | null>(null);
   const [dropPin, setDropPin] = useState<Pin | null>(null);
   // Positions of the typed places; a map pin overrides them
@@ -48,7 +48,7 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
   const [dropPoint, setDropPoint] = useState<MapPoint | null>(null);
   const pickupAt: MapPoint | null = pickupPin ? { ...pickupPin, exact: true } : pickupPoint;
   const dropAt: MapPoint | null = dropPin ? { ...dropPin, exact: true } : dropPoint;
-  const [deliveryCity, setDeliveryCity] = useState(lorry?.endLocation || "");
+  const [deliveryCity, setDeliveryCity] = useState((!lorry?.onBookingTrip && lorry?.endLocation) || "");
   const [tripDirection, setTripDirection] = useState<TripDirection>("one_way");
   const [cargoNature, setCargoNature] = useState(CARGO_NATURE_OPTIONS[0].en);
   const [cargoDetails, setCargoDetails] = useState("");
@@ -185,9 +185,17 @@ export const LiveLorryBookingModal: React.FC<LiveLorryBookingModalProps> = ({
             <span className="truncate">{lorry.vehicleType || "Standard Freight Lorry"}</span>
           </div>
           <span className="text-[11px] font-bold text-[#8A6700] flex-none">
-            {lorry.availableSpace || "Full (100%) Available"}
+            {lorry.hasAvailableSpace === false ? "No free space" : lorry.availableSpace || "Space available"}
           </span>
         </div>
+
+        {lorry.onBookingTrip && (
+          <p className="m-0 px-4 py-2 bg-sky-50 border-b border-sky-100 text-[11.5px] leading-snug text-sky-900">
+            {locale === "en"
+              ? "This lorry is on a trip now. Your goods will travel with it as a shared load on the way."
+              : "මෙම ලොරිය දැන් ගමනක යෙදී සිටී. ඔබේ බඩු එම ගමනේ අතරමගදී ප්‍රවාහනය කෙරේ."}
+          </p>
+        )}
 
         {/* Privacy Notice Banner */}
         <div className="bg-[#F4F8FA] px-4 py-2 border-b border-[#E1ECF0] flex items-center gap-2 text-[11px] text-[#2C5263]">

@@ -18,6 +18,7 @@ import {
 } from "@/actions";
 import { formatRs } from "@/lib/commission";
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import PlaceInput from "@/components/PlaceInput";
 import { bookingPoint, type MapPoint } from "@/lib/geo-places";
 import { geocodePlace } from "@/lib/places-client";
@@ -691,7 +692,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                         {b.startTime ? ` ${b.startTime}–${b.endTime}` : ""}
                         <span className="block text-sm font-semibold">
                           {b.pickupCity} ➔ {b.deliveryCity}
-                          <TripDirectionBadge value={b.tripDirection} className="ml-2" />
+                          <TripDirectionBadge value={b.tripDirection} className="ml-2" /> <SharedLoadBadge booking={b} />
                         </span>
                       </span>
                       <button
@@ -778,7 +779,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                             <strong className="text-sm text-[var(--ink)] block mt-0.5">
                               {b.pickupCity} ➔ {b.deliveryCity}
                             </strong>
-                            <TripDirectionBadge value={b.tripDirection} className="mt-1" />
+                            <TripDirectionBadge value={b.tripDirection} className="mt-1" /> <SharedLoadBadge booking={b} />
                           </div>
 
                           <div>
@@ -1237,7 +1238,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                             <span>{b.date}</span>
                             <span>•</span>
                             <span>Booked: {b.distanceKm || "—"} KM</span>
-                            <TripDirectionBadge value={b.tripDirection} />
+                            <TripDirectionBadge value={b.tripDirection} /> <SharedLoadBadge booking={b} />
                             {b.actualDistanceKm ? (
                               <span>• Actual: {b.actualDistanceKm} KM</span>
                             ) : null}

@@ -6,6 +6,8 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Lorry, LorryStatus } from "@/lib/mock-lorries";
 import { LorryStatusBadge } from "./LorryStatusBadge";
+import { LiveRoute } from "./LiveRoute";
+import { CargoSpace } from "./CargoSpace";
 
 interface LeafletMapInnerProps {
   lorries: Lorry[];
@@ -225,6 +227,11 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
         </Marker>
       )}
 
+      {/* Where each lorry that gave a destination is heading */}
+      {lorries.map((lorry) =>
+        lorry ? <LiveRoute key={`route-${lorry.id}`} lorry={lorry} selected={lorry.id === selectedLorryId} /> : null
+      )}
+
       {/* Live Lorry Markers with Lorry Logo and Plate badge */}
       {lorries.map((lorry) => {
         if (!lorry) return null;
@@ -298,7 +305,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                     <div className="bg-[#FFF9E6] border border-[#FFE08A] rounded-[6px] p-1.5 flex flex-col gap-0.5 text-[11px]">
                       {lorry.startLocation && (
                         <div>
-                          <span className="text-[#7A6200] font-semibold">Start:</span>{" "}
+                          <span className="text-[#7A6200] font-semibold">From:</span>{" "}
                           <b>{lorry.startLocation}</b>
                         </div>
                       )}
@@ -360,6 +367,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                       </div>
                     </div>
                   )}
+                  <CargoSpace lorry={lorry} />
                   {lorry.vehicleType && (
                     <div>
                       <span className="font-semibold text-[#26231B]">Vehicle:</span>{" "}

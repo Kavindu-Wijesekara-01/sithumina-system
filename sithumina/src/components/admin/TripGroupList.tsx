@@ -4,6 +4,8 @@
 import { useState, type ReactNode } from "react";
 import TripDetails from "@/components/TripDetails";
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
+import { SHARED_LOAD } from "@/lib/shared-load";
 import { formatRs } from "@/lib/commission";
 import { outstandingAmount } from "@/lib/ledger";
 import { tripStage, TRIP_STAGE_LABEL, type TripGroup } from "@/lib/trip-state";
@@ -30,7 +32,7 @@ function TripRow({
         className="w-full text-left grid grid-cols-2 md:grid-cols-[1.1fr_2fr_1.4fr_1fr_auto] gap-x-4 gap-y-1 items-center px-4 py-3 hover:bg-gray-50 cursor-pointer"
       >
         <span className="text-sm">
-          <span className="block text-xs text-gray-500">{isReturn ? "Return trip" : "Primary trip"}</span>
+          <span className="block text-xs text-gray-500">{b.bookingCategory === SHARED_LOAD ? "Shared load" : isReturn ? "Return trip" : "Primary trip"}</span>
           <span className="font-mono font-semibold">{b.id}</span>
         </span>
         <span className="text-sm">
@@ -39,7 +41,7 @@ function TripRow({
           </span>
           <span className="flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
             {b.customerName}
-            <TripDirectionBadge value={b.tripDirection} />
+            <TripDirectionBadge value={b.tripDirection} /> <SharedLoadBadge booking={b} />
           </span>
         </span>
         <span className="text-sm">

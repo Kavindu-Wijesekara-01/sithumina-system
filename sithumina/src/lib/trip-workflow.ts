@@ -22,6 +22,8 @@ import { isActiveTrip, normalizeVehicleKey, type TripLike, type TripRole } from 
 import { findOutsideOwnerByPlate, syncHireCommission } from "@/lib/outside-owners";
 import { outstandingAmount } from "@/lib/ledger";
 import { closeDispatchesForBooking } from "@/lib/dispatch-sync";
+import { SHARED_LOAD } from "@/lib/shared-load";
+import { setVehicleSpace } from "@/lib/vehicle-space";
 
 export class TripError extends Error {}
 
@@ -56,14 +58,37 @@ export async function listActiveBookings(): Promise<Doc[]> {
   return Array.from(found.values()).filter((b) => isActiveTrip(b as TripLike));
 }
 
+/** The booking that running legs hang from, even after it has itself been delivered. */
+function primaryIdOf(active: Doc[]): string {
+  const primary = active.find((b) => b.tripRole !== "return");
+  return primary?.id || String(active[0].parentBookingId || active[0].id);
+}
+
+export interface SharedLoadLink {
+  bookingCategory: string;
+  primaryBookingNumber: string;
+  parentBookingId: string;
+}
+
+/** How a new live booking joins the trip this vehicle is running, if it is running one. */
+export async function sharedLoadLink(plate: string, excludeBookingId = ""): Promise<SharedLoadLink | null> {
+  const key = normalizeVehicleKey(plate);
+  if (!key) return null;
+  const active = (await listActiveBookings()).filter(
+    (b) => b.id !== excludeBookingId && normalizeVehicleKey(b.assignedPlate || b.selectedVehiclePlate) === key
+  );
+  if (active.length === 0) return null;
+  const primary = primaryIdOf(active);
+  return { bookingCategory: SHARED_LOAD, primaryBookingNumber: primary, parentBookingId: primary };
+}
+
 /** Decide the role of a new job given the trips already running. */
 function decideRole(
   incoming: Record<string, any>,
   active: Doc[]
 ): { role: TripRole; parentBookingId: string } {
   if (active.length === 0) return { role: "primary", parentBookingId: "" };
-  const primary = active.find((b) => b.tripRole !== "return");
-  const parentBookingId = primary?.id || String(active[0].parentBookingId || active[0].id);
+  const parentBookingId = primaryIdOf(active);
   if (incoming.bookingType !== "live_lorry") {
     throw new TripError(
       `This driver or vehicle is still on trip ${parentBookingId}. Finish that drop-off before starting another booking.`
@@ -323,6 +348,14 @@ export async function performTripAction(
   if (action === "complete") {
     followUps.push(closeDispatchesForBooking(bookingId, result.bookingStatus));
     followUps.push(syncHireCommission(bookingId));
+    // Once the last load is off, the lorry has space again
+    followUps.push(
+      listActiveBookings().then((all) =>
+        all.some((b) => normalizeVehicleKey(b.assignedPlate || b.selectedVehiclePlate) === normalizeVehicleKey(plate))
+          ? undefined
+          : setVehicleSpace(plate, { hasAvailableSpace: true, spaceNotes: "", updatedBy: "driver" })
+      )
+    );
   }
   for (const outcome of await Promise.allSettled(followUps)) {
     if (outcome.status === "rejected") console.error("Trip follow-up failed:", outcome.reason);

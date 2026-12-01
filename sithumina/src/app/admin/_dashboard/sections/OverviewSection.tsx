@@ -2,6 +2,7 @@
 
 import type { Admin } from "../state/useAdminDashboard";
 import { LiveMap } from "@/components/LiveMap";
+import CargoSpaceControl from "@/components/admin/CargoSpaceControl";
 
 export default function OverviewSection({ admin }: { admin: Admin }) {
   const {
@@ -268,6 +269,7 @@ export default function OverviewSection({ admin }: { admin: Admin }) {
                 <h2 className="text-sm sm:text-base font-bold text-gray-900">Live Map</h2>
                 <LiveMap />
               </section>
+              <CargoSpaceControl />
             </div>
           )}
     </>

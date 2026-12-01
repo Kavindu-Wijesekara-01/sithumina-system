@@ -6,6 +6,7 @@
 import { db, collection, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
 import { isOutsideRecord, plateKey } from "@/lib/vehicle-docs";
 import { listActiveBookings } from "@/lib/trip-workflow";
+import { readAllVehicleSpace } from "@/lib/vehicle-space";
 
 /** A position older than this is no longer shown (allows for weak signal). */
 const STALE_AFTER_MS = 15 * 60 * 1000;
@@ -54,8 +55,14 @@ function toPublic(id: string, data: Data) {
     imageUrl: images[0] || "",
     images,
     description: text(data.description),
-    startLocation: text(data.startLocation || data.baseCity),
-    endLocation: text(data.endLocation),
+    startLocation: text(data.startLocation || data.routeFrom || data.baseCity),
+    endLocation: text(data.endLocation || data.routeTo),
+    routeFrom: text(data.routeFrom || data.startLocation),
+    routeTo: text(data.routeTo || data.endLocation),
+    hasAvailableSpace: data.hasAvailableSpace !== false,
+    spaceNotes: text(data.spaceNotes),
+    /** True while a booking trip is running: a new booking travels as a shared load. */
+    onBookingTrip: false,
     travelRoute: text(data.travelRoute),
     viaWaypoints: Array.isArray(data.viaWaypoints)
       ? data.viaWaypoints.map((w: Data) => ({ name: text(w?.name), lat: Number(w?.lat), lng: Number(w?.lng) }))
@@ -114,10 +121,11 @@ async function platesOnTrip(): Promise<Set<string>> {
 }
 
 async function readLive(): Promise<PublicLorry[]> {
-  const [live, mirror, onTrip] = await Promise.all([
+  const [live, mirror, onTrip, spaces] = await Promise.all([
     getDocs(query(collection(db, "lorries_live"), where("isLive", "==", true))),
     getDocs(query(collection(db, "lorries"), where("isLive", "==", true))),
     platesOnTrip(),
+    readAllVehicleSpace(),
   ]);
   const now = Date.now();
   const byPlate = new Map<string, PublicLorry>();
@@ -131,9 +139,22 @@ async function readLive(): Promise<PublicLorry[]> {
     // A vehicle can have several records; the most recent one counts
     const other = byPlate.get(key);
     if (other && other.updatedAt >= heard) continue;
-    byPlate.set(key, { ...lorry, updatedAt: heard, status: onTrip.has(key) ? "on_trip" : lorry.status });
+    const space = spaces.get(key);
+    byPlate.set(key, {
+      ...lorry,
+      updatedAt: heard,
+      status: onTrip.has(key) ? "on_trip" : lorry.status,
+      onBookingTrip: onTrip.has(key),
+      hasAvailableSpace: space ? space.hasAvailableSpace : lorry.hasAvailableSpace,
+      spaceNotes: space ? text(space.spaceNotes) : lorry.spaceNotes,
+    });
   }
   return Array.from(byPlate.values());
+}
+
+/** Show a change on the next request instead of after the cache expires. */
+export function forgetLiveLorries(): void {
+  liveCache = null;
 }
 
 /** Vehicles broadcasting now. Shared by requests arriving within a few seconds. */

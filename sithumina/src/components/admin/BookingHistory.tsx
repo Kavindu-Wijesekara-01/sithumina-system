@@ -4,6 +4,8 @@
 import { Fragment, useState } from "react";
 import TripDetails from "@/components/TripDetails";
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
+import { primaryBookingOf } from "@/lib/shared-load";
 import { formatRs } from "@/lib/commission";
 import { outstandingAmount } from "@/lib/ledger";
 import { bookingStatusLabel, expectedCommission, reportDay, scheduledDays, tripDistance } from "@/lib/trip-metrics";
@@ -106,12 +108,12 @@ export default function BookingHistory({
                         >
                           {b.id}
                         </button>
-                        {b.tripRole === "return" && <span className="block text-xs text-sky-700">Return load</span>}
+                        {b.tripRole === "return" && !primaryBookingOf(b) && <span className="block text-xs text-sky-700">Return load</span>}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dayLabel(b)}</td>
                       <td className="px-3 py-2 min-w-[10rem]">
                         {b.pickupCity || "?"} to {b.deliveryCity || "?"}
-                        <TripDirectionBadge value={b.tripDirection} className="ml-2" />
+                        <TripDirectionBadge value={b.tripDirection} className="ml-2" /> <SharedLoadBadge booking={b} />
                       </td>
                       {showRider && <td className="px-3 py-2">{b.assignedDriverName || b.assignedDriverId || "Not assigned"}</td>}
                       <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">

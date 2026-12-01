@@ -1,6 +1,8 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
+import { primaryBookingOf } from "@/lib/shared-load";
 import { cleanRiderName } from "@/lib/booking-schedule";
 import TripDetails from "@/components/TripDetails";
 import type { Admin } from "../state/useAdminDashboard";
@@ -57,7 +59,11 @@ export default function InspectBookingModal({ admin }: { admin: Admin }) {
             <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs text-gray-800">
               <TripDetails booking={inspectBookingModal} />
               {bookings
-                .filter((x) => x.tripRole === "return" && x.parentBookingId === inspectBookingModal.id)
+                .filter(
+                  (x) =>
+                    (x.tripRole === "return" && x.parentBookingId === inspectBookingModal.id) ||
+                    (primaryBookingOf(x) === inspectBookingModal.id && x.status !== "cancelled")
+                )
                 .map((leg) => (
                   <TripDetails key={leg.id} booking={leg} />
                 ))}
@@ -118,7 +124,7 @@ export default function InspectBookingModal({ admin }: { admin: Admin }) {
                     )}
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-gray-500 font-medium">Trip Type:</span>
-                      <TripDirectionBadge value={inspectBookingModal.tripDirection} />
+                      <TripDirectionBadge value={inspectBookingModal.tripDirection} /> <SharedLoadBadge booking={inspectBookingModal} />
                     </div>
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-gray-500 font-medium">Measured Distance:</span>

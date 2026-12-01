@@ -1460,7 +1460,7 @@ export default function CustomerPortalPage() {
                         {/* Live trip progress and payment summary */}
                         {(isActiveTrip(b) || b.status === "delivered" || b.status === "completed" || b.loadedAt) && (
                           <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-                            <TripDetails booking={b} locale={locale} />
+                            <TripDetails booking={b} locale={locale} audience="customer" />
                           </div>
                         )}
 

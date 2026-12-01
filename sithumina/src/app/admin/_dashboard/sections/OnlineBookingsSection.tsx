@@ -1,6 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import { normalizePlate } from "@/lib/phone-utils";
 import { cleanRiderName } from "@/lib/booking-schedule";
 import type { Admin } from "../state/useAdminDashboard";
@@ -261,7 +262,7 @@ export default function OnlineBookingsSection({ admin }: { admin: Admin }) {
                           </div>
                           <div className="font-semibold text-gray-900 mt-0.5">
                             {b.pickupCity} → {b.deliveryCity}
-                            <TripDirectionBadge value={b.tripDirection} className="ml-2" />
+                            <TripDirectionBadge value={b.tripDirection} className="ml-2" /> <SharedLoadBadge booking={b} />
                           </div>
                         </div>
                         <div>
@@ -359,7 +360,7 @@ export default function OnlineBookingsSection({ admin }: { admin: Admin }) {
                                   ) : null}
                                 </dd>
                                 <dt className="text-gray-500">Trip Type</dt>
-                                <dd><TripDirectionBadge value={b.tripDirection} /></dd>
+                                <dd><TripDirectionBadge value={b.tripDirection} /> <SharedLoadBadge booking={b} /></dd>
                                 <dt className="text-gray-500">Date</dt>
                                 <dd className="font-medium text-gray-900">{b.date || "Today"}</dd>
                                 <dt className="text-gray-500">Goods</dt>

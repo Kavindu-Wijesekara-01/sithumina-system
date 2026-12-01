@@ -8,15 +8,20 @@ import { LorryStatusBadge } from "@/components/LorryStatusBadge";
 import { LorryDetailModal } from "@/components/LorryDetailModal";
 import { LiveLorryBookingModal } from "@/components/LiveLorryBookingModal";
 import { Lorry } from "@/lib/mock-lorries";
+import { CargoSpace } from "@/components/CargoSpace";
 
 export default function FindEmptyLorryPage() {
   const { locale } = useLanguage();
   const { lorries: liveLorries, loading } = useLiveLorries();
   const [searchTerm, setSearchTerm] = useState("");
-  const [activeModalLorry, setActiveModalLorry] = useState<Lorry | null>(null);
-  const [bookingLorry, setBookingLorry] = useState<Lorry | null>(null);
+  const [openedLorry, setActiveModalLorry] = useState<Lorry | null>(null);
+  const [chosenLorry, setBookingLorry] = useState<Lorry | null>(null);
+  // An open window follows the lorry's latest position and space
+  const latest = (lorry: Lorry | null) => lorry && (liveLorries.find((l) => l.id === lorry.id) || lorry);
+  const activeModalLorry = latest(openedLorry);
+  const bookingLorry = latest(chosenLorry);
 
-  // Only vehicles on an ongoing trip with live GPS can take a return booking
+  // Every lorry sharing its live position
   const emptyLorries = liveLorries.filter((l) => l.isLive === true);
 
   const filtered = emptyLorries.filter(
@@ -106,13 +111,13 @@ export default function FindEmptyLorryPage() {
           </div>
           <span className="font-extrabold text-base text-[var(--ink)]">
             {searchTerm
-              ? (locale === "en" ? "No Lorries On Trip Match Your Search" : "ගැලපෙන ලොරි රථ හමු නොවීය")
-              : (locale === "en" ? "No Lorries On Trip Right Now" : "දැනට ගමනක යෙදෙන ලොරි රථ නොමැත")}
+              ? (locale === "en" ? "No Live Lorries Match Your Search" : "ගැලපෙන ලොරි රථ හමු නොවීය")
+              : (locale === "en" ? "No Live Lorries Right Now" : "දැනට ගමනක යෙදෙන ලොරි රථ නොමැත")}
           </span>
           <span className="text-xs text-[var(--mut)] max-w-md leading-relaxed">
             {locale === "en"
-              ? "Lorries appear here only while they are on an ongoing trip. You can also reserve a registered vehicle in advance."
-              : "ලොරි රථ මෙහි දිස්වන්නේ ගමනක යෙදී සිටින විට පමණි. ලියාපදිංචි වාහනයක් කල්තියා වෙන්කළ හැක."}
+              ? "Lorries appear here while their drivers are sharing a live position. You can also reserve a registered vehicle in advance."
+              : "රියදුරන් සජීවී ස්ථානය බෙදා ගන්නා විට ලොරි රථ මෙහි දිස්වේ. ලියාපදිංචි වාහනයක් කල්තියා වෙන්කළ හැක."}
           </span>
           <Link
             href="/book-vehicle"
@@ -207,6 +212,8 @@ export default function FindEmptyLorryPage() {
                       </div>
                     )}
                   </div>
+
+                  <CargoSpace lorry={lorry} locale={locale} />
                 </div>
 
                 {/* Card Action Buttons */}
@@ -217,7 +224,8 @@ export default function FindEmptyLorryPage() {
                   <button
                     type="button"
                     onClick={() => setBookingLorry(lorry)}
-                    className="flex-1 py-2 px-2 text-center rounded-xl bg-[var(--y)] hover:bg-[#e6ad00] text-[#26231B] font-extrabold text-xs transition-all shadow-xs border-0 cursor-pointer flex items-center justify-center gap-1"
+                    disabled={lorry.hasAvailableSpace === false}
+                    className="disabled:opacity-50 disabled:cursor-not-allowed flex-1 py-2 px-2 text-center rounded-xl bg-[var(--y)] hover:bg-[#e6ad00] text-[#26231B] font-extrabold text-xs transition-all shadow-xs border-0 cursor-pointer flex items-center justify-center gap-1"
                   >
                     <svg
                       className="w-3.5 h-3.5 text-[#26231B]"
@@ -239,7 +247,8 @@ export default function FindEmptyLorryPage() {
                   <button
                     type="button"
                     onClick={() => setBookingLorry(lorry)}
-                    className="p-2 rounded-xl bg-[var(--bg)] hover:bg-[#FFC20E] text-[var(--ink)] font-bold text-xs border border-[var(--line)] transition-all shadow-xs flex items-center justify-center cursor-pointer"
+                    disabled={lorry.hasAvailableSpace === false}
+                    className="disabled:opacity-50 disabled:cursor-not-allowed p-2 rounded-xl bg-[var(--bg)] hover:bg-[#FFC20E] text-[var(--ink)] font-bold text-xs border border-[var(--line)] transition-all shadow-xs flex items-center justify-center cursor-pointer"
                     title={locale === "en" ? "Driver contact available upon booking & payment slip upload" : "වෙන්කිරීමෙන් සහ රිසිට්පත යැවීමෙන් පසු රියදුරු අංකය ලැබේ"}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

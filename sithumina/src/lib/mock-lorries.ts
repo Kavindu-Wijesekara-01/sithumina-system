@@ -11,6 +11,13 @@ export interface Lorry {
   capacity?: string;
   startLocation?: string;
   endLocation?: string;
+  routeFrom?: string;
+  routeTo?: string;
+  /** Set by the driver or the office. */
+  hasAvailableSpace?: boolean;
+  spaceNotes?: string;
+  /** A booking trip is running, so a new booking travels as a shared load. */
+  onBookingTrip?: boolean;
   startLat?: number;
   startLng?: number;
   endLat?: number;

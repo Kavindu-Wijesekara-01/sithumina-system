@@ -111,6 +111,8 @@ export function tripFields(data: Record<string, any>) {
       | TripRole
       | undefined,
     parentBookingId: data.parentBookingId ? String(data.parentBookingId) : undefined,
+    bookingCategory: data.bookingCategory ? String(data.bookingCategory) : undefined,
+    primaryBookingNumber: data.primaryBookingNumber ? String(data.primaryBookingNumber) : undefined,
     driverTripStatus: data.driverTripStatus || undefined,
     ringAt: num(data.ringAt),
     cancelReason: data.cancelReason ? String(data.cancelReason) : undefined,

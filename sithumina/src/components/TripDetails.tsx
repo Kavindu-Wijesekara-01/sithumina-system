@@ -5,6 +5,7 @@ import { formatRs } from "@/lib/commission";
 import { tripStage, TRIP_STAGE_LABEL } from "@/lib/trip-state";
 import { paymentEntries, outstandingAmount } from "@/lib/ledger";
 import { tripDirectionLabel } from "@/lib/trip-direction";
+import { primaryBookingOf, sharedLoadLabel, SHARED_LOAD } from "@/lib/shared-load";
 import type { StoredBooking } from "@/lib/server-store";
 
 const when = (ts?: number) =>
@@ -41,11 +42,23 @@ export function paymentLines(b: StoredBooking): PaymentLine[] {
 export default function TripDetails({
   booking: b,
   locale = "en",
+  audience = "office",
 }: {
   booking: StoredBooking;
   locale?: string;
+  /** A customer is not shown the number of another customer's booking. */
+  audience?: "office" | "customer";
 }) {
-  const isReturn = b.tripRole === "return";
+  const shared = b.bookingCategory === SHARED_LOAD;
+  const isReturn = b.tripRole === "return" || shared;
+  const primary = primaryBookingOf(b);
+  const heading = shared
+    ? audience === "office" && primary
+      ? sharedLoadLabel(primary)
+      : "Shared load"
+    : isReturn
+      ? `Return booking, attached to ${b.parentBookingId}`
+      : "Primary trip";
   const stage = tripStage(b);
   const km = b.actualDistanceKm || b.distanceKm;
   const lines = b.externalOwnerId ? [] : paymentLines(b);
@@ -70,7 +83,7 @@ export default function TripDetails({
         <span
           className={`px-2 py-0.5 rounded font-semibold text-xs ${isReturn ? "bg-sky-700 text-white" : "bg-gray-900 text-white"}`}
         >
-          {isReturn ? `Return booking, attached to ${b.parentBookingId}` : "Primary trip"}
+          {heading}
         </span>
         <span className="font-mono font-bold">{b.id}</span>
         <span
@@ -97,7 +110,7 @@ export default function TripDetails({
 
       <div className="mt-2 pt-2 border-t border-gray-300/70 flex flex-wrap gap-x-4 gap-y-1">
         <span className="font-bold">
-          {isReturn ? "Return fare" : "Fare"}: {b.quotedAmount ? formatRs(b.quotedAmount) : "Not quoted"}
+          {isReturn && !shared ? "Return fare" : "Fare"}: {b.quotedAmount ? formatRs(b.quotedAmount) : "Not quoted"}
         </span>
         {b.externalOwnerId && <span className="text-gray-600">Collected by the vehicle owner (not company revenue)</span>}
         {lines.map((line) => (

@@ -24,8 +24,11 @@ import {
 } from "@/lib/server-store";
 import { findOutsideOwnerByPlate, listOutsideOwners, syncHireCommission } from "@/lib/outside-owners";
 import { closeDispatchesForBooking } from "@/lib/dispatch-sync";
-import { performTripAction, planTrip, refreshVehicleTripState, TripError } from "@/lib/trip-workflow";
-import { isActiveTrip, statusAfterUpdate, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
+import { performTripAction, planTrip, refreshVehicleTripState, sharedLoadLink, TripError } from "@/lib/trip-workflow";
+import { isActiveTrip, normalizeVehicleKey, statusAfterUpdate, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
+import { SHARED_LOAD } from "@/lib/shared-load";
+import { readVehicleSpace } from "@/lib/vehicle-space";
+import { publicLiveLorries } from "@/lib/public-fleet";
 import { sendDispatchPush } from "@/lib/push";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
@@ -312,6 +315,8 @@ async function syncBookingDispatchDoc(
       ...dropoffFields(places.dropoff),
       tripRole,
       parentBookingId,
+      bookingCategory: String(cloud.bookingCategory ?? booking.bookingCategory ?? ""),
+      primaryBookingNumber: String(cloud.primaryBookingNumber ?? booking.primaryBookingNumber ?? ""),
       tripDirection: tripDirectionOf(booking.tripDirection),
       distanceKm: booking.distanceKm ?? null,
       deliveryCity: booking.deliveryCity,
@@ -407,6 +412,22 @@ async function dispatchPlaces(booking: StoredBooking, cloud: object) {
   };
   if (newPickup || newDropoff) await setDoc(doc(db, "bookings", booking.id), found, { merge: true });
   return { pickup: pickup || newPickup, dropoff: dropoff || newDropoff };
+}
+
+/** A lorry is open to bookings unless its driver or the office marked it full. */
+async function lorryHasSpace(plate: string): Promise<boolean> {
+  const space = await readVehicleSpace(plate);
+  if (space) return space.hasAvailableSpace;
+  const key = normalizeVehicleKey(plate);
+  const live = (await publicLiveLorries()).find((l) => normalizeVehicleKey(l.plate) === key);
+  return live ? live.hasAvailableSpace : true;
+}
+
+/** The booking a shared load joined belongs to another customer, so its number is left out. */
+function withoutOtherBookings<T extends StoredBooking>(booking: T): T {
+  return booking.bookingCategory === SHARED_LOAD
+    ? { ...booking, primaryBookingNumber: undefined, parentBookingId: undefined }
+    : booking;
 }
 
 /** Update the trip type on a booking's dispatch, if it has one. */
@@ -561,6 +582,15 @@ export async function createBookingAction(
       }
     }
 
+    // A live booking on a lorry that is already on a trip joins it as a shared load
+    let shared: Awaited<ReturnType<typeof sharedLoadLink>> = null;
+    if (bookingType === "live_lorry" && effectivePlateInput) {
+      if (!isAdmin && !(await lorryHasSpace(effectivePlateInput))) {
+        return { success: false, error: "This lorry has no free cargo space right now. Please choose another lorry." };
+      }
+      shared = await sharedLoadLink(effectivePlateInput);
+    }
+
     // Positions chosen in the form are kept; typed text is geocoded now
     const [pickupPoint, dropoffPoint] = await Promise.all([
       pointFor(pickup, input.pickupLat, input.pickupLng, input.pickupPinned),
@@ -596,6 +626,7 @@ export async function createBookingAction(
       assignedDriverName: finalAssignedDriverName || undefined,
       assignedDriverPhone: finalAssignedDriverPhone || undefined,
       bookingType,
+      ...(shared || {}),
       cargoNature: input.cargoNature?.trim(),
       daysNeeded: resolvedDaysNeeded,
       cargoWeight: input.cargoWeight?.trim() || input.weight?.trim(),
@@ -660,6 +691,7 @@ export async function createBookingAction(
         assignedDriverName: finalAssignedDriverName || resolvedDriverMeta.driverName || "",
         assignedDriverPhone: finalAssignedDriverPhone || resolvedDriverMeta.driverPhone || "",
         bookingType: booking.bookingType,
+        ...(shared || {}),
         cargoNature: booking.cargoNature || "",
         daysNeeded: booking.daysNeeded || 1,
         cargoWeight: booking.cargoWeight || "",
@@ -749,7 +781,12 @@ export async function createBookingAction(
         // A visitor learns the driver only after signing in to their own booking
         booking: isAdmin
           ? booking
-          : { ...booking, assignedDriverId: "", assignedDriverName: "", assignedDriverPhone: "" },
+          : {
+              ...withoutOtherBookings(booking),
+              assignedDriverId: "",
+              assignedDriverName: "",
+              assignedDriverPhone: "",
+            },
       },
       message: "Booking confirmed successfully.",
     };
@@ -790,6 +827,7 @@ export async function trackBookingAction(
       const own = (b: { customerPhone?: string }) => phonesMatch(b.customerPhone, auth.session.customerPhone);
       const found: any = matches;
       if (Array.isArray(found) ? !found.every(own) : found && !own(found)) return FORBIDDEN;
+      matches = (Array.isArray(found) ? found.map(withoutOtherBookings) : found && withoutOtherBookings(found)) as typeof matches;
     }
     return { success: true, data: matches,
     };
@@ -820,7 +858,7 @@ export async function getCustomerBookingsAction(
     const bookings = await loadBookings(where("customerPhone", "==", normalizePhoneNumber(phone)));
     return {
       success: true,
-      data: bookings,
+      data: auth.session.role === "customer" ? bookings.map(withoutOtherBookings) : bookings,
     };
   } catch (err: unknown) {
     console.error("getCustomerBookingsAction error:", err);
@@ -1365,6 +1403,21 @@ export async function updateBookingStatusAction(
 
       if (effectivePlate) updateFields.externalOwnerId = outsideOwner?.id || "";
 
+      if (
+        isNewAssignment &&
+        existingBooking?.bookingType === "live_lorry" &&
+        !isActiveTrip(existingBooking) &&
+        !["delivered", "completed", "cancelled"].includes(status)
+      ) {
+        const link = (await sharedLoadLink(effectivePlate, id)) || {
+          bookingCategory: "",
+          primaryBookingNumber: "",
+          parentBookingId: "",
+        };
+        Object.assign(updateFields, link);
+        if (updatedLocal) updatedLocal = { ...updatedLocal, ...link };
+      }
+
       if (startPlan) {
         updateFields.tripRole = startPlan.role;
         updateFields.parentBookingId = startPlan.parentBookingId;
@@ -1548,6 +1601,23 @@ export async function editBookingAction(
       (targetPlate && normalizePlate(targetPlate) !== normalizePlate(before.assignedPlate))
     );
     if (targetPlate && (outsideEmp || before.externalOwnerId)) changes.externalOwnerId = outsideEmp?.id || "";
+
+    if (
+      targetPlate &&
+      normalizePlate(targetPlate) !== normalizePlate(before.assignedPlate) &&
+      before.bookingType === "live_lorry" &&
+      !isActiveTrip(before) &&
+      !["delivered", "completed", "cancelled"].includes(before.status)
+    ) {
+      Object.assign(
+        changes,
+        (await sharedLoadLink(targetPlate, cleanId)) || {
+          bookingCategory: "",
+          primaryBookingNumber: "",
+          parentBookingId: "",
+        }
+      );
+    }
 
     const next = { ...before, ...mapFirestoreBooking(cleanId, { ...before, ...changes }) };
     const clash = await findClash(driverChanged ? { ...next, driverTripStatus: undefined } : next);

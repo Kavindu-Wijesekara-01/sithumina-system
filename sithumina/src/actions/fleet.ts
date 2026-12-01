@@ -10,6 +10,8 @@ import {
 import { ActionResult } from "./types";
 import { db } from "@/lib/fs-server";
 import { doc, setDoc } from "@/lib/fs-server";
+import { setVehicleSpace } from "@/lib/vehicle-space";
+import { forgetLiveLorries } from "@/lib/public-fleet";
 
 /**
  * Server Action to toggle or update lorry operational status (empty / on_trip).
@@ -145,5 +147,22 @@ export async function updateLorryLocationAction(
       success: false,
       error: "Failed to update lorry GPS location.",
     };
+  }
+}
+
+/** The office marks whether a lorry can take another load. */
+export async function setVehicleSpaceAction(
+  plate: string,
+  hasAvailableSpace: boolean
+): Promise<ActionResult<{ hasAvailableSpace: boolean }>> {
+  const auth = await authorize("admin");
+  if (!auth.ok) return auth.denied;
+  try {
+    await setVehicleSpace(plate, { hasAvailableSpace: Boolean(hasAvailableSpace), updatedBy: "admin" });
+    forgetLiveLorries();
+    return { success: true, data: { hasAvailableSpace: Boolean(hasAvailableSpace) } };
+  } catch (err) {
+    console.error("setVehicleSpaceAction error:", err);
+    return { success: false, error: "Cargo space could not be saved." };
   }
 }

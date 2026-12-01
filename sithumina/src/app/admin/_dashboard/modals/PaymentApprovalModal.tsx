@@ -1,6 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function PaymentApprovalModal({ admin }: { admin: Admin }) {
@@ -40,7 +41,7 @@ export default function PaymentApprovalModal({ admin }: { admin: Admin }) {
                   </span>
                   <span className="font-semibold text-gray-800">
                     {paymentApprovalModal.booking.pickupCity} → {paymentApprovalModal.booking.deliveryCity}
-                    <TripDirectionBadge value={paymentApprovalModal.booking.tripDirection} className="ml-2" />
+                    <TripDirectionBadge value={paymentApprovalModal.booking.tripDirection} className="ml-2" /> <SharedLoadBadge booking={paymentApprovalModal.booking} />
                   </span>
                 </div>
                 <div className="text-gray-600">
