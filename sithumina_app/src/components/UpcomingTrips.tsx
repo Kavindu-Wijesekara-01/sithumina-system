@@ -7,6 +7,7 @@ import React from "react";
 import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { tripDirectionLabel, type TripDirection } from "../services/trip-direction";
 import type { TripEnd } from "../services/geo-places";
+import { primaryBookingOf, sharedLoadLabel } from "../services/shared-load";
 
 export interface UpcomingTrip {
   id: string;
@@ -32,6 +33,8 @@ export interface UpcomingTrip {
   cashDue?: number;
   externalFare?: boolean;
   tripRole?: "primary" | "return";
+  bookingCategory?: string;
+  primaryBookingNumber?: string;
   tripDirection?: TripDirection;
 }
 
@@ -97,7 +100,11 @@ export function UpcomingTrips({
                 <Text style={styles.bookingId}>{trip.bookingId}</Text>
                 <Text style={styles.when}>{schedule(trip)}</Text>
               </View>
-              {trip.tripRole === "return" ? <Text style={styles.returnNote}>Return load</Text> : null}
+              {primaryBookingOf(trip) ? (
+                <Text style={styles.returnNote}>Shared load · {sharedLoadLabel(primaryBookingOf(trip))}</Text>
+              ) : trip.tripRole === "return" ? (
+                <Text style={styles.returnNote}>Return load</Text>
+              ) : null}
               <Row label="PICKUP" value={trip.pickupCity} />
               <Row label="DESTINATION" value={trip.deliveryCity} />
               <Row label="TRIP TYPE" value={tripDirectionLabel(trip.tripDirection)} />

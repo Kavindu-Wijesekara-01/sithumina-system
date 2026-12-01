@@ -477,6 +477,9 @@ export interface LorryGpsMetadata {
   capacity?: string;
   startLocation?: string;
   endLocation?: string;
+  routeFrom?: string;
+  routeTo?: string;
+  spaceNotes?: string;
   startLat?: number;
   startLng?: number;
   endLat?: number;
@@ -548,6 +551,9 @@ export async function updateLorryGpsLocation(
     if (meta?.capacity) payload.capacity = meta.capacity;
     if (meta?.startLocation) payload.startLocation = meta.startLocation;
     if (meta?.endLocation) payload.endLocation = meta.endLocation;
+    if (meta?.routeFrom) payload.routeFrom = meta.routeFrom;
+    if (meta?.routeTo) payload.routeTo = meta.routeTo;
+    if (meta?.spaceNotes) payload.spaceNotes = meta.spaceNotes;
     if (meta?.startLat !== undefined) payload.startLat = meta.startLat;
     if (meta?.startLng !== undefined) payload.startLng = meta.startLng;
     if (meta?.endLat !== undefined) payload.endLat = meta.endLat;
@@ -662,6 +668,9 @@ export interface LiveTripDetails {
   emptyTime?: string;
   returnRoute?: string;
   finalDestination?: string;
+  /** Sent when the driver goes online; booking trips leave the current answer alone. */
+  hasAvailableSpace?: boolean;
+  spaceNotes?: string;
   // If empty
   availableSpace?: string;
   availableCapacityKg?: string;
@@ -678,6 +687,28 @@ export interface LiveTripDetails {
 }
 
 /**
+ * Whether customers may add loads to this lorry. Null when nobody has said,
+ * undefined when the server could not be asked.
+ */
+export async function getCargoSpace(plate: string): Promise<boolean | null | undefined> {
+  const res = await apiFetch<{ hasAvailableSpace: boolean | null }>(
+    `/api/lorries/${encodeURIComponent(plate.trim())}/space`
+  );
+  return res.success ? res.data?.hasAvailableSpace ?? null : undefined;
+}
+
+export async function saveCargoSpace(
+  plate: string,
+  hasAvailableSpace: boolean,
+  spaceNotes?: string
+): Promise<{ success: boolean; error?: string }> {
+  return apiFetch(`/api/lorries/${encodeURIComponent(plate.trim())}/space`, {
+    method: "POST",
+    body: JSON.stringify({ hasAvailableSpace, spaceNotes }),
+  });
+}
+
+/**
  * Broadcast full Live Trip and Lorry availability specifications
  * Updates both the central server and Firestore real-time map.
  */
@@ -691,10 +722,26 @@ export async function updateLorryLiveTripDetails(
   const summaryRoute =
     trip.startLocation && trip.endLocation
       ? `${trip.startLocation} → ${trip.endLocation}`
-      : trip.travelRoute || "Island-wide Fleet";
+      : trip.travelRoute || trip.startLocation || "Island-wide Fleet";
 
+  const hasDestination = Boolean(trip.endLocation);
   const payload = {
+    // Saved records are merged, so a route that was removed has to be emptied
+    travelRoute: "",
+    viaWaypoints: [],
+    emptyTime: "",
+    returnRoute: "",
+    finalDestination: "",
+    spaceNotes: "",
     ...trip,
+    routeFrom: trip.startLocation,
+    routeFromLat: trip.startLat ?? null,
+    routeFromLng: trip.startLng ?? null,
+    routeTo: trip.endLocation,
+    routeToLat: (hasDestination ? trip.endLat : null) ?? null,
+    routeToLng: (hasDestination ? trip.endLng : null) ?? null,
+    endLat: (hasDestination ? trip.endLat : null) ?? null,
+    endLng: (hasDestination ? trip.endLng : null) ?? null,
     id: cleanId,
     lorryId: cleanId,
     isLive: true,

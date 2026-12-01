@@ -21,6 +21,8 @@ import {
   updateDriverInDb,
   stopLorryLiveBroadcasting,
   updateBookingDispatch,
+  getCargoSpace,
+  saveCargoSpace,
   LiveTripDetails,
   resolveSafeLorryDocId,
 } from "../services/database";
@@ -58,6 +60,13 @@ import { UpcomingTrips, type UpcomingTrip } from "../components/UpcomingTrips";
 import { CityEntry } from "../data/sri-lanka-cities";
 import { bookingPoint, navigationLinks, type MapPoint, type ResolvedPlace, type TripEnd } from "../services/geo-places";
 import { geocodePlace, knownPoint, locatePlace } from "../services/places";
+import { primaryBookingOf, sharedLoadLabel } from "../services/shared-load";
+
+/** A vehicle number the office or the driver really entered, not a placeholder. */
+const isRealPlate = (plate?: string) => {
+  const p = String(plate || "").trim().toUpperCase();
+  return Boolean(p) && !p.startsWith("WP-R") && !p.startsWith("WP LK-XXXX");
+};
 
 interface DriverInterfaceProps {
   driver: DriverRecord;
@@ -83,19 +92,18 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   const [modalVisible, setModalVisible] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false); // false = Empty, true = Loaded
 
-  // Loaded form fields
+  // Go-online form
   const [startLoc, setStartLoc] = useState("");
   const [endLoc, setEndLoc] = useState("");
   const [emptyTime, setEmptyTime] = useState("");
-  const [returnRoute, setReturnRoute] = useState("");
   const [finalDest, setFinalDest] = useState("");
-
-  // Empty form fields
-  const [currentLocName, setCurrentLocName] = useState("");
-  const [travelRoute, setTravelRoute] = useState("");
-  const [emptyEndDest, setEmptyEndDest] = useState("");
   const [availSpace, setAvailSpace] = useState("Full (100%)");
   const [availKg, setAvailKg] = useState("3,000 Kg");
+  const [spaceNotes, setSpaceNotes] = useState("");
+  const [formHasSpace, setFormHasSpace] = useState(true);
+  // What customers see now
+  const [spaceOpen, setSpaceOpen] = useState(true);
+  const [savingSpace, setSavingSpace] = useState(false);
   const [hasFreezer, setHasFreezer] = useState(false);
   const [hasHelper, setHasHelper] = useState(true);
 
@@ -109,6 +117,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       ? driver.plate
       : "";
   const [enteredVehiclePlate, setEnteredVehiclePlate] = useState(initialPlate);
+  // Vehicles the office has given this driver
+  const [officePlate, setOfficePlate] = useState(initialPlate);
+  const [ownedPlates, setOwnedPlates] = useState<string[]>([]);
+  const vehicleOptions = Array.from(
+    new Map(
+      [officePlate, ...ownedPlates]
+        .filter(isRealPlate)
+        .map((p) => [p.replace(/[^A-Z0-9]/gi, "").toUpperCase(), p.trim().toUpperCase()])
+    ).values()
+  );
+  const vehicleOptionsKey = vehicleOptions.join("|");
 
   const plateStorageKey = `@sithumina_driver_real_plate_${(driver.driverId || driver.id || "default").toUpperCase()}`;
 
@@ -154,6 +173,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           const nextName = String(d.name || "").trim();
           const nextPhone = String(d.phone || "").trim();
           const nextPlate = String(d.plate || "").trim();
+          if (nextPlate) setOfficePlate(nextPlate.toUpperCase());
           const nextDriverId = String(d.driverId || targetId);
           return {
             ...prev,
@@ -203,6 +223,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     status: string;
     tripRole?: "primary" | "return";
     parentBookingId?: string;
+    bookingCategory?: string;
+    primaryBookingNumber?: string;
     loadedAt?: number;
     /** The coordinates are exact enough to navigate to. */
     pickupFromGps?: boolean;
@@ -328,6 +350,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           status: st,
           tripRole: data.tripRole === "return" ? "return" : "primary",
           parentBookingId: data.parentBookingId || "",
+          bookingCategory: data.bookingCategory || "",
+          primaryBookingNumber: data.primaryBookingNumber || "",
           pickupFromGps: data.pickupFromGps === true,
           dropoffPinned: data.dropoffPinned === true,
           cashDue: Number(data.cashDue) || 0,
@@ -407,6 +431,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
             }
           }
         });
+        setOwnedPlates(snap.docs.map((d) => String(d.data().plate || "")));
         fleetLorryIds = nextIds;
         fleetPlates = nextPlates;
         recomputeDispatches();
@@ -507,9 +532,10 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   const handleAcceptDispatch = async (dispatch: DispatchRecord) => {
     if (await runTripAction(dispatch, "accept")) {
       stopRinging();
+      const primary = primaryBookingOf(dispatch);
       Alert.alert(
-        dispatch.tripRole === "return" ? "Return Booking Accepted" : "Ride Accepted",
-        "Go to the pickup point. Tap Loaded once the goods are on board."
+        primary ? "Shared Load Accepted" : dispatch.tripRole === "return" ? "Return Booking Accepted" : "Ride Accepted",
+        `${primary ? `${sharedLoadLabel(primary)}. ` : ""}Go to the pickup point. Tap Loaded once the goods are on board.`
       );
     }
   };
@@ -600,7 +626,13 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 
   const handleCompleteDispatch = async (dispatch: DispatchRecord) => {
     if (await runTripAction(dispatch, "complete")) {
-      Alert.alert("Trip Completed", `Booking ${dispatch.bookingId} has been marked as dropped and completed.`);
+      const running = pendingDispatches.filter((d) => d.id !== dispatch.id && d.status !== "pending_acceptance");
+      Alert.alert(
+        running.length ? "Stop Completed" : "Trip Completed",
+        `Booking ${dispatch.bookingId} has been marked as dropped and completed.${
+          running.length ? ` Still running: ${running.map((d) => d.bookingId).join(", ")}.` : ""
+        }`
+      );
     }
   };
 
@@ -757,8 +789,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
               const p = geocode[0];
               const cityName = p.city || p.subregion || p.district || "Sri Lanka";
               setCurrentCity(cityName);
-              setCurrentLocName(cityName);
-              setStartLoc(cityName);
+              setStartLoc((typed) => typed || cityName);
             }
           } catch {
             if (isMounted) {
@@ -797,33 +828,35 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       );
       if (!safeLorryId) return;
 
+      const from = curTrip ? curTrip.startLocation : startLoc.trim();
+      const to = curTrip ? curTrip.endLocation : "";
       const meta = {
         plate: effectivePlate,
         driverName: cleanRealDriverName(curDrv.name) || curDrv.driverId,
         driverId: curDrv.driverId,
         driverPhone: curDrv.phone || "",
-        route:
-          curTrip?.startLocation && curTrip?.endLocation
-            ? `${curTrip.startLocation} → ${curTrip.endLocation}`
-            : curTrip?.travelRoute || driver.route || "Island-wide Fleet",
+        route: from && to ? `${from} → ${to}` : from || driver.route || "Island-wide Fleet",
         status: (curTrip?.status || (isLoaded ? "on_trip" : "empty")) as "empty" | "on_trip",
         vehicleType: driver.vehicleType || "Lorry Fleet",
         capacity: curTrip?.availableCapacityKg || availKg || "Standard Payload",
-        startLocation: curTrip?.startLocation || (isLoaded ? startLoc.trim() : currentLocName.trim()),
-        endLocation: curTrip?.endLocation || (isLoaded ? endLoc.trim() : emptyEndDest.trim()),
+        startLocation: from,
+        endLocation: to,
+        routeFrom: from,
+        routeTo: to,
         startLat: curTrip?.startLat,
         startLng: curTrip?.startLng,
         endLat: curTrip?.endLat,
         endLng: curTrip?.endLng,
-        travelRoute: curTrip?.travelRoute || (isLoaded ? returnRoute.trim() : travelRoute.trim()),
-        viaWaypoints: curTrip?.viaWaypoints || (viaWaypoints.length > 0 ? viaWaypoints : undefined),
-        emptyTime: curTrip?.emptyTime || (isLoaded ? emptyTime.trim() : undefined),
-        returnRoute: curTrip?.returnRoute || (isLoaded ? returnRoute.trim() : undefined),
-        finalDestination: curTrip?.finalDestination || (isLoaded ? finalDest.trim() : undefined),
-        availableSpace: curTrip?.availableSpace || (!isLoaded ? availSpace : undefined),
-        availableCapacityKg: curTrip?.availableCapacityKg || (!isLoaded ? availKg.trim() : undefined),
-        hasFreezer: curTrip?.hasFreezer ?? (!isLoaded ? hasFreezer : undefined),
-        hasHelper: curTrip?.hasHelper ?? (!isLoaded ? hasHelper : undefined),
+        travelRoute: curTrip?.travelRoute,
+        viaWaypoints: curTrip?.viaWaypoints,
+        emptyTime: curTrip?.emptyTime,
+        returnRoute: curTrip?.returnRoute,
+        finalDestination: curTrip?.finalDestination,
+        availableSpace: curTrip?.availableSpace,
+        availableCapacityKg: curTrip?.availableCapacityKg,
+        hasFreezer: curTrip?.hasFreezer,
+        hasHelper: curTrip?.hasHelper,
+        spaceNotes: curTrip?.spaceNotes,
       };
 
       await saveTrackingContext({ lorryId: safeLorryId, meta, auto: autoTrackingRef.current });
@@ -897,6 +930,13 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         endLng: m.endLng,
         travelRoute: m.travelRoute,
         viaWaypoints: m.viaWaypoints,
+        emptyTime: m.emptyTime,
+        finalDestination: m.finalDestination,
+        availableSpace: m.availableSpace,
+        availableCapacityKg: m.availableCapacityKg,
+        hasFreezer: m.hasFreezer,
+        hasHelper: m.hasHelper,
+        spaceNotes: m.spaceNotes,
         isLive: true,
         isOnline: true,
         updatedAt: Date.now(),
@@ -913,63 +953,36 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 
   // Open the Trip Details Modal to start or edit live broadcasting
   const handleOpenLiveModal = () => {
+    // Going online afresh starts with space available; an edit keeps the current answer
+    setFormHasSpace(activeTrip ? spaceOpen : true);
     if (activeTrip) {
       setIsLoaded(activeTrip.status === "on_trip");
       if (activeTrip.plate) setEnteredVehiclePlate(activeTrip.plate);
-      if (activeTrip.startLocation) {
-        setStartLoc(activeTrip.startLocation);
-        setCurrentLocName(activeTrip.startLocation);
-      }
-      if (activeTrip.endLocation) {
-        setEndLoc(activeTrip.endLocation);
-        setEmptyEndDest(activeTrip.endLocation);
-      }
-      if (activeTrip.viaWaypoints && activeTrip.viaWaypoints.length > 0) {
-        setViaWaypoints(activeTrip.viaWaypoints);
-      }
-      if (activeTrip.travelRoute) setTravelRoute(activeTrip.travelRoute);
-      if (activeTrip.returnRoute) setReturnRoute(activeTrip.returnRoute);
-      if (activeTrip.emptyTime) setEmptyTime(activeTrip.emptyTime);
-      if (activeTrip.finalDestination) setFinalDest(activeTrip.finalDestination);
+      setStartLoc(activeTrip.startLocation || "");
+      setEndLoc(activeTrip.endLocation || "");
+      setViaWaypoints(activeTrip.viaWaypoints || []);
+      setEmptyTime(activeTrip.emptyTime || "");
+      setFinalDest(activeTrip.finalDestination || "");
+      setSpaceNotes(activeTrip.spaceNotes || "");
       if (activeTrip.availableSpace) setAvailSpace(activeTrip.availableSpace);
       if (activeTrip.availableCapacityKg) setAvailKg(activeTrip.availableCapacityKg);
-    } else {
-      if (!startLoc && currentCity !== "Detecting location...") {
-        setStartLoc(currentCity);
-      }
-      if (!currentLocName && currentCity !== "Detecting location...") {
-        setCurrentLocName(currentCity);
-      }
+    } else if (!startLoc && currentCity !== "Detecting location...") {
+      setStartLoc(currentCity);
     }
     setModalVisible(true);
   };
 
-  const handleAddViaTown = (chosen: CityEntry, targetType: "loaded" | "empty") => {
+  const handleAddViaTown = (chosen: CityEntry) => {
     const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
     if (viaWaypoints.length >= 3) return;
     if (!viaWaypoints.some((w) => w.name.toLowerCase() === city.name.toLowerCase())) {
-      const next = [...viaWaypoints, { name: city.name, lat: city.lat, lng: city.lng }];
-      setViaWaypoints(next);
-      const routeStr = "via " + next.map((w) => w.name).join(" → ");
-      if (targetType === "loaded") {
-        setReturnRoute(routeStr);
-      } else {
-        setTravelRoute(routeStr);
-      }
+      setViaWaypoints([...viaWaypoints, { name: city.name, lat: city.lat, lng: city.lng }]);
     }
     setViaInput("");
   };
 
-  const handleRemoveViaTown = (indexToRemove: number, targetType: "loaded" | "empty") => {
-    const next = viaWaypoints.filter((_, i) => i !== indexToRemove);
-    setViaWaypoints(next);
-    const routeStr = next.length > 0 ? "via " + next.map((w) => w.name).join(" → ") : "";
-    if (targetType === "loaded") {
-      setReturnRoute(routeStr);
-    } else {
-      setTravelRoute(routeStr);
-    }
-  };
+  const handleRemoveViaTown = (indexToRemove: number) =>
+    setViaWaypoints(viaWaypoints.filter((_, i) => i !== indexToRemove));
 
   // Confirm Trip and Start Live GPS Streaming
   const handleConfirmStartLive = async () => {
@@ -1022,48 +1035,16 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       } catch {}
     }
 
-    const chosenStart = isLoaded ? startLoc.trim() : currentLocName.trim();
-    const chosenEnd = isLoaded ? endLoc.trim() : emptyEndDest.trim();
-
-    if (!chosenStart || !chosenEnd) {
-      Alert.alert(
-        "Location Required",
-        "Please enter both Start Location and Destination before going live so customers see your exact route on the map."
-      );
-      setSyncingNow(false);
-      return;
-    }
-
-    if (!isLoaded && viaWaypoints.length < 2) {
-      Alert.alert(
-        "අතරමග නගර 2ක් හෝ 3ක් අවශ්‍යයි (2-3 Via Towns Required)",
-        "ගමන් මාර්ගය සඳහා කරුණාකර අතරමග නගර 2ක් හෝ 3ක් පිළිවෙළින් එක් කරන්න (Please add at least 2 or 3 towns in sequential order along your route)."
-      );
-      setSyncingNow(false);
-      return;
-    }
-
-    const [startCoords, endCoords] = await Promise.all([locatePlace(chosenStart), locatePlace(chosenEnd)]);
-
-    let finalViaWaypoints = viaWaypoints;
-    if (finalViaWaypoints.length === 0) {
-      const rawRoute = isLoaded ? returnRoute.trim() : travelRoute.trim();
-      if (rawRoute) {
-        const tokens = rawRoute.split(/[,;\-\/→]|(?:\bvia\b)|(?:\bthrough\b)|(?:\bto\b)|(?:හරහා)/i);
-        const autoVias: Array<{ name: string; lat: number; lng: number }> = [];
-        for (const tok of tokens) {
-          const t = tok.trim();
-          if (t.length < 3) continue;
-          const c = await locatePlace(t);
-          if (c && Number.isFinite(c[0]) && Number.isFinite(c[1])) {
-            if (startCoords && Math.abs(startCoords[0] - c[0]) < 0.02 && Math.abs(startCoords[1] - c[1]) < 0.02) continue;
-            if (endCoords && Math.abs(endCoords[0] - c[0]) < 0.02 && Math.abs(endCoords[1] - c[1]) < 0.02) continue;
-            autoVias.push({ name: t, lat: c[0], lng: c[1] });
-          }
-        }
-        if (autoVias.length > 0) finalViaWaypoints = autoVias;
-      }
-    }
+    // The route is optional; the starting point is where the lorry is unless typed otherwise
+    const typedStart = startLoc.trim();
+    const here = currentCity !== "Detecting location..." ? currentCity : "Current location";
+    const chosenStart = typedStart || here;
+    const chosenEnd = endLoc.trim();
+    const [startCoords, endCoords] = await Promise.all([
+      typedStart && typedStart !== currentCity ? locatePlace(typedStart) : null,
+      chosenEnd ? locatePlace(chosenEnd) : null,
+    ]);
+    const vias = chosenEnd ? viaWaypoints : [];
 
     const tripData: LiveTripDetails = {
       lorryId: resolvedLorryId,
@@ -1075,19 +1056,20 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       status: isLoaded ? "on_trip" : "empty",
       startLocation: chosenStart,
       endLocation: chosenEnd,
-      startLat: startCoords ? startCoords[0] : (coordsToUse?.latitude ?? currentCoords?.latitude),
-      startLng: startCoords ? startCoords[1] : (coordsToUse?.longitude ?? currentCoords?.longitude),
+      startLat: startCoords ? startCoords[0] : coordsToUse?.latitude,
+      startLng: startCoords ? startCoords[1] : coordsToUse?.longitude,
       endLat: endCoords ? endCoords[0] : undefined,
       endLng: endCoords ? endCoords[1] : undefined,
-      travelRoute: isLoaded ? returnRoute.trim() : travelRoute.trim(),
-      viaWaypoints: finalViaWaypoints.length > 0 ? finalViaWaypoints : undefined,
-      emptyTime: isLoaded ? emptyTime.trim() : undefined,
-      returnRoute: isLoaded ? returnRoute.trim() : undefined,
-      finalDestination: isLoaded ? finalDest.trim() : undefined,
-      availableSpace: !isLoaded ? availSpace : undefined,
-      availableCapacityKg: !isLoaded ? availKg.trim() : undefined,
-      hasFreezer: !isLoaded ? hasFreezer : undefined,
-      hasHelper: !isLoaded ? hasHelper : undefined,
+      travelRoute: vias.length > 0 ? "via " + vias.map((w) => w.name).join(" → ") : "",
+      viaWaypoints: vias,
+      emptyTime: isLoaded ? emptyTime.trim() : "",
+      finalDestination: isLoaded ? finalDest.trim() : "",
+      hasAvailableSpace: formHasSpace,
+      spaceNotes: spaceNotes.trim(),
+      availableSpace: availSpace,
+      availableCapacityKg: availKg.trim(),
+      hasFreezer,
+      hasHelper,
       isLive: true,
       isOnline: true,
       lat: coordsToUse?.latitude ?? currentCoords?.latitude ?? 6.9271,
@@ -1097,7 +1079,18 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       updatedAt: Date.now(),
     };
 
+    // A broadcast the driver starts by hand does not end when a job does
+    if (!activeJob) autoTrackingRef.current = false;
+    // Saved first, so the screen reads back the new answer
+    const space = await saveCargoSpace(chosenPlate, formHasSpace, spaceNotes.trim());
+    setSpaceOpen(formHasSpace);
+    activeTripRef.current = tripData;
     setActiveTrip(tripData);
+    if (!space.success) {
+      Alert.alert("Cargo Space Not Saved", space.error || "Check your connection, then set it again below.");
+    } else if (chosenEnd && !endCoords) {
+      Alert.alert("Destination Not Found", "Choose a suggestion for the destination so customers see your route on the map.");
+    }
 
     try {
       // 1. Update full trip specifications in Firestore & API
@@ -1153,7 +1146,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       }
       return;
     }
-    if (isTrackingRef.current || autoTrackingRef.current) return;
+    // Already following jobs: when the first one ends, the route moves to the next
+    const following = autoTrackingRef.current && isTrackingRef.current;
+    if (!following && (isTrackingRef.current || autoTrackingRef.current)) return;
     autoTrackingRef.current = true;
     (async () => {
       const plate = resolvePlateForDispatch(activeJob);
@@ -1170,6 +1165,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         status: "on_trip",
         startLocation: activeJob.pickupCity,
         endLocation: activeJob.deliveryCity,
+        hasAvailableSpace: (await getCargoSpace(plate)) ?? true,
+        spaceNotes: activeTripRef.current?.spaceNotes || "",
         startLat: from?.lat,
         startLng: from?.lng,
         endLat: to?.lat,
@@ -1186,6 +1183,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       setActiveTrip(trip);
       try {
         await updateLorryLiveTripDetails(trip);
+        if (following) return;
         if (await startGpsTracking(handleLocationUpdate)) {
           setIsTracking(true);
         } else {
@@ -1198,6 +1196,42 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       }
     })();
   }, [activeJob?.id]);
+
+  const spacePlate = activeTrip?.plate || (activeJob ? resolvePlateForDispatch(activeJob) : "");
+  useEffect(() => {
+    if (!spacePlate) return;
+    let current = true;
+    const read = () =>
+      getCargoSpace(spacePlate).then((open) => {
+        if (current && open !== undefined) setSpaceOpen(open ?? true);
+      });
+    read();
+    // The office can change this too
+    const timer = setInterval(read, 20000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [spacePlate, activeJob?.id]);
+
+  const handleSetSpace = async (open: boolean) => {
+    if (savingSpace || open === spaceOpen) return;
+    setSavingSpace(true);
+    setSpaceOpen(open);
+    const res = await saveCargoSpace(spacePlate, open);
+    if (!res.success) {
+      setSpaceOpen(!open);
+      Alert.alert("Not Saved", res.error || "Check your connection and try again.");
+    }
+    setSavingSpace(false);
+  };
+
+  // A driver with one vehicle is set to it; with several, one of them is chosen
+  useEffect(() => {
+    if (isTracking || vehicleOptions.length === 0) return;
+    const key = normalizePlateKey(enteredVehiclePlate);
+    if (!vehicleOptions.some((p) => normalizePlateKey(p) === key)) setEnteredVehiclePlate(vehicleOptions[0]);
+  }, [vehicleOptionsKey, isTracking]);
 
   // Safe Logout: Stop broadcasting and remove from live map before logging out
   const handleLogout = async () => {
@@ -1239,9 +1273,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setSyncingNow(false);
   };
 
-  // Determine effective origin & destination locations
-  const effStartLocation = (activeTrip?.startLocation || (isLoaded ? startLoc : currentLocName) || "").trim();
-  const effEndLocation = (activeTrip?.endLocation || (isLoaded ? endLoc : emptyEndDest) || "").trim();
+  // The route shown is the one being broadcast
+  const effStartLocation = (activeTrip?.startLocation || "").trim();
+  const effEndLocation = (activeTrip?.endLocation || "").trim();
 
   // Resolve exact GPS coordinates for origin and destination
   const resolvedStartCoords = (activeTrip?.startLat && activeTrip?.startLng)
@@ -1279,15 +1313,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       startLng: resolvedStartCoords ? resolvedStartCoords[1] : (currentCoords?.longitude ?? 80.56950),
       endLat: resolvedEndCoords ? resolvedEndCoords[0] : undefined,
       endLng: resolvedEndCoords ? resolvedEndCoords[1] : undefined,
-      travelRoute: activeTrip?.travelRoute || (isLoaded ? returnRoute : travelRoute),
-      viaWaypoints: activeTrip?.viaWaypoints || (viaWaypoints.length > 0 ? viaWaypoints : undefined),
-      emptyTime: activeTrip?.emptyTime || emptyTime,
-      returnRoute: activeTrip?.returnRoute || returnRoute,
-      finalDestination: activeTrip?.finalDestination || finalDest,
+      travelRoute: activeTrip?.travelRoute,
+      viaWaypoints: activeTrip?.viaWaypoints,
+      emptyTime: activeTrip?.emptyTime,
+      returnRoute: activeTrip?.returnRoute,
+      finalDestination: activeTrip?.finalDestination,
       availableSpace: activeTrip?.availableSpace || availSpace,
       availableCapacityKg: activeTrip?.availableCapacityKg || availKg,
       hasFreezer: activeTrip?.hasFreezer ?? hasFreezer,
       hasHelper: activeTrip?.hasHelper ?? hasHelper,
+      // Job pins and their dotted line replace the broadcast route
+      hideRoute: customerMapPins.length > 0,
     },
   ];
 
@@ -1364,9 +1400,16 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 </Text>
               </View>
 
-              <View style={[styles.legBanner, isReturn ? styles.legBannerReturn : styles.legBannerPrimary]}>
+              <View
+                style={[
+                  styles.legBanner,
+                  isReturn || primaryBookingOf(dispatch) ? styles.legBannerReturn : styles.legBannerPrimary,
+                ]}
+              >
                 <Text style={styles.legBannerText}>
-                  {isReturn
+                  {primaryBookingOf(dispatch)
+                    ? `SHARED LOAD · ${sharedLoadLabel(primaryBookingOf(dispatch))}`
+                    : isReturn
                     ? `↩ RETURN BOOKING · attached to trip ${dispatch.parentBookingId}`
                     : "PRIMARY TRIP"}
                 </Text>
@@ -1572,7 +1615,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                     activeOpacity={0.8}
                   >
                     <Text style={styles.dispatchAcceptBtnText}>
-                      {isReturn ? "Dropped (Return Load)" : "Dropped"}
+                      {primaryBookingOf(dispatch) ? "Dropped (Shared Load)" : isReturn ? "Dropped (Return Load)" : "Dropped"}
                     </Text>
                   </TouchableOpacity>
                 ) : null}
@@ -1587,6 +1630,33 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           onDecline={handleDeclineUpcoming}
           onNavigate={navigateUpcoming}
         />
+
+        {spacePlate ? (
+          <View style={styles.spaceCard}>
+            <Text style={styles.spaceTitle}>Cargo Space · {spacePlate}</Text>
+            <View style={styles.pillSelectionRow}>
+              {[true, false].map((open) => (
+                <TouchableOpacity
+                  key={String(open)}
+                  style={[styles.spacePill, spaceOpen === open && styles.spacePillActive]}
+                  disabled={savingSpace}
+                  onPress={() => handleSetSpace(open)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: spaceOpen === open }}
+                >
+                  <Text style={[styles.spacePillText, spaceOpen === open && styles.spacePillTextActive]}>
+                    {open ? "Space Available" : "Full"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <Text style={styles.spaceHint}>
+              {spaceOpen
+                ? "Customers can book another load on this lorry."
+                : "New customer bookings are closed for this lorry."}
+            </Text>
+          </View>
+        ) : null}
 
         {/* 2. REAL SRI LANKA MAP VIEW (Showing rider's real GPS location) */}
         <View style={styles.mapCard}>
@@ -1625,13 +1695,16 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                   {activeTrip.status === "on_trip" ? "LOADED TRIP IN PROGRESS" : "EMPTY / AVAILABLE FOR CARGO"}
                 </Text>
                 <Text style={styles.activeTripRoute}>
-                  {activeTrip.startLocation || "Start"} → {activeTrip.endLocation || "Destination"}
+                  {activeTrip.startLocation || "Current location"}
+                  {activeTrip.endLocation ? ` → ${activeTrip.endLocation}` : " · no destination set"}
                 </Text>
               </View>
               <TouchableOpacity style={styles.editTripBtn} onPress={handleOpenLiveModal}>
                 <Text style={styles.editTripBtnText}>Edit</Text>
               </TouchableOpacity>
             </View>
+
+            {activeTrip.spaceNotes ? <Text style={styles.spaceHint}>{activeTrip.spaceNotes}</Text> : null}
 
             {/* Loaded Specific Summary */}
             {activeTrip.status === "on_trip" ? (
@@ -1780,15 +1853,38 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
               contentContainerStyle={styles.modalScroll}
               keyboardShouldPersistTaps="always"
             >
-              {/* VEHICLE NUMBER INPUT (Required: entered plate appears on live map) */}
+              {/* VEHICLE: fixed when the office gave one, chosen when there are several */}
               <View style={{ marginBottom: 14 }}>
                 <Text style={styles.inputLabel}>Vehicle Number (වාහන අංකය) *</Text>
-                <TextInput
-                  style={[styles.formInput, { borderColor: "#FFC20E", borderWidth: 1.5, fontWeight: "800" }]}
-                  value={enteredVehiclePlate}
-                  onChangeText={setEnteredVehiclePlate}
-                  autoCapitalize="characters"
-                />
+                {vehicleOptions.length === 1 ? (
+                  <View style={styles.lockedVehicle}>
+                    <Text style={styles.lockedVehiclePlate}>{vehicleOptions[0]}</Text>
+                    <Text style={styles.spaceHint}>Assigned to you by the office</Text>
+                  </View>
+                ) : vehicleOptions.length > 1 ? (
+                  <View style={styles.pillSelectionRow}>
+                    {vehicleOptions.map((plate) => {
+                      const chosen = normalizePlateKey(plate) === normalizePlateKey(enteredVehiclePlate);
+                      return (
+                        <TouchableOpacity
+                          key={plate}
+                          style={[styles.spacePill, chosen && styles.spacePillActive]}
+                          onPress={() => setEnteredVehiclePlate(plate)}
+                        >
+                          <Text style={[styles.spacePillText, chosen && styles.spacePillTextActive]}>{plate}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <TextInput
+                    style={[styles.formInput, { borderColor: "#FFC20E", borderWidth: 1.5, fontWeight: "800" }]}
+                    value={enteredVehiclePlate}
+                    onChangeText={setEnteredVehiclePlate}
+                    autoCapitalize="characters"
+                    placeholder="e.g. WP LB-4521"
+                  />
+                )}
               </View>
 
               {/* Trip Type Selector: Loaded vs Empty */}
@@ -1815,382 +1911,128 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 </TouchableOpacity>
               </View>
 
-              {/* DYNAMIC FORM 1: IF LOADED */}
-              {isLoaded ? (
-                <View style={styles.formSection}>
-                  <Text style={styles.inputLabel}>Start location (ආරම්භක ස්ථානය) *</Text>
-                  <CityAutocomplete
-                    value={startLoc}
-                    onChangeText={setStartLoc}
-                    onSelectCity={(city: CityEntry) => setStartLoc(city.name)}
-                    inlineMode={true}
-                  />
-
-                  <Text style={styles.inputLabel}>Destination (ගමනාන්තය) *</Text>
-                  <CityAutocomplete
-                    value={endLoc}
-                    onChangeText={setEndLoc}
-                    onSelectCity={(city: CityEntry) => setEndLoc(city.name)}
-                    inlineMode={true}
-                  />
-
-                  <Text style={styles.inputLabel}>Emptying time (බඩු බා හිස්වන වෙලාව)</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={emptyTime}
-                    onChangeText={setEmptyTime}
-                  />
-
-                  {/* RETURN ROUTE VIA TOWNS BUILDER (2-3 TOWNS IN ORDER) */}
-                  <View style={styles.viaSectionCard}>
-                    <View style={styles.viaSectionHeader}>
-                      <Text style={styles.inputLabel}>
-                        Return Route via Towns (අතරමග නගර 2ක් හෝ 3ක්)
+              <View style={styles.formSection}>
+                <Text style={styles.inputSectionLabel}>Cargo Space (ඉඩ ප්‍රමාණය)</Text>
+                <View style={styles.pillSelectionRow}>
+                  {[true, false].map((open) => (
+                    <TouchableOpacity
+                      key={String(open)}
+                      style={[styles.spacePill, formHasSpace === open && styles.spacePillActive]}
+                      onPress={() => setFormHasSpace(open)}
+                    >
+                      <Text style={[styles.spacePillText, formHasSpace === open && styles.spacePillTextActive]}>
+                        {open ? "Can Take Loads" : "No Free Space"}
                       </Text>
-                      <View style={viaWaypoints.length >= 2 ? styles.viaPillSuccess : styles.viaPillWarning}>
-                        <Text style={viaWaypoints.length >= 2 ? styles.viaPillSuccessText : styles.viaPillWarningText}>
-                          {viaWaypoints.length === 3
-                            ? "✓ නගර 3ම සම්පූර්ණයි (3/3)"
-                            : viaWaypoints.length === 2
-                            ? "✓ නගර 2ක් (2/3)"
-                            : `${viaWaypoints.length}/3 තෝරා ඇත`}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={{ fontSize: 11.5, color: "#6F6A5A", marginBottom: 8, lineHeight: 16 }}>
-                      ඔබ ආපසු එන අතරමග ප්‍රධාන නගර 2ක් හෝ 3ක් පිළිවෙළින් එක් කරන්න (උදා: 1. Galle ➔ 2. Ratnapura ➔ 3. Kaduwela).
-                    </Text>
-
-                    {/* Slot 1 */}
-                    {viaWaypoints.length > 0 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>1. 1 වන නගරය:</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[0].name}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(0, "loaded")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          1. 1 වන නගරය: තෝරා නැත (පහතින් Type කර සොයා Touch කරන්න)
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Slot 2 */}
-                    {viaWaypoints.length > 1 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>2. 2 වන නගරය:</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[1].name}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(1, "loaded")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          2. 2 වන නගරය: {viaWaypoints.length === 1 ? "තෝරා නැත (පහතින් සොයන්න)" : "(පළමුව 1 වන නගරය තෝරන්න)"}
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Slot 3 */}
-                    {viaWaypoints.length > 2 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>3. 3 වන නගරය:</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[2].name}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(2, "loaded")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          3. 3 වන නගරය: (විකල්පයි - අවශ්‍ය නම් 3 වන නගරය එක් කරන්න)
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Autocomplete Input */}
-                    {viaWaypoints.length < 3 ? (
-                      <View style={{ marginTop: 6 }}>
-                        <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#26231B", marginBottom: 4 }}>
-                          {viaWaypoints.length === 0
-                            ? "+ 1 වන අතරමග නගරය සොයන්න (Search 1st via town):"
-                            : viaWaypoints.length === 1
-                            ? "+ 2 වන අතරමග නගරය සොයන්න (Search 2nd via town):"
-                            : "+ 3 වන අතරමග නගරය සොයන්න (Search 3rd via town - Optional):"}
-                        </Text>
-                        <CityAutocomplete
-                          value={viaInput}
-                          onChangeText={setViaInput}
-                          inlineMode={true}
-                          onSelectCity={(city: CityEntry) => handleAddViaTown(city, "loaded")}
-                        />
-                      </View>
-                    ) : (
-                      <View style={{ backgroundColor: "#EBF7F0", padding: 8, borderRadius: 8, marginTop: 4 }}>
-                        <Text style={{ fontSize: 11, color: "#1E9E5A", fontWeight: "800", textAlign: "center" }}>
-                          ✓ නගර 3ම ඇතුළත් කර ඇත. වෙනත් නගරයක් එක් කිරීමට ඉහතින් [✕ ඉවත් කරන්න] ඔබන්න.
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <Text style={styles.inputLabel}>Ending point (ගමන අවසන් කරන තැන)</Text>
-                  <CityAutocomplete value={finalDest} onChangeText={setFinalDest} inlineMode={true} />
+                    </TouchableOpacity>
+                  ))}
                 </View>
-              ) : (
-                /* DYNAMIC FORM 2: IF EMPTY */
-                <View style={styles.formSection}>
-                  <Text style={styles.inputLabel}>Current location (දැනට සිටින ස්ථානය) *</Text>
-                  <View style={{ marginBottom: 6 }}>
-                    <CityAutocomplete
-                      value={currentLocName}
-                      onChangeText={setCurrentLocName}
-                      onSelectCity={(city: CityEntry) => setCurrentLocName(city.name)}
-                      inlineMode={true}
-                    />
-                    {currentCity && currentCity !== "Detecting location..." && (
-                      <TouchableOpacity
-                        style={{ alignSelf: "flex-end", marginTop: 4, paddingVertical: 3, paddingHorizontal: 8, backgroundColor: "#E7E2D0", borderRadius: 6 }}
-                        onPress={() => setCurrentLocName(currentCity)}
-                      >
-                        <Text style={{ fontSize: 11, fontWeight: "700", color: "#26231B" }}>Use GPS: {currentCity}</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
 
-                  <Text style={styles.inputLabel}>End destination (අවසාන ස්ථානය) *</Text>
-                  <CityAutocomplete
-                    value={emptyEndDest}
-                    onChangeText={setEmptyEndDest}
-                    onSelectCity={(city: CityEntry) => setEmptyEndDest(city.name)}
-                    inlineMode={true}
-                  />
-
-                  {/* TRAVELING ROUTE VIA TOWNS BUILDER (2-3 TOWNS MANDATORY IN SEQUENTIAL ORDER) */}
-                  <View style={styles.viaSectionCard}>
-                    <View style={styles.viaSectionHeader}>
-                      <Text style={styles.inputLabel}>
-                        Traveling route via towns (අතරමග නගර 2ක් හෝ 3ක් පිළිවෙළින්) *
-                      </Text>
-                      <View style={viaWaypoints.length >= 2 ? styles.viaPillSuccess : styles.viaPillWarning}>
-                        <Text style={viaWaypoints.length >= 2 ? styles.viaPillSuccessText : styles.viaPillWarningText}>
-                          {viaWaypoints.length === 3
-                            ? "✓ නගර 3ම සම්පූර්ණයි (3/3)"
-                            : viaWaypoints.length === 2
-                            ? "✓ නගර 2ක් (2/3) - තව 1ක් විකල්පයි"
-                            : `නගර 2ක් හෝ 3ක් අවශ්‍යයි (${viaWaypoints.length}/3)`}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={{ fontSize: 11.5, color: "#6F6A5A", marginBottom: 8, lineHeight: 16 }}>
-                      ඔබ යන පාරේ ප්‍රධාන නගර 2ක් හෝ 3ක් පිළිවෙළින් එක් කරන්න (උදා: 1. Galle ➔ 2. Ratnapura ➔ 3. Kaduwela). Map එකේ පාර ඒ අනුව ස්වයංක්‍රීයව වෙනස් වේ.
-                    </Text>
-
-                    {/* Sequential Slots (1st, 2nd, 3rd) */}
-                    {/* Slot 1 */}
-                    {viaWaypoints.length > 0 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>1. 1 වන නගරය (1st Town):</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[0].name}</Text>
-                        </View>
+                {formHasSpace ? (
+                  <>
+                    <Text style={styles.inputLabel}>How much is free</Text>
+                    <View style={styles.pillSelectionRow}>
+                      {["Full (100%)", "Half (50%)", "Quarter (25%)"].map((sp) => (
                         <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(0, "empty")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          key={sp}
+                          style={[styles.spacePill, availSpace === sp && styles.spacePillActive]}
+                          onPress={() => setAvailSpace(sp)}
                         >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          1. 1 වන නගරය: තෝරා නැත (පහතින් Type කර සොයා Touch කරන්න)
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Slot 2 */}
-                    {viaWaypoints.length > 1 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>2. 2 වන නගරය (2nd Town):</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[1].name}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(1, "empty")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          2. 2 වන නගරය: {viaWaypoints.length === 1 ? "තෝරා නැත (අවශ්‍යයි - පහතින් සොයන්න)" : "(පළමුව 1 වන නගරය තෝරන්න)"}
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Slot 3 */}
-                    {viaWaypoints.length > 2 ? (
-                      <View style={styles.viaSlotCard}>
-                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-                          <Text style={styles.viaSlotNumber}>3. 3 වන නගරය (3rd Town):</Text>
-                          <Text style={styles.viaSlotName}>{viaWaypoints[2].name}</Text>
-                        </View>
-                        <TouchableOpacity
-                          style={styles.viaRemoveBtn}
-                          onPress={() => handleRemoveViaTown(2, "empty")}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        >
-                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={styles.viaSlotEmpty}>
-                        <Text style={styles.viaSlotEmptyText}>
-                          3. 3 වන නගරය: (විකල්පයි - අවශ්‍ය නම් 3 වන නගරය එක් කරන්න)
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* City Search Input for next sequential slot */}
-                    {viaWaypoints.length < 3 ? (
-                      <View style={{ marginTop: 6 }}>
-                        <Text style={{ fontSize: 11.5, fontWeight: "700", color: "#26231B", marginBottom: 4 }}>
-                          {viaWaypoints.length === 0
-                            ? "+ 1 වන අතරමග නගරය සොයන්න (Search 1st via town):"
-                            : viaWaypoints.length === 1
-                            ? "+ 2 වන අතරමග නගරය සොයන්න (Search 2nd via town):"
-                            : "+ 3 වන අතරමග නගරය සොයන්න (Search 3rd via town - Optional):"}
-                        </Text>
-                        <CityAutocomplete
-                          value={viaInput}
-                          onChangeText={setViaInput}
-                          inlineMode={true}
-                          onSelectCity={(city: CityEntry) => handleAddViaTown(city, "empty")}
-                        />
-                      </View>
-                    ) : (
-                      <View style={{ backgroundColor: "#EBF7F0", padding: 8, borderRadius: 8, marginTop: 4 }}>
-                        <Text style={{ fontSize: 11, color: "#1E9E5A", fontWeight: "800", textAlign: "center" }}>
-                          ✓ නගර 3ම ඇතුළත් කර ඇත. වෙනත් නගරයක් එක් කිරීමට අවශ්‍ය නම් ඉහතින් [✕ ඉවත් කරන්න] ඔබන්න.
-                        </Text>
-                      </View>
-                    )}
-
-                    {/* Live Route Flow Preview */}
-                    {(currentLocName || emptyEndDest) && (
-                      <View style={styles.routeBreadcrumbCard}>
-                        <Text style={styles.routeBreadcrumbTitle}>
-                          සම්පූර්ණ ගමන් මග (Complete Route Flow):
-                        </Text>
-                        <View style={styles.routeBreadcrumbRow}>
-                          <Text style={styles.routeBreadcrumbText}>{currentLocName || "Start"}</Text>
-                          {viaWaypoints.map((wp, idx) => (
-                            <React.Fragment key={`${wp.name}-${idx}`}>
-                              <Text style={styles.routeBreadcrumbArrow}>➔</Text>
-                              <Text style={styles.routeBreadcrumbText}>
-                                {idx === 0 ? "1." : idx === 1 ? "2." : "3."} {wp.name}
-                              </Text>
-                            </React.Fragment>
-                          ))}
-                          <Text style={styles.routeBreadcrumbArrow}>➔</Text>
-                          <Text style={styles.routeBreadcrumbText}>{emptyEndDest || "Destination"}</Text>
-                        </View>
-                        {viaWaypoints.length < 2 && (
-                          <Text style={styles.routeBreadcrumbWarning}>
-                            කරුණාකර අවම වශයෙන් අතරමග නගර 2ක් වත් පිළිවෙළින් එක් කරන්න.
+                          <Text style={[styles.spacePillText, availSpace === sp && styles.spacePillTextActive]}>
+                            {sp}
                           </Text>
-                        )}
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <Text style={styles.inputLabel}>Weight you can take (පැටවිය හැකි බර)</Text>
+                    <TextInput style={styles.formInput} value={availKg} onChangeText={setAvailKg} />
+                  </>
+                ) : null}
+
+                <Text style={styles.inputLabel}>Vehicle / space notes</Text>
+                <TextInput
+                  style={styles.formInput}
+                  value={spaceNotes}
+                  onChangeText={setSpaceNotes}
+                  maxLength={200}
+                  placeholder="e.g. Covered body, room for 20 bags"
+                />
+
+                {[
+                  { on: hasFreezer, set: setHasFreezer, title: "Freezer Facility Available" },
+                  { on: hasHelper, set: setHasHelper, title: "Helper / Assistant Available" },
+                ].map((option) => (
+                  <TouchableOpacity
+                    key={option.title}
+                    style={[styles.checkboxRow, option.on && styles.checkboxRowActive]}
+                    onPress={() => option.set(!option.on)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={[styles.checkboxBox, option.on && styles.checkboxBoxActive]}>
+                      {option.on && <Text style={styles.checkboxCheck}>✓</Text>}
+                    </View>
+                    <Text style={[styles.checkboxTitle, { flex: 1 }]}>{option.title}</Text>
+                  </TouchableOpacity>
+                ))}
+
+                <Text style={[styles.inputSectionLabel, { marginTop: 12 }]}>Route (optional)</Text>
+                <Text style={styles.inputLabel}>Destination (ගමනාන්තය)</Text>
+                <CityAutocomplete
+                  value={endLoc}
+                  onChangeText={setEndLoc}
+                  onSelectCity={(city: CityEntry) => setEndLoc(city.name)}
+                  inlineMode={true}
+                />
+
+                <Text style={styles.inputLabel}>Starting from</Text>
+                <CityAutocomplete
+                  value={startLoc}
+                  onChangeText={setStartLoc}
+                  onSelectCity={(city: CityEntry) => setStartLoc(city.name)}
+                  placeholder="Your current location"
+                  inlineMode={true}
+                />
+
+                {endLoc.trim() ? (
+                  <View style={styles.viaSectionCard}>
+                    <Text style={styles.inputLabel}>Via towns (අතරමග නගර)</Text>
+                    <Text style={styles.spaceHint}>Up to 3 towns you will pass, in order.</Text>
+                    {viaWaypoints.map((wp, idx) => (
+                      <View key={`${wp.name}-${idx}`} style={styles.viaSlotCard}>
+                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+                          <Text style={styles.viaSlotNumber}>{idx + 1}.</Text>
+                          <Text style={styles.viaSlotName}>{wp.name}</Text>
+                        </View>
+                        <TouchableOpacity
+                          style={styles.viaRemoveBtn}
+                          onPress={() => handleRemoveViaTown(idx)}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        >
+                          <Text style={styles.viaRemoveBtnText}>✕ ඉවත් කරන්න</Text>
+                        </TouchableOpacity>
                       </View>
-                    )}
-                  </View>
-
-                  {/* LORRY SPECIFICATIONS & CAPACITY */}
-                  <Text style={[styles.inputSectionLabel, { marginTop: 12 }]}>
-                    Lorry Availability & Capacity (ලොරි රථයේ විස්තර):
-                  </Text>
-
-                  <Text style={styles.inputLabel}>Available Space (ඉඩ ප්‍රමාණය)</Text>
-                  <View style={styles.pillSelectionRow}>
-                    {["Full (100%)", "Half (50%)", "Quarter (25%)"].map((sp) => (
-                      <TouchableOpacity
-                        key={sp}
-                        style={[styles.spacePill, availSpace === sp && styles.spacePillActive]}
-                        onPress={() => setAvailSpace(sp)}
-                      >
-                        <Text style={[styles.spacePillText, availSpace === sp && styles.spacePillTextActive]}>
-                          {sp}
-                        </Text>
-                      </TouchableOpacity>
                     ))}
+                    {viaWaypoints.length < 3 ? (
+                      <CityAutocomplete
+                        value={viaInput}
+                        onChangeText={setViaInput}
+                        inlineMode={true}
+                        placeholder="Add a town on the way"
+                        onSelectCity={handleAddViaTown}
+                      />
+                    ) : null}
                   </View>
+                ) : null}
 
-                  <Text style={styles.inputLabel}>Available weight capacity (පැටවිය හැකි බර)</Text>
-                  <TextInput
-                    style={styles.formInput}
-                    value={availKg}
-                    onChangeText={setAvailKg}
-                  />
-
-                  {/* CHECKBOX: FREEZER */}
-                  <TouchableOpacity
-                    style={[styles.checkboxRow, hasFreezer && styles.checkboxRowActive]}
-                    onPress={() => setHasFreezer(!hasFreezer)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={[styles.checkboxBox, hasFreezer && styles.checkboxBoxActive]}>
-                      {hasFreezer && <Text style={styles.checkboxCheck}>✓</Text>}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.checkboxTitle}>Freezer Facility Available</Text>
-                      <Text style={styles.checkboxDesc}>Refrigerated cold storage truck</Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* CHECKBOX: HELPER */}
-                  <TouchableOpacity
-                    style={[styles.checkboxRow, hasHelper && styles.checkboxRowActive]}
-                    onPress={() => setHasHelper(!hasHelper)}
-                    activeOpacity={0.8}
-                  >
-                    <View style={[styles.checkboxBox, hasHelper && styles.checkboxBoxActive]}>
-                      {hasHelper && <Text style={styles.checkboxCheck}>✓</Text>}
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.checkboxTitle}>Helper / Assistant Available</Text>
-                      <Text style={styles.checkboxDesc}>Assistant onboard for loading/unloading</Text>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              )}
+                {isLoaded ? (
+                  <>
+                    <Text style={styles.inputLabel}>Emptying time (බඩු බා හිස්වන වෙලාව)</Text>
+                    <TextInput style={styles.formInput} value={emptyTime} onChangeText={setEmptyTime} />
+                    <Text style={styles.inputLabel}>Ending point after drop-off (ගමන අවසන් කරන තැන)</Text>
+                    <CityAutocomplete value={finalDest} onChangeText={setFinalDest} inlineMode={true} />
+                  </>
+                ) : null}
+              </View>
 
               {/* ACTION BUTTONS */}
               <TouchableOpacity
@@ -2216,6 +2058,38 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 };
 
 const styles = StyleSheet.create({
+  spaceCard: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E7E2D0",
+    borderRadius: 18,
+    padding: 14,
+    gap: 8,
+  },
+  spaceTitle: {
+    fontSize: 13.5,
+    fontWeight: "800",
+    color: "#26231B",
+  },
+  spaceHint: {
+    fontSize: 12,
+    color: "#6F6A5A",
+    lineHeight: 17,
+  },
+  lockedVehicle: {
+    borderWidth: 1.5,
+    borderColor: "#E7E2D0",
+    backgroundColor: "#F7F5EE",
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  lockedVehiclePlate: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: "#26231B",
+  },
+
   // ---- Dispatch card styles ----
   dispatchCard: {
     backgroundColor: "#FFF8E7",

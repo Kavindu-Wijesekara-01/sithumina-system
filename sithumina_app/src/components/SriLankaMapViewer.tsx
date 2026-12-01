@@ -40,6 +40,8 @@ export interface MapLorryItem {
   availableCapacityKg?: string;
   hasFreezer?: boolean;
   hasHelper?: boolean;
+  /** Draw no start, destination or route line for this lorry. */
+  hideRoute?: boolean;
 }
 
 export interface CustomerMapPin {
@@ -447,6 +449,8 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
     var pendingRouteRequests = {};
     var lastFittedTrip = '';
     var userInteracted = false;
+    var autoPopup = null;
+    var framedStops = '';
     var focusLorryGlobal = null;
     var lorriesData = ${lorriesJson};
     var selectedPlate = ${selectedJson};
@@ -626,6 +630,11 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
       if (!map) return;
       userInteracted = false;
       lastFittedTrip = '';
+      if (customerPinsData && customerPinsData.length > 0) {
+        framedStops = '';
+        renderCustomerPins(customerPinsData);
+        return;
+      }
       if (focusLorryGlobal && focusLorryGlobal.lat && focusLorryGlobal.lng) {
         var startCoord = (focusLorryGlobal.startLat && focusLorryGlobal.startLng) ? [Number(focusLorryGlobal.startLat), Number(focusLorryGlobal.startLng)] : (focusLorryGlobal.startLocation ? resolveCity(focusLorryGlobal.startLocation) : null);
         var destCoord = (focusLorryGlobal.endLat && focusLorryGlobal.endLng) ? [Number(focusLorryGlobal.endLat), Number(focusLorryGlobal.endLng)] : (focusLorryGlobal.endLocation ? resolveCity(focusLorryGlobal.endLocation) : null);
@@ -789,21 +798,21 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
       var tripDetailsHtml = '';
       if (l.status === 'On trip') {
         tripDetailsHtml = '<div class="pop-section">' +
-          '<div class="pop-row"><span class="pop-k">Start:</span> <span class="pop-v">' + (l.startLocation || 'Colombo') + '</span></div>' +
-          '<div class="pop-row"><span class="pop-k">Destination:</span> <span class="pop-v">' + (l.endLocation || l.route || 'Destination') + '</span></div>' +
-          (l.travelRoute ? '<div class="pop-row"><span class="pop-k">Route:</span> <span class="pop-v">' + l.travelRoute + '</span></div>' : '') +
-          (l.emptyTime ? '<div class="pop-row"><span class="pop-k">Est. Empty:</span> <span class="pop-v-gold">' + l.emptyTime + '</span></div>' : '') +
-          (l.returnRoute ? '<div class="pop-row"><span class="pop-k">Return Route:</span> <span class="pop-v">' + l.returnRoute + '</span></div>' : '') +
-          (l.finalDestination ? '<div class="pop-row"><span class="pop-k">Final Stop:</span> <span class="pop-v">' + l.finalDestination + '</span></div>' : '') +
+          '<div class="pop-row"><span class="pop-k">Start:</span> <span class="pop-v">' + safeText(l.startLocation || 'Colombo') + '</span></div>' +
+          '<div class="pop-row"><span class="pop-k">Destination:</span> <span class="pop-v">' + safeText(l.endLocation || l.route || 'Destination') + '</span></div>' +
+          (l.travelRoute ? '<div class="pop-row"><span class="pop-k">Route:</span> <span class="pop-v">' + safeText(l.travelRoute) + '</span></div>' : '') +
+          (l.emptyTime ? '<div class="pop-row"><span class="pop-k">Est. Empty:</span> <span class="pop-v-gold">' + safeText(l.emptyTime) + '</span></div>' : '') +
+          (l.returnRoute ? '<div class="pop-row"><span class="pop-k">Return Route:</span> <span class="pop-v">' + safeText(l.returnRoute) + '</span></div>' : '') +
+          (l.finalDestination ? '<div class="pop-row"><span class="pop-k">Final Stop:</span> <span class="pop-v">' + safeText(l.finalDestination) + '</span></div>' : '') +
         '</div>';
       } else {
         tripDetailsHtml = '<div class="pop-section">' +
-          '<div class="pop-row"><span class="pop-k">Location:</span> <span class="pop-v">' + (l.startLocation || l.route || 'Standby') + '</span></div>' +
-          (l.endLocation ? '<div class="pop-row"><span class="pop-k">Bound For:</span> <span class="pop-v">' + l.endLocation + '</span></div>' : '') +
-          (l.travelRoute ? '<div class="pop-row"><span class="pop-k">Route:</span> <span class="pop-v">' + l.travelRoute + '</span></div>' : '') +
+          '<div class="pop-row"><span class="pop-k">Location:</span> <span class="pop-v">' + safeText(l.startLocation || l.route || 'Standby') + '</span></div>' +
+          (l.endLocation ? '<div class="pop-row"><span class="pop-k">Bound For:</span> <span class="pop-v">' + safeText(l.endLocation) + '</span></div>' : '') +
+          (l.travelRoute ? '<div class="pop-row"><span class="pop-k">Route:</span> <span class="pop-v">' + safeText(l.travelRoute) + '</span></div>' : '') +
           '<div class="pop-badges-grid">' +
-            '<span class="pop-badge">Space: ' + (l.availableSpace || 'Full Space') + '</span>' +
-            '<span class="pop-badge">Capacity: ' + (l.availableCapacityKg || '3,000 Kg') + '</span>' +
+            '<span class="pop-badge">Space: ' + safeText(l.availableSpace || 'Full Space') + '</span>' +
+            '<span class="pop-badge">Capacity: ' + safeText(l.availableCapacityKg || '3,000 Kg') + '</span>' +
             (l.hasFreezer ? '<span class="pop-badge pop-badge-green">Freezer</span>' : '') +
             (l.hasHelper ? '<span class="pop-badge pop-badge-green">Helper</span>' : '') +
           '</div>' +
@@ -812,10 +821,10 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
 
       return '<div class="pop-container">' +
         '<div class="pop-header">' +
-          '<div class="pop-plate-title">' + l.plate + '</div>' +
+          '<div class="pop-plate-title">' + safeText(l.plate) + '</div>' +
           '<span class="pop-status ' + (l.status === 'On trip' ? 'pop-status-ontrip' : 'pop-status-empty') + '">' + (l.status === 'On trip' ? 'Loaded' : 'Empty') + '</span>' +
         '</div>' +
-        '<div class="pop-driver-row"><b>' + (l.driverName || 'Driver') + '</b>' + (l.driverPhone ? ' · ' + l.driverPhone : '') + '</div>' +
+        '<div class="pop-driver-row"><b>' + safeText(l.driverName || 'Driver') + '</b>' + (l.driverPhone ? ' · ' + safeText(l.driverPhone) : '') + '</div>' +
         tripDetailsHtml +
         (l.speedKmH && l.speedKmH > 0 ? '<div style="font-size:10px;color:#2FE084;font-weight:700;margin-top:4px;">● Moving at ' + l.speedKmH + ' km/h</div>' : '') +
       '</div>';
@@ -1022,8 +1031,8 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
           markers[l.plate] = marker;
         }
 
-        var startCoord = (l.startLat && l.startLng) ? [Number(l.startLat), Number(l.startLng)] : (l.startLocation ? resolveCity(l.startLocation) : null);
-        var destCoord = (l.endLat && l.endLng) ? [Number(l.endLat), Number(l.endLng)] : (l.endLocation ? resolveCity(l.endLocation) : null);
+        var startCoord = l.hideRoute ? null : (l.startLat && l.startLng) ? [Number(l.startLat), Number(l.startLng)] : (l.startLocation ? resolveCity(l.startLocation) : null);
+        var destCoord = l.hideRoute ? null : (l.endLat && l.endLng) ? [Number(l.endLat), Number(l.endLng)] : (l.endLocation ? resolveCity(l.endLocation) : null);
 
         if (isSelected || l === focusLorry) {
           focusDestCoord = destCoord;
@@ -1087,7 +1096,7 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
           if (startCoord) {
             var startHtml = '<div style="display:flex;align-items:center;gap:4px;background:#1E9E5A;color:#FFFFFF;border:1.5px solid #FFFFFF;border-radius:12px;padding:3px 8px;box-shadow:0 3px 8px rgba(0,0,0,0.35);font-size:10px;font-weight:700;">' +
               '<div style="width:6px;height:6px;border-radius:50%;background:#FFFFFF;"></div>' +
-              '<span>Start: ' + (l.startLocation || 'Start') + '</span>' +
+              '<span>Start: ' + safeText(l.startLocation || 'Start') + '</span>' +
             '</div>';
 
             var startIcon = L.divIcon({
@@ -1098,13 +1107,13 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
             });
 
             sMarker = L.marker(startCoord, { icon: startIcon }).addTo(map);
-            sMarker.bindPopup('<div style="font-size:11px;font-weight:700;padding:2px;color:#26231B;">Trip Origin: ' + (l.startLocation || 'Start') + '</div>');
+            sMarker.bindPopup('<div style="font-size:11px;font-weight:700;padding:2px;color:#26231B;">Trip Origin: ' + safeText(l.startLocation || 'Start') + '</div>');
           }
 
           if (destCoord) {
             var destHtml = '<div style="display:flex;align-items:center;gap:4px;background:#D9381E;color:#FFFFFF;border:1.5px solid #FFFFFF;border-radius:12px;padding:3px 8px;box-shadow:0 3px 8px rgba(0,0,0,0.35);font-size:10px;font-weight:700;">' +
               '<div style="width:6px;height:6px;border-radius:50%;background:#FFFFFF;"></div>' +
-              '<span>' + (l.endLocation || 'Destination') + '</span>' +
+              '<span>' + safeText(l.endLocation || 'Destination') + '</span>' +
             '</div>';
 
             var destIcon = L.divIcon({
@@ -1115,7 +1124,7 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
             });
 
             dMarker = L.marker(destCoord, { icon: destIcon }).addTo(map);
-            dMarker.bindPopup('<div style="font-size:11px;font-weight:700;padding:2px;color:#26231B;">Final Destination: ' + (l.endLocation || 'Destination') + '</div>');
+            dMarker.bindPopup('<div style="font-size:11px;font-weight:700;padding:2px;color:#26231B;">Final Destination: ' + safeText(l.endLocation || 'Destination') + '</div>');
 
             for (var vi2 = 0; vi2 < viaCoords.length; vi2++) {
               var vc = viaCoords[vi2];
@@ -1198,8 +1207,15 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
         }
       });
 
-      if (sel && markers[sel] && !${isMiniMap} && !userInteracted) {
+      // The lorry's own card would cover the job pins, so it is closed when they appear
+      if (focusLorry && focusLorry.hideRoute) {
+        if (autoPopup) {
+          autoPopup.closePopup();
+          autoPopup = null;
+        }
+      } else if (sel && markers[sel] && !${isMiniMap} && !userInteracted) {
         markers[sel].openPopup();
+        autoPopup = markers[sel];
       }
 
       // Smooth auto-framing on live vehicle & destination
@@ -1208,7 +1224,8 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
         var focusCoordKey = focusLorry.lat.toFixed(3) + ',' + focusLorry.lng.toFixed(3);
         var destKey = focusDestCoord ? (focusDestCoord[0].toFixed(3) + ',' + focusDestCoord[1].toFixed(3)) : (focusLorry.endLocation || '');
         var focusTripKey = focusLorry.plate + '_' + focusCoordKey + '_' + (focusLorry.startLocation || '') + '_' + destKey;
-        if (focusTripKey !== lastFittedTrip && !userInteracted) {
+        // With job pins on the map, the pins decide the framing
+        if (focusTripKey !== lastFittedTrip && !userInteracted && !focusLorry.hideRoute) {
           lastFittedTrip = focusTripKey;
           var framePoints = [[focusLorry.lat, focusLorry.lng]];
           var focusStartCoord = (focusLorry.startLat && focusLorry.startLng) ? [Number(focusLorry.startLat), Number(focusLorry.startLng)] : (focusLorry.startLocation ? resolveCity(focusLorry.startLocation) : null);
@@ -1235,6 +1252,32 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
       return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    var jobRoads = {};
+    var jobRoadAskedAt = {};
+    var jobLines = {};
+
+    // Follows the road once it is known; until then the dots run straight
+    function drawJobRoute(from, to) {
+      var key = from.join(',') + '>' + to.join(',');
+      jobLines[key] = L.polyline(jobRoads[key] || [from, to], {
+        className: 'job-route', color: '#26231B', weight: 5, dashArray: '1, 11', opacity: 0.9,
+        lineCap: 'round', lineJoin: 'round', interactive: false
+      }).addTo(map);
+      customerRouteLines.push(jobLines[key]);
+      if (jobRoads[key] || Date.now() - (jobRoadAskedAt[key] || 0) < 60000) return;
+      jobRoadAskedAt[key] = Date.now();
+      fetch('https://router.project-osrm.org/route/v1/driving/' + from[1] + ',' + from[0] + ';' + to[1] + ',' + to[0] + '?overview=full&geometries=geojson')
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+          var raw = res && res.code === 'Ok' && res.routes && res.routes[0] && res.routes[0].geometry.coordinates;
+          if (!raw || raw.length < 2) return;
+          // The line still starts and ends exactly on the two pins
+          jobRoads[key] = [from].concat(raw.map(function(c) { return [c[1], c[0]]; })).concat([to]);
+          jobLines[key].setLatLngs(jobRoads[key]);
+        })
+        .catch(function() {});
+    }
+
     function renderCustomerPins(pins) {
       if (!map) return;
       for (var ci = 0; ci < customerMarkers.length; ci++) {
@@ -1246,7 +1289,10 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
       }
       customerRouteLines = [];
 
-      if (!Array.isArray(pins) || pins.length === 0) return;
+      if (!Array.isArray(pins) || pins.length === 0) {
+        framedStops = '';
+        return;
+      }
 
       var allBounds = [];
       var routeEnds = {};
@@ -1293,33 +1339,25 @@ export const SriLankaMapViewer: React.FC<SriLankaMapViewerProps> = ({
             routeEnds[cp.bookingId] = routeEnds[cp.bookingId] || {};
             routeEnds[cp.bookingId][cp.kind] = [cp.lat, cp.lng];
           }
-
-          // Solid line from the lorry to the next stop only
-          if (cp.isNext && focusLorryGlobal && typeof focusLorryGlobal.lat === 'number' && typeof focusLorryGlobal.lng === 'number') {
-            customerRouteLines.push(L.polyline([[focusLorryGlobal.lat, focusLorryGlobal.lng], [cp.lat, cp.lng]], {
-              color: '#1A73E8', weight: 4, opacity: 0.85, lineCap: 'round'
-            }).addTo(map));
-          }
         }
       });
 
-      // Dashed line joining each booking's own pickup and drop-off
+      // Dotted line joining each booking's own pickup and drop-off
       Object.keys(routeEnds).forEach(function(id) {
         var ends = routeEnds[id];
-        if (ends.pickup && ends.dropoff) {
-          customerRouteLines.push(L.polyline([ends.pickup, ends.dropoff], {
-            color: '#26231B', weight: 3, dashArray: '6, 8', opacity: 0.8
-          }).addTo(map));
-        }
+        if (ends.pickup && ends.dropoff) drawJobRoute(ends.pickup, ends.dropoff);
       });
 
-      // Auto-fit bounds if multiple pins exist
-      if (!userInteracted && allBounds.length > 0) {
+      // Frame the stops when they change; between changes the driver's own view is left alone
+      var stopsKey = allBounds.map(function(p) { return p[0].toFixed(5) + ',' + p[1].toFixed(5); }).join('|');
+      if (stopsKey !== framedStops && map.getSize().x > 50) {
+        framedStops = stopsKey;
         if (focusLorryGlobal && typeof focusLorryGlobal.lat === 'number' && typeof focusLorryGlobal.lng === 'number') {
           allBounds.push([focusLorryGlobal.lat, focusLorryGlobal.lng]);
         }
         if (allBounds.length > 1) {
-          map.fitBounds(allBounds, { padding: [45, 45], maxZoom: 14 });
+          // Extra room at the top and bottom keeps pins clear of the map buttons
+          map.fitBounds(allBounds, { paddingTopLeft: [40, 55], paddingBottomRight: [40, 70], maxZoom: 14 });
         }
       }
     }
