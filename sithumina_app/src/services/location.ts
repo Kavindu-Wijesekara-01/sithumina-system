@@ -1,8 +1,10 @@
+import { Alert, Platform } from "react-native";
 import * as Location from "expo-location";
 import * as TaskManager from "expo-task-manager";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { auth } from "../config/firebase";
 import { updateLorryGpsLocation, type LorryGpsMetadata } from "./database";
+import { DEFER_FOR_MS, SAMPLE_EVERY_MS, decidePosition, type SentFix } from "./tracking-policy";
 
 export interface GpsCoordinate {
   latitude: number;
@@ -19,12 +21,13 @@ export const SITHUMINA_BACKGROUND_LOCATION_TASK = "SITHUMINA_BACKGROUND_LOCATION
 
 let locationSubscription: Location.LocationSubscription | null = null;
 let activeLocationCallback: LocationCallback | null = null;
-let lastSentCoordinate: { lat: number; lng: number; time: number } | null = null;
+let lastSent: SentFix | null = null;
+let pendingSend: Promise<unknown> = Promise.resolve();
 
 /* ------------------------------------------------ What is being broadcast */
 
 const CONTEXT_KEY = "@sithumina_live_tracking";
-/** A broadcast older than this is not picked up again. */
+/** A booking trip's broadcast older than this is not picked up again. */
 const RESUME_WITHIN_MS = 12 * 60 * 60 * 1000;
 
 export interface TrackingContext {
@@ -49,7 +52,8 @@ export async function loadTrackingContext(): Promise<TrackingContext | null> {
   try {
     const raw = await AsyncStorage.getItem(CONTEXT_KEY);
     const context = raw ? (JSON.parse(raw) as TrackingContext) : null;
-    return context && Date.now() - context.at < RESUME_WITHIN_MS ? context : null;
+    // A driver who went online by hand stays online until they switch off
+    return context && (!context.auto || Date.now() - context.at < RESUME_WITHIN_MS) ? context : null;
   } catch {
     return null;
   }
@@ -64,38 +68,58 @@ async function sendWithoutScreen(coord: GpsCoordinate): Promise<void> {
   const context = await loadTrackingContext();
   if (!context) return;
   await auth.authStateReady();
-  // The rules accept positions only from the signed-in driver
-  if (!auth.currentUser) return;
+  // The rules accept positions only from the signed-in driver; signed out means stop
+  if (!auth.currentUser) {
+    await clearTrackingContext();
+    await stopLocationTask();
+    return;
+  }
   await updateLorryGpsLocation(
     context.lorryId, coord.latitude, coord.longitude, coord.heading, coord.speed, context.meta
   );
   await AsyncStorage.setItem(CONTEXT_KEY, JSON.stringify({ ...context, at: Date.now() })).catch(() => {});
 }
 
-/**
- * Request GPS Location permissions (Foreground & Background)
- */
+const ASKED_BACKGROUND_KEY = "@sithumina_asked_background_location";
+
+/** Location while the app is in use. */
 export async function requestGpsPermissions(): Promise<boolean> {
   try {
-    const { status: fgStatus } = await Location.requestForegroundPermissionsAsync();
-    if (fgStatus !== "granted") {
-      return false;
-    }
-
-    // Request background permission for persistent screen-off & during-calls tracking
-    try {
-      const { status: bgStatus } = await Location.requestBackgroundPermissionsAsync();
-      if (bgStatus !== "granted") {
-        console.log("Background location permission notice:", bgStatus);
-      }
-    } catch (bgErr) {
-      console.warn("Background permission request notice:", bgErr);
-    }
-
-    return true;
+    const { status } = await Location.requestForegroundPermissionsAsync();
+    return status === "granted";
   } catch (error) {
     console.error("Error requesting GPS permissions:", error);
     return false;
+  }
+}
+
+/**
+ * "Allow all the time", asked once when the driver first goes online. Android
+ * opens its settings page for this, so the reason is explained beforehand.
+ * Tracking still starts if the driver says no.
+ */
+async function offerBackgroundPermission(): Promise<void> {
+  try {
+    if ((await Location.getBackgroundPermissionsAsync()).status === "granted") return;
+    if (await AsyncStorage.getItem(ASKED_BACKGROUND_KEY)) return;
+    await AsyncStorage.setItem(ASKED_BACKGROUND_KEY, "1");
+    if (Platform.OS === "android") {
+      const agreed = await new Promise<boolean>((answer) =>
+        Alert.alert(
+          "Stay visible with the phone locked",
+          'Sithumina shares your location while you are online, even when the app is closed or the screen is off. On the next screen choose "Allow all the time".',
+          [
+            { text: "Not now", style: "cancel", onPress: () => answer(false) },
+            { text: "Continue", onPress: () => answer(true) },
+          ],
+          { cancelable: true, onDismiss: () => answer(false) }
+        )
+      );
+      if (!agreed) return;
+    }
+    await Location.requestBackgroundPermissionsAsync();
+  } catch (e) {
+    console.warn("Background permission request notice:", e);
   }
 }
 
@@ -155,88 +179,36 @@ export async function getCurrentGpsPosition(): Promise<GpsCoordinate | null> {
 }
 
 /**
- * Calculate approximate distance in meters between two GPS coordinates
- */
-function calculateDistanceMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const R = 6371e3; // Earth radius in meters
-  const phi1 = (lat1 * Math.PI) / 180;
-  const phi2 = (lat2 * Math.PI) / 180;
-  const deltaPhi = ((lat2 - lat1) * Math.PI) / 180;
-  const deltaLambda = ((lon2 - lon1) * Math.PI) / 180;
-
-  const a =
-    Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
-    Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-  return R * c;
-}
-
-/**
- * Filter and process location reading with satellite accuracy check and intelligent debounce.
- * Invoked by both foreground watcher and background task manager.
+ * One batch of readings from the location task (or the fallback watcher). Only
+ * the newest matters: it is sent when the lorry has moved or a heartbeat is due.
  */
 async function processLocationReading(loc: Location.LocationObject): Promise<void> {
-  if (!loc || !loc.coords) return;
-
-  // Rough readings (> 50m) make the lorry jump, so they are skipped while good
-  // ones arrive. After a quiet minute a rough one is better than disappearing.
-  const accuracy = loc.coords.accuracy;
-  if (typeof accuracy === "number" && accuracy > 50) {
-    const quiet = !lastSentCoordinate || Date.now() - lastSentCoordinate.time >= 60_000;
-    if (!quiet || accuracy > 500) return;
-  }
-
-  const lat = loc.coords.latitude;
-  const lng = loc.coords.longitude;
+  const lat = loc?.coords?.latitude;
+  const lng = loc?.coords?.longitude;
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
 
   const now = Date.now();
-  const speedKmH = loc.coords.speed ? Math.max(0, loc.coords.speed * 3.6) : 0;
-
-  // Intelligent debounce: Protects mobile data, battery life, and cloud database write quotas.
-  // 1. If actively moving (distance >= 15m or speed > 5 km/h): stream update every ~8 seconds.
-  // 2. If stationary / waiting in traffic (distance < 15m and speed <= 5 km/h): keep-alive heartbeat every 60 seconds.
-  if (lastSentCoordinate) {
-    const distMeters = calculateDistanceMeters(
-      lastSentCoordinate.lat,
-      lastSentCoordinate.lng,
-      lat,
-      lng
-    );
-    const elapsedSec = (now - lastSentCoordinate.time) / 1000;
-    const isMoving = distMeters >= 15 || speedKmH > 5;
-
-    if (isMoving && elapsedSec < 8) {
-      return;
-    }
-    if (!isMoving && elapsedSec < 60) {
-      return;
-    }
-  }
-
-  lastSentCoordinate = { lat, lng, time: now };
+  const { accuracy, speed, heading } = loc.coords;
+  const decision = decidePosition(lastSent, { lat, lng, accuracy, speed }, now);
+  if (!decision.send) return;
+  lastSent = { ...decision.position, at: now };
 
   const coord: GpsCoordinate = {
-    latitude: lat,
-    longitude: lng,
-    heading: loc.coords.heading ?? 0,
-    speed: speedKmH,
-    accuracy: loc.coords.accuracy,
+    latitude: decision.position.lat,
+    longitude: decision.position.lng,
+    heading: heading ?? 0,
+    speed: decision.moving ? Math.max(0, (speed ?? 0) * 3.6) : 0,
+    accuracy: decision.position.accuracy,
     timestamp: loc.timestamp,
   };
 
   // Waiting keeps the background task alive until the position has been sent
   const send = activeLocationCallback || sendWithoutScreen;
-  await Promise.race([
+  pendingSend = Promise.race([
     Promise.resolve(send(coord)).catch((e) => console.warn("Position not sent:", e)),
     new Promise((done) => setTimeout(done, 10_000)),
   ]);
+  await pendingSend;
 }
 
 // Register the Background Task at global module scope
@@ -248,75 +220,75 @@ if (!TaskManager.isTaskDefined(SITHUMINA_BACKGROUND_LOCATION_TASK)) {
         console.warn("Background location task error:", error);
         return;
       }
-      if (data && data.locations && Array.isArray(data.locations)) {
-        for (const loc of data.locations) {
-          await processLocationReading(loc);
-        }
-      }
+      const latest = Array.isArray(data?.locations) ? data.locations[data.locations.length - 1] : null;
+      if (latest) await processLocationReading(latest);
     }
   );
 }
 
 /**
- * Start continuous GPS position streaming with true real-time GPS accuracy.
- * Runs in Foreground and Background (during phone calls, WhatsApp, Google Maps, or screen locked)
- * via Android Foreground Service.
+ * Balanced accuracy uses Wi-Fi and mobile towers where it can, which costs far
+ * less battery than constant satellite GPS. The distance filter stays at zero:
+ * with one, Android sends a parked phone nothing and it would drop off the map.
  */
-export async function startGpsTracking(
-  onLocationUpdate: LocationCallback
-): Promise<boolean> {
-  try {
-    const hasPermission = await requestGpsPermissions();
-    if (!hasPermission) return false;
+const TASK_OPTIONS: Location.LocationTaskOptions = {
+  accuracy: Location.Accuracy.Balanced,
+  timeInterval: SAMPLE_EVERY_MS,
+  distanceInterval: 0,
+  deferredUpdatesInterval: DEFER_FOR_MS,
+  showsBackgroundLocationIndicator: true,
+  pausesUpdatesAutomatically: false,
+  activityType: Location.ActivityType.AutomotiveNavigation,
+  foregroundService: {
+    notificationTitle: "Sithumina: Online & Ready for Bookings",
+    notificationBody: "Your lorry is shown to customers. Open the app to go offline.",
+    notificationColor: "#FFC20E",
+    // Swiping the app away leaves the driver online
+    killServiceOnDestroy: false,
+  },
+};
 
-    // Stop any existing tracking first
-    stopGpsTracking();
-    lastSentCoordinate = null;
+const isTaskRunning = () =>
+  Location.hasStartedLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK).catch(() => false);
+
+async function stopLocationTask(): Promise<void> {
+  if (await isTaskRunning()) {
+    await Location.stopLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK).catch(() => {});
+  }
+}
+
+/**
+ * Start sharing the position, or hand a running broadcast to this screen. The
+ * Android foreground service keeps it going with the screen locked or another
+ * app open.
+ */
+export async function startGpsTracking(onLocationUpdate: LocationCallback): Promise<boolean> {
+  try {
+    if (!(await requestGpsPermissions())) return false;
+    await offerBackgroundPermission();
+
+    locationSubscription?.remove();
+    locationSubscription = null;
+    // A fresh start reports straight away
+    if (!(await isTaskRunning())) lastSent = null;
     activeLocationCallback = onLocationUpdate;
 
-    // 1. Start continuous Android Foreground Service & Background Location Tracking
     try {
-      const isTaskRegistered = await TaskManager.isTaskRegisteredAsync(
-        SITHUMINA_BACKGROUND_LOCATION_TASK
-      );
-      if (isTaskRegistered) {
-        await Location.stopLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK).catch(() => {});
+      // Also restores the notification if Android restarted the task without it
+      await Location.startLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK, TASK_OPTIONS);
+      return true;
+    } catch (taskError) {
+      // Android refuses a restart from the background; a running task carries on
+      if (await isTaskRunning()) return true;
+      console.warn("Background location could not start, watching while the app is open:", taskError);
+    }
+
+    locationSubscription = await Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.Balanced, timeInterval: SAMPLE_EVERY_MS, distanceInterval: 0 },
+      (loc) => {
+        processLocationReading(loc);
       }
-
-      await Location.startLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK, {
-        accuracy: Location.Accuracy.High,
-        timeInterval: 3000, // sample every 3 seconds
-        // A distance here would silence a parked lorry, which then leaves the map
-        distanceInterval: 0,
-        showsBackgroundLocationIndicator: true,
-        pausesUpdatesAutomatically: false,
-        activityType: Location.ActivityType.AutomotiveNavigation,
-        foregroundService: {
-          notificationTitle: "Sithumina Driver Live Tracking",
-          notificationBody: "ගමන ක්‍රියාත්මකයි · GPS සජීවීව යාවත්කාලීන වේ.",
-          notificationColor: "#FFC20E",
-        },
-      });
-    } catch (bgError) {
-      console.warn("Could not start background location updates, falling back to foreground watch:", bgError);
-    }
-
-    // 2. High accuracy Foreground Watcher for instant in-app reactivity
-    try {
-      locationSubscription = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 3000,
-          distanceInterval: 5,
-        },
-        (loc) => {
-          processLocationReading(loc);
-        }
-      );
-    } catch (fgError) {
-      console.warn("Foreground watchPositionAsync notice:", fgError);
-    }
-
+    );
     return true;
   } catch (error) {
     console.error("Error starting GPS tracking:", error);
@@ -324,20 +296,16 @@ export async function startGpsTracking(
   }
 }
 
-/**
- * Stop active GPS position tracking (both foreground and background service)
- */
-export function stopGpsTracking(): void {
+/** The screen is closing. The broadcast carries on and sends for itself. */
+export function detachGpsCallback(): void {
   activeLocationCallback = null;
-  if (locationSubscription) {
-    locationSubscription.remove();
-    locationSubscription = null;
-  }
-  TaskManager.isTaskRegisteredAsync(SITHUMINA_BACKGROUND_LOCATION_TASK)
-    .then((isRegistered) => {
-      if (isRegistered) {
-        Location.stopLocationUpdatesAsync(SITHUMINA_BACKGROUND_LOCATION_TASK).catch(() => {});
-      }
-    })
-    .catch(() => {});
+  locationSubscription?.remove();
+  locationSubscription = null;
+}
+
+/** Stop sharing. Resolves once a position already on its way has been sent. */
+export async function stopGpsTracking(): Promise<void> {
+  detachGpsCallback();
+  await stopLocationTask();
+  await pendingSend;
 }

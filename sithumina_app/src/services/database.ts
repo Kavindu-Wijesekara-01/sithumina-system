@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../config/api";
+import { STANDBY_FOR_MS } from "./availability";
 import { db } from "../config/firebase";
 import { SRI_LANKA_CITIES } from "../data/sri-lanka-cities";
 import { tripDirectionOf, type TripDirection } from "./trip-direction";
@@ -480,6 +481,8 @@ export interface LorryGpsMetadata {
   routeFrom?: string;
   routeTo?: string;
   spaceNotes?: string;
+  /** "standby" is a stand listing without GPS; anything else is a live position. */
+  availabilityMode?: "gps" | "standby";
   startLat?: number;
   startLng?: number;
   endLat?: number;
@@ -512,7 +515,7 @@ export async function updateLorryGpsLocation(
   const safeLiveId = resolveSafeLiveKey(cleanId, meta?.plate, meta?.driverId) || cleanId;
 
   // 1. Broadcast to Central Web Platform API (/api/lorries/[id]/location)
-  apiFetch(`/api/lorries/${encodeURIComponent(cleanId)}/location`, {
+  const viaServer = apiFetch(`/api/lorries/${encodeURIComponent(cleanId)}/location`, {
     method: "POST",
     body: JSON.stringify({
       id: cleanId,
@@ -524,6 +527,7 @@ export async function updateLorryGpsLocation(
       isLive: true,
       isOnline: true,
       ...(meta || {}),
+      availabilityMode: "gps",
     }),
   }).catch((e) => console.warn("API GPS sync notice:", e));
 
@@ -538,6 +542,7 @@ export async function updateLorryGpsLocation(
       speedKmH: Math.round(speedKmH) || 0,
       isLive: true,
       isOnline: true,
+      availabilityMode: "gps",
       lastUpdated: "Just now",
       updatedAt: Date.now(),
     };
@@ -577,7 +582,8 @@ export async function updateLorryGpsLocation(
     if (safeLiveId !== cleanId) {
       writes.push(setDoc(doc(db, "lorries_live", cleanId), payload, { merge: true }));
     }
-    await Promise.allSettled(writes);
+    // Both are awaited, so a send cannot land after the driver has gone offline
+    await Promise.allSettled([...writes, viaServer]);
   } catch (err) {
     console.warn("Firestore GPS update notice:", err);
   }
@@ -671,6 +677,7 @@ export interface LiveTripDetails {
   /** Sent when the driver goes online; booking trips leave the current answer alone. */
   hasAvailableSpace?: boolean;
   spaceNotes?: string;
+  availabilityMode?: "gps" | "standby";
   // If empty
   availableSpace?: string;
   availableCapacityKg?: string;
@@ -733,6 +740,7 @@ export async function updateLorryLiveTripDetails(
     returnRoute: "",
     finalDestination: "",
     spaceNotes: "",
+    availabilityMode: "gps",
     ...trip,
     routeFrom: trip.startLocation,
     routeFromLat: trip.startLat ?? null,
@@ -807,6 +815,7 @@ export interface LorryRecord {
   hasHelper?: boolean;
   isOnline?: boolean;
   isLive?: boolean;
+  availabilityMode?: "gps" | "standby";
 }
 
 export interface CustomerRecord {
@@ -883,6 +892,12 @@ export async function getAllLorries(): Promise<LorryRecord[]> {
   return [];
 }
 
+/** The website uses the same limits: parked heartbeats are minutes apart. */
+function staleAfterMs(lorry: LorryRecord): number {
+  if (lorry.availabilityMode === "standby") return STANDBY_FOR_MS;
+  return (lorry.status === "on_trip" ? 15 : 30) * 60 * 1000;
+}
+
 /**
  * Subscribe to all live lorries in real time via Firestore onSnapshot
  * Streams live GPS broadcasts from drivers directly to the Admin Dashboard.
@@ -899,20 +914,18 @@ export function subscribeAdminLorries(
   const emitMerged = () => {
     if (!isMounted || !liveReady || !lorriesReady) return;
     const now = Date.now();
-    // The website uses the same limit; phones with weak signal send late
-    const STALE_THRESHOLD_MS = 15 * 60 * 1000;
     const merged = new Map<string, LorryRecord>();
 
     liveMap.forEach((lorry, key) => {
       const updateMs = Number(lorry.updatedAt) || 0;
-      if (updateMs === 0 || (now - updateMs) <= STALE_THRESHOLD_MS) {
+      if (updateMs === 0 || (now - updateMs) <= staleAfterMs(lorry)) {
         merged.set(key, lorry);
       }
     });
 
     fallbackMap.forEach((lorry, key) => {
       const updateMs = Number(lorry.updatedAt) || 0;
-      if (!merged.has(key) && lorry.isLive && (updateMs === 0 || (now - updateMs) <= STALE_THRESHOLD_MS)) {
+      if (!merged.has(key) && lorry.isLive && (updateMs === 0 || (now - updateMs) <= staleAfterMs(lorry))) {
         merged.set(key, lorry);
       }
     });
@@ -954,6 +967,7 @@ export function subscribeAdminLorries(
       status: (data.status as "empty" | "on_trip") || "empty",
       lastUpdated: data.lastUpdated || "Just now",
       updatedAt: parsedUpdatedMs,
+      availabilityMode: data.availabilityMode === "standby" ? "standby" : "gps",
       isOnline: true,
       isLive: true,
       startLocation: data.startLocation || "",
