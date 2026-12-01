@@ -1291,7 +1291,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
             </div>
           </div>
           <p className="text-xs text-[var(--mut)] mt-4 pt-3 border-t border-[var(--line)]">
-            Registration deposit: Rs. 5,000. Top-ups add to this balance.
+            Top-ups add to this balance.
           </p>
         </div>
 
@@ -1558,7 +1558,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
 
         {transactions.length === 0 ? (
           <div className="p-8 text-center text-xs text-[var(--mut)] bg-[var(--bg)] rounded-xl border border-[var(--line)]">
-            No transactions recorded yet. Initial Rs. 5,000 security deposit is active.
+            No transactions recorded yet.
           </div>
         ) : (
           <div className="flex flex-col gap-2.5">

@@ -989,7 +989,8 @@ export async function addRegistrationInStore(
     dimensions: input.dimensions?.trim() || "",
     images: Array.isArray(input.images) ? input.images : [],
     depositSlipUrl: input.depositSlipUrl || "",
-    initialDepositAmount: input.initialDepositAmount || 5000,
+    // New registrations pay nothing; older ones keep the deposit they were made with
+    initialDepositAmount: Number(input.initialDepositAmount) || 0,
     province: input.province?.trim() || "Western",
     status: "pending",
     createdAt: Date.now(),

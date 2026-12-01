@@ -2,7 +2,7 @@
  * Outside (external) vehicle owners - Firestore is the only source of truth.
  *
  * Business rules:
- *  - The owner's Rs. 5,000 registration deposit is their opening wallet balance.
+ *  - A registered owner's wallet starts at Rs. 0 (older registrations keep the deposit they paid).
  *  - 20% of every completed hire is deducted from that wallet. The owner
  *    collects the fare from the customer.
  *  - The balance may go negative. A low balance never blocks a hire.
@@ -22,7 +22,7 @@ import {
   where,
 } from "@/lib/fs-server";
 import { reserveDriverIdInTransaction, scanHighestDriverNumber } from "@/lib/driver-ids";
-import { commissionFor, formatRs, COMMISSION_PERCENT, REGISTRATION_DEPOSIT } from "@/lib/commission";
+import { commissionFor, formatRs, COMMISSION_PERCENT } from "@/lib/commission";
 import type {
   StoredOutsideEmployee,
   StoredCommissionTransaction,
@@ -297,7 +297,7 @@ export async function approveOwnerRegistration(
   if (!name || !phone || !plate) {
     throw new OwnerError("Registration is missing the owner name, phone or vehicle number.");
   }
-  const deposit = Number(reg.initialDepositAmount) || REGISTRATION_DEPOSIT;
+  const deposit = Math.max(0, Number(reg.initialDepositAmount) || 0);
   const images = Array.isArray(reg.images) ? reg.images : [];
 
   const employee = await createOutsideOwner({
@@ -316,7 +316,7 @@ export async function approveOwnerRegistration(
     // A slip or a chosen account means the deposit went to a bank
     depositMethod: reg.depositBank || reg.depositSlipUrl ? "bank" : undefined,
     depositBank: String(reg.depositBank || ""),
-    openingNote: `Approved registration deposit (${formatRs(deposit)})`,
+    openingNote: deposit > 0 ? `Approved registration deposit (${formatRs(deposit)})` : "Approved registration, wallet starts at Rs. 0",
     lorryExtras: {
       capacity: reg.capacity || "Standard",
       maxWeight: reg.maxWeight || "",

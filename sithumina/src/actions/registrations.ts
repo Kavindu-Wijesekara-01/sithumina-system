@@ -47,8 +47,6 @@ export async function registerVehicleAction(
     const dimensions = input.dimensions?.trim() || "";
     const province = input.province?.trim() || "Western";
     const images = Array.isArray(input.images) ? input.images : [];
-    const depositSlipUrl = input.depositSlipUrl?.trim() || "";
-    const initialDepositAmount = Number(input.initialDepositAmount) || 5000;
 
     if (!ownerName) {
       return { success: false, error: "Owner name is required / අයිතිකරුගේ නම අවශ්‍ය වේ." };
@@ -75,9 +73,8 @@ export async function registerVehicleAction(
       maxWeight,
       dimensions,
       images,
-      depositSlipUrl,
-      depositBank: input.depositBank?.trim() || "",
-      initialDepositAmount,
+      // Nothing is paid to register; the wallet starts at Rs. 0 on approval
+      initialDepositAmount: 0,
       province,
     });
 
@@ -99,8 +96,7 @@ export async function registerVehicleAction(
           maxWeight,
           dimensions,
           images,
-          depositSlipUrl,
-          initialDepositAmount,
+          initialDepositAmount: 0,
           province,
           status: "pending",
           createdAt: registration.createdAt,
@@ -126,7 +122,7 @@ export async function registerVehicleAction(
         id: registration.id,
         registration,
       },
-      message: "Vehicle registration submitted successfully with Rs. 5,000 deposit confirmation.",
+      message: "Vehicle registration submitted successfully.",
     };
   } catch (err: unknown) {
     console.error("registerVehicleAction error:", err);
@@ -227,7 +223,7 @@ export async function approveRegistrationAndAddToFleetAction(
         outsideEmployeeId: employee.id,
       },
       message: created
-        ? `Registration approved. Driver ID ${employee.id} created with the deposit credited.`
+        ? `Registration approved. Driver ID ${employee.id} created.`
         : `Already approved as ${employee.id}. Wallet balance unchanged.`,
     };
   } catch (err: unknown) {

@@ -732,7 +732,7 @@ export function useStage1() {
             dimensions: data.dimensions ? String(data.dimensions) : undefined,
             images: Array.isArray(data.images) ? data.images : (data.imageUrl ? [data.imageUrl] : []),
             depositSlipUrl: data.depositSlipUrl ? String(data.depositSlipUrl) : undefined,
-            initialDepositAmount: Number(data.initialDepositAmount) || 5000,
+            initialDepositAmount: Number(data.initialDepositAmount) || 0,
             province: String(data.province || ""),
             status: (data.status as "pending" | "approved" | "rejected") || "pending",
             createdAt: Number(data.createdAt) || Date.now(),

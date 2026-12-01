@@ -77,7 +77,7 @@ export default function ExternalOwnersSection({ admin }: { admin: Admin }) {
                       + Register Outside Employee
                     </button>
                     <p className="text-xs text-[#4B5563] mt-0.5">
-                      Independent lorry owners: Rs. 5,000 prepaid wallet, 20% commission per completed hire.
+                      Independent lorry owners: prepaid wallet, 20% commission per completed hire.
                     </p>
                   </div>
                   {/* Filter Pills */}

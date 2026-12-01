@@ -68,9 +68,6 @@ export interface VehicleRegistrationActionInput {
   maxWeight?: string;
   dimensions?: string;
   images?: string[];
-  depositSlipUrl?: string;
-  depositBank?: string;
-  initialDepositAmount?: number;
 }
 
 export interface OutsideEmployeeRecord {

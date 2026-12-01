@@ -1,70 +1,75 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { registerVehicleAction } from "@/actions";
-import {
-  BankAccountSetting,
-  subscribePaymentBankAccounts,
-  DEFAULT_DUMMY_BANK_ACCOUNTS,
-} from "@/lib/payment-settings";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
 
-const VEHICLE_TYPE_PRESETS = [
-  "10ft Light Lorry (දිග අඩි 10)",
-  "14ft Lorry (දිග අඩි 14)",
-  "14.5ft Demountable Box Lorry (පෙට්ටි ලොරිය)",
-  "16ft Medium Lorry (දිග අඩි 16)",
-  "20ft Container Lorry (කන්ටේනර් ලොරිය)",
-  "Freezer / Cold Storage Lorry (ශීතකරණ ලොරිය)",
-  "Maxi Lorry (මැක්සි ලොරිය)",
-];
+/** Applicants send their Police Clearance Certificate here for verification. */
+const WHATSAPP_DISPLAY = "075 598 4984";
+const WHATSAPP_LINK = "https://wa.me/94755984984";
+
+const EMPTY_FORM = {
+  ownerName: "",
+  phone: "",
+  idNumber: "",
+  plateNumber: "",
+  vehicleType: "",
+  baseCity: "",
+  maxWeight: "",
+  capacity: "",
+  dimensions: "",
+};
+
+/** The notice, shown on the form and again once it has been submitted. */
+function PoliceCertificateNotice({ locale }: { locale: string }) {
+  return (
+    <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col gap-3 text-amber-950">
+      <p className="m-0 text-sm font-bold">
+        {locale === "en"
+          ? "Send your Police Clearance Certificate on WhatsApp"
+          : "ඔබගේ පොලිස් නිෂ්කාශන වාර්තාව WhatsApp මගින් එවන්න"}
+      </p>
+      <p className="m-0 text-xs leading-relaxed">
+        {locale === "en"
+          ? "Please send a copy of your Police Clearance Certificate (පොලිස් නිෂ්කාශන වාර්තාව / Police Certificate) to our official WhatsApp number for verification."
+          : "ඔබගේ පොලිස් නිෂ්කාශන වාර්තාවේ (Police Certificate) පිටපතක් සත්‍යාපනය සඳහා අපගේ නිල WhatsApp අංකයට එවන්න."}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <a
+          href={WHATSAPP_LINK}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-4 py-2 rounded-xl bg-[#1E9E5A] hover:bg-[#178048] text-white text-xs font-bold no-underline transition-colors"
+        >
+          {locale === "en" ? "Send on WhatsApp" : "WhatsApp මගින් එවන්න"}
+        </a>
+        <a
+          href={WHATSAPP_LINK}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono text-base font-black text-amber-950 no-underline"
+        >
+          {WHATSAPP_DISPLAY}
+        </a>
+      </div>
+    </div>
+  );
+}
 
 export default function RegisterVehiclePage() {
   const { locale } = useLanguage();
   const [submitting, setSubmitting] = useState(false);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [bankAccounts, setBankAccounts] = useState<BankAccountSetting[]>(DEFAULT_DUMMY_BANK_ACCOUNTS);
-  const [copiedBankId, setCopiedBankId] = useState<string | null>(null);
 
-  const [form, setForm] = useState({
-    ownerName: "",
-    phone: "",
-    idNumber: "",
-    plateNumber: "",
-    vehicleType: VEHICLE_TYPE_PRESETS[1],
-    baseCity: "Colombo",
-    maxWeight: "3.5 Tons (3,500 kg)",
-    capacity: "3 Tons Cargo Payload",
-    dimensions: "14.5ft × 6.5ft × 7ft",
-  });
+  // Every box starts empty
+  const [form, setForm] = useState(EMPTY_FORM);
 
   // 3 Vehicle Photos
   const [photoFront, setPhotoFront] = useState<string>("");
   const [photoSide, setPhotoSide] = useState<string>("");
   const [photoBack, setPhotoBack] = useState<string>("");
-
-  // Deposit slip
-  const [depositSlip, setDepositSlip] = useState<string>("");
-  const [depositBank, setDepositBank] = useState("");
-
-  useEffect(() => {
-    const unsub = subscribePaymentBankAccounts((accs) => {
-      if (accs && accs.length > 0) {
-        setBankAccounts(accs.filter((a) => a.active));
-      }
-    });
-    return () => unsub();
-  }, []);
-
-  const handleCopyAccount = (id: string, num: string) => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(num.replace(/\s+/g, ""));
-      setCopiedBankId(id);
-      setTimeout(() => setCopiedBankId(null), 2000);
-    }
-  };
 
   const handleImageUpload = (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -123,28 +128,14 @@ export default function RegisterVehiclePage() {
         capacity: form.capacity,
         dimensions: form.dimensions,
         images: imagesList,
-        depositSlipUrl: depositSlip,
-        depositBank,
-        initialDepositAmount: 5000,
       });
 
       if (res.success) {
         setSubmittedId(res.data.id);
-        setForm({
-          ownerName: "",
-          phone: "",
-          idNumber: "",
-          plateNumber: "",
-          vehicleType: VEHICLE_TYPE_PRESETS[1],
-          baseCity: "Colombo",
-          maxWeight: "3.5 Tons (3,500 kg)",
-          capacity: "3 Tons Cargo Payload",
-          dimensions: "14.5ft × 6.5ft × 7ft",
-        });
+        setForm(EMPTY_FORM);
         setPhotoFront("");
         setPhotoSide("");
         setPhotoBack("");
-        setDepositSlip("");
       } else {
         alert(
           res.error ||
@@ -196,8 +187,8 @@ export default function RegisterVehiclePage() {
         </h1>
         <p className="text-[var(--mut)] text-sm leading-relaxed">
           {locale === "en"
-            ? "Connect your outside lorry with Sithumina Transport to receive island-wide cargo bookings with an initial Rs. 5,000 deposit and a 20% commission per completed hire."
-            : "සිතුමිණ ට්‍රාන්ස්පෝර්ට් පද්ධතිය සමඟ පිටින් සම්බන්ධ වන ලොරි හිමිකරුවන් සඳහා වන ලියාපදිංචි පෝරමය. ආරම්භක රු. 5,000 තැන්පතුව සහ අවසන් වූ සෑම Hire එකකින්ම 20% කොමිස් ක්‍රමය යටතේ සෘජු Bookings ලබාගන්න."}
+            ? "Connect your outside lorry with Sithumina Transport to receive island-wide cargo bookings, with a 20% commission per completed hire."
+            : "සිතුමිණ ට්‍රාන්ස්පෝර්ට් පද්ධතිය සමඟ පිටින් සම්බන්ධ වන ලොරි හිමිකරුවන් සඳහා වන ලියාපදිංචි පෝරමය. අවසන් වූ සෑම Hire එකකින්ම 20% කොමිස් ක්‍රමය යටතේ සෘජු Bookings ලබාගන්න."}
         </p>
       </div>
 
@@ -220,8 +211,8 @@ export default function RegisterVehiclePage() {
             </span>
             <p>
               {locale === "en"
-                ? "1. Our Admin team will verify your vehicle specifications and Rs. 5,000 deposit slip."
-                : "1. අපගේ පරිපාලක මණ්ඩලය (Admin) ඔබගේ වාහන විස්තර සහ රු. 5,000 තැන්පතු රිසිට්පත පරීක්ෂා කර අනුමත කරනු ඇත."}
+                ? "1. Our Admin team will verify your vehicle details and your Police Clearance Certificate."
+                : "1. අපගේ පරිපාලක මණ්ඩලය (Admin) ඔබගේ වාහන විස්තර සහ පොලිස් නිෂ්කාශන වාර්තාව පරීක්ෂා කර අනුමත කරනු ඇත."}
             </p>
             <p>
               {locale === "en"
@@ -230,9 +221,12 @@ export default function RegisterVehiclePage() {
             </p>
             <p>
               {locale === "en"
-                ? "3. You can log in to My Account → Employee Login using your National ID Number (NIC) to manage your balance, duty availability, and top-ups."
+                ? "3. You can log in to My Account → Employee Login using your National ID Number (NIC) to manage your balance, duty availability, and top-ups. Your balance starts at Rs. 0."
                 : "3. ඔබගේ ජාතික හැඳුනුම්පත් අංකය (ID Number) භාවිත කර My Account → Employee Login ඔස්සේ පිවිස ශේෂය, Available/Unavailable තත්ත්වය සහ Top-up කළමනාකරණය කළ හැකිය."}
             </p>
+          </div>
+          <div className="max-w-lg w-full text-left">
+            <PoliceCertificateNotice locale={locale} />
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
@@ -272,7 +266,6 @@ export default function RegisterVehiclePage() {
                 <input
                   required
                   type="text"
-                  placeholder="e.g. S. M. Perera"
                   value={form.ownerName}
                   onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -286,7 +279,6 @@ export default function RegisterVehiclePage() {
                 <input
                   required
                   type="tel"
-                  placeholder="e.g. 07X XXX XXXX"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -300,7 +292,6 @@ export default function RegisterVehiclePage() {
                 <input
                   required
                   type="text"
-                  placeholder="e.g. 199012345678 / 901234567V"
                   value={form.idNumber}
                   onChange={(e) => setForm({ ...form, idNumber: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E] font-mono"
@@ -330,7 +321,6 @@ export default function RegisterVehiclePage() {
                 <input
                   required
                   type="text"
-                  placeholder="e.g. WP LK-4521"
                   value={form.plateNumber}
                   onChange={(e) => setForm({ ...form, plateNumber: e.target.value.toUpperCase() })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E] font-mono font-bold"
@@ -359,7 +349,6 @@ export default function RegisterVehiclePage() {
                   required
                   type="text"
                   list="sri-lanka-cities-list"
-                  placeholder="e.g. Kandy, Galle, Kurunegala"
                   value={form.baseCity}
                   onChange={(e) => setForm({ ...form, baseCity: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -380,7 +369,6 @@ export default function RegisterVehiclePage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 3.5 Tons (3,500 kg)"
                   value={form.maxWeight}
                   onChange={(e) => setForm({ ...form, maxWeight: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -393,7 +381,6 @@ export default function RegisterVehiclePage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 3 Tons / 3000 kg"
                   value={form.capacity}
                   onChange={(e) => setForm({ ...form, capacity: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -406,7 +393,6 @@ export default function RegisterVehiclePage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 14.5ft × 6.5ft × 7ft"
                   value={form.dimensions}
                   onChange={(e) => setForm({ ...form, dimensions: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -532,7 +518,7 @@ export default function RegisterVehiclePage() {
             </div>
           </div>
 
-          {/* Section 4: Rs. 5,000 Deposit & 20% Commission Model */}
+          {/* Section 4: Police Clearance Certificate */}
           <div className="p-6 rounded-3xl bg-[var(--card)] border border-[var(--line)] shadow-xs flex flex-col gap-4">
             <div className="flex items-center gap-2 pb-2 border-b border-[var(--line)]">
               <span className="w-6 h-6 rounded-full bg-[var(--y)] text-[#26231B] font-black text-xs grid place-items-center">
@@ -540,133 +526,11 @@ export default function RegisterVehiclePage() {
               </span>
               <h2 className="text-sm font-black text-[var(--ink)] uppercase tracking-wide">
                 {locale === "en"
-                  ? "Rs. 5,000 Deposit & 20% Commission Terms / තැන්පතුව හා කොමිස් ක්‍රමය"
-                  : "රු. 5,000 තැන්පතුව සහ 20% කොමිස් ක්‍රමය"}
+                  ? "Police Clearance Certificate / පොලිස් නිෂ්කාශන වාර්තාව"
+                  : "පොලිස් නිෂ්කාශන වාර්තාව"}
               </h2>
             </div>
-
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col gap-2 text-xs text-amber-950">
-              <div className="flex items-center gap-2 font-bold text-sm text-amber-900">
-                <span>
-                  {locale === "en"
-                    ? "Initial Security Deposit: LKR 5,000.00"
-                    : "මූලික තැන්පතුව: රු. 5,000.00"}
-                </span>
-              </div>
-              <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Every outside vehicle owner deposits Rs. 5,000 as their starting wallet balance, and collects each fare directly from the customer. When a hire is completed, 20% of the hire amount is deducted from it (e.g. Rs. 400 on a Rs. 2,000 hire, leaving Rs. 4,600). The balance may go below zero; hires are not blocked, and the owed amount can be paid by top-up."
-                  : "පිටින් ලියාපදිංචි වන සෑම වාහන හිමිකරුවෙකුම රු. 5,000ක් ආරම්භක ශේෂය ලෙස තැන්පත් කළ යුතුය. Hire එකක් අවසන් වූ පසු එහි මුදලින් 20%ක් ශේෂයෙන් අඩු වේ (උදා: රු. 2,000ක Hire එකකින් රු. 400ක් අඩු වී රු. 4,600ක් ඉතිරි වේ). ශේෂය ඍණ වුවත් Bookings නතර නොවන අතර හිඟ මුදල Top-up කර ගෙවිය හැක."}
-              </p>
-            </div>
-
-            {/* Bank Accounts to Transfer Rs. 5,000 */}
-            <div className="flex flex-col gap-2.5">
-              <span className="text-xs font-bold text-[var(--ink)]">
-                {locale === "en"
-                  ? "Transfer Rs. 5,000 to Company Bank Account:"
-                  : "ආයතනයේ බැංකු ගිණුම් වෙත රු. 5,000 තැන්පත් කරන්න:"}
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {bankAccounts.map((acc) => (
-                  <div
-                    key={acc.id}
-                    className="p-3.5 rounded-2xl border border-[var(--line)] bg-[var(--bg)] flex flex-col gap-1 text-xs"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-[var(--ink)]">{acc.bankName}</span>
-                      <span className="text-[10px] text-[var(--mut)]">{acc.branch}</span>
-                    </div>
-                    <span className="text-[11px] text-[var(--mut)]">Acc Name: {acc.accountName}</span>
-                    <div className="flex items-center justify-between mt-1 pt-1 border-t border-[var(--line)]/50">
-                      <span className="font-mono font-bold text-sm text-[var(--ink)]">
-                        {acc.accountNumber}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyAccount(acc.id, acc.accountNumber)}
-                        className="px-2 py-0.5 rounded-lg bg-[var(--card)] border border-[var(--line)] hover:bg-[var(--y)] text-[10px] font-bold text-[var(--ink)] cursor-pointer transition-colors"
-                      >
-                        {copiedBankId === acc.id ? "✓ Copied" : "Copy"}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Bank Deposit Slip Upload */}
-            <div className="flex flex-col gap-2 p-4 rounded-2xl border border-[var(--line)] bg-[var(--bg)]">
-              <label className="block">
-                <span className="block text-xs font-bold text-[var(--ink)] mb-1.5">
-                  {locale === "en" ? "Account you paid the deposit into" : "තැන්පතුව ගෙවූ බැංකු ගිණුම"}
-                </span>
-                <select
-                  value={depositBank}
-                  onChange={(e) => setDepositBank(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] font-semibold"
-                >
-                  <option value="">{locale === "en" ? "Select a bank account" : "බැංකු ගිණුම තෝරන්න"}</option>
-                  {bankAccounts.map((a) => (
-                    <option key={a.id} value={`${a.bankName} - ${a.accountNumber}`}>
-                      {a.bankName} - {a.accountNumber}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
-                <span>
-                  {locale === "en"
-                    ? "Upload Rs. 5,000 Bank Deposit Slip (Optional right now, required before dispatch)"
-                    : "රු. 5,000 බැංකු තැන්පතු රිසිට්පත (Bank Slip) Upload කරන්න"}
-                </span>
-                <span className="text-[10px] text-amber-700 font-bold">Admin Verified</span>
-              </label>
-
-              {depositSlip ? (
-                <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-emerald-400">
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={depositSlip}
-                      alt="Deposit Slip"
-                      className="w-12 h-12 object-cover rounded-lg border border-[var(--line)]"
-                    />
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold text-emerald-800">
-                        ✓ Slip Attached (රු. 5,000 Deposit)
-                      </span>
-                      <span className="text-[10px] text-[var(--mut)]">Ready for Admin review</span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDepositSlip("")}
-                    className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer"
-                  >
-                    ✕ Remove
-                  </button>
-                </div>
-              ) : (
-                <label className="p-4 rounded-xl border-2 border-dashed border-[var(--line)] hover:border-[#FFC20E] flex items-center justify-center gap-2 text-center cursor-pointer transition-colors bg-white/60">
-                  <div className="flex flex-col text-left">
-                    <span className="text-xs font-bold text-[var(--ink)]">
-                      {locale === "en"
-                        ? "Click to attach your Bank Slip / Online Transfer receipt"
-                        : "බැංකු රිසිට්පත (Slip) හෝ Online Transfer screenshot එක අමුණන්න"}
-                    </span>
-                    <span className="text-[10px] text-[var(--mut)]">
-                      JPG, PNG or PDF screenshot
-                    </span>
-                  </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handleImageUpload(e, setDepositSlip)}
-                  />
-                </label>
-              )}
-            </div>
+            <PoliceCertificateNotice locale={locale} />
           </div>
 
           {/* Submit Button */}
@@ -686,9 +550,7 @@ export default function RegisterVehiclePage() {
               </>
             ) : (
               <span>
-                {locale === "en"
-                  ? "Submit Lorry Registration (රු. 5,000 Deposit Account)"
-                  : "ලොරිය ලියාපදිංචි කරන්න (රු. 5,000 තැන්පතුව සමඟ)"}
+                {locale === "en" ? "Submit Lorry Registration" : "ලොරිය ලියාපදිංචි කරන්න"}
               </span>
             )}
           </button>
