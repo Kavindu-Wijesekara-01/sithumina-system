@@ -18,6 +18,7 @@ import {
 import { CityEntry, searchCities } from '../data/sri-lanka-cities';
 import type { PlaceSuggestion } from '../services/geo-places';
 import { locatePlace, rememberPlace, searchPlaces, suggestionPoint } from '../services/places';
+import { searchGazetteer } from '../services/gazetteer';
 
 interface CityAutocompleteProps {
   value: string;
@@ -69,11 +70,30 @@ export default function CityAutocomplete({
   const suggestions = useMemo<PlaceSuggestion[]>(() => {
     if (!query) return [];
     const wider = remote.query === query ? remote.items || [] : [];
-    const names = new Set(wider.map((s) => s.name.toLowerCase()));
-    const listed = searchCities(query, maxSuggestions)
-      .filter((c) => !names.has(c.name.toLowerCase()))
-      .map((c) => ({ id: `town:${c.name}`, label: c.name, name: c.name, context: c.sinhala, lat: c.lat, lng: c.lng }));
-    return [...wider, ...listed].slice(0, maxSuggestions);
+    const out: PlaceSuggestion[] = [...wider];
+    // The same place twice: by name and within a few km
+    const seen = (s: PlaceSuggestion) =>
+      out.some(
+        (o) =>
+          o.name.toLowerCase() === s.name.toLowerCase() &&
+          (typeof o.lat !== 'number' || typeof s.lat !== 'number' || Math.hypot((o.lat - s.lat) * 111, (o.lng! - s.lng!) * 111) < 4),
+      );
+    // Listed towns carry Sinhala names and spellings; the stored list adds every village and landmark
+    const listed = searchCities(query, maxSuggestions).map((c) => ({
+      id: `town:${c.name}`, label: c.name, name: c.name, context: c.sinhala, lat: c.lat, lng: c.lng,
+    }));
+    for (const s of [...listed, ...searchGazetteer(query, maxSuggestions)]) {
+      if (!seen(s)) out.push(s);
+    }
+    // A listed town says which district it is in, taken from the stored list
+    for (const town of listed) {
+      const stored = searchGazetteer(town.name, 4).find(
+        (g) => g.name.toLowerCase() === town.name.toLowerCase() && Math.hypot((g.lat! - town.lat) * 111, (g.lng! - town.lng) * 111) < 8,
+      );
+      const shown = out.find((o) => o.id === town.id);
+      if (stored && shown && !shown.context.includes(stored.context)) shown.context = [shown.context, stored.context].filter(Boolean).join(' · ');
+    }
+    return out.slice(0, maxSuggestions);
   }, [query, remote, maxSuggestions]);
 
   // Close dropdown only if in absolute mode when keyboard is dismissed
@@ -153,9 +173,9 @@ export default function CityAutocomplete({
               </TouchableOpacity>
             </React.Fragment>
           ))}
-          {searching ? <Text style={styles.note}>Searching all of Sri Lanka...</Text> : null}
+          {searching ? <Text style={styles.note}>Searching online for more...</Text> : null}
           {!searching && remote.query === query && remote.items === null ? (
-            <Text style={styles.note}>Wider search is unavailable. Showing listed towns only.</Text>
+            <Text style={styles.note}>Online search is unavailable. Showing places stored on this phone.</Text>
           ) : null}
           {query.length >= 3 && (
             <>

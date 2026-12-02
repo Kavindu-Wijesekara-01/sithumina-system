@@ -6,6 +6,7 @@
 import { apiFetch } from "../config/api";
 import { resolveCityCoordinates } from "./database";
 import type { MapPoint, PlaceSuggestion, ResolvedPlace } from "./geo-places";
+import { gazetteerPoint } from "./gazetteer";
 
 const places = async <T>(params: Record<string, string>): Promise<T | null> => {
   const query = Object.entries(params)
@@ -41,10 +42,16 @@ export async function geocodePlace(text: string): Promise<ResolvedPlace | null> 
   return (await places<{ place?: ResolvedPlace | null }>({ geocode: text.trim() }))?.place || null;
 }
 
-/** A position known without asking the server: chosen earlier, or a listed town. */
+/** The phone's own list, used only for a name that clearly means one place. */
+function storedPoint(text: string): [number, number] | null {
+  const found = gazetteerPoint(text);
+  return found?.exact ? [found.lat, found.lng] : null;
+}
+
+/** A position known without asking the server: chosen earlier, a listed town or a stored place. */
 export function knownPoint(text: string): [number, number] | null {
   const point = remembered.get(key(text));
-  return point ? [point.lat, point.lng] : resolveCityCoordinates(text);
+  return point ? [point.lat, point.lng] : resolveCityCoordinates(text) || storedPoint(text);
 }
 
 /** The best position for typed text: chosen earlier, searched, then the town list. */
@@ -57,5 +64,8 @@ export async function locatePlace(text: string): Promise<[number, number] | null
     rememberPlace(text, found);
     return [found.lat, found.lng];
   }
-  return resolveCityCoordinates(text);
+  // Offline or not found online: the town list, then every stored place; a name shared
+  // by several far-apart places still gets the best known one
+  const stored = gazetteerPoint(text);
+  return resolveCityCoordinates(text) || (stored ? [stored.lat, stored.lng] : null);
 }

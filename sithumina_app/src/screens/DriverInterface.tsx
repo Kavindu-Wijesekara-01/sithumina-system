@@ -58,6 +58,7 @@ import { apiFetch } from "../config/api";
 import { SriLankaMapViewer, MapLorryItem } from "../components/SriLankaMapViewer";
 import CityAutocomplete from "../components/CityAutocomplete";
 import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "../services/trip-direction";
+import { helpersLabel, helpersOf } from "../services/helpers-needed";
 import { UpcomingTrips, type UpcomingTrip } from "../components/UpcomingTrips";
 import { CityEntry } from "../data/sri-lanka-cities";
 import { bookingPoint, navigationLinks, type MapPoint, type ResolvedPlace, type TripEnd } from "../services/geo-places";
@@ -265,6 +266,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     endTime?: string;
     cargoNature?: string;
     cargoWeight?: string;
+    helpersNeeded?: boolean;
     helpersCount?: string;
   }
   const [jobs, setJobs] = useState<DispatchRecord[]>([]);
@@ -397,7 +399,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           endTime: data.endTime || "",
           cargoNature: data.cargoNature || "",
           cargoWeight: data.cargoWeight || "",
-          helpersCount: String(data.helpersCount ?? ""),
+          helpersNeeded: helpersOf(data).helpersNeeded,
+          helpersCount: String(helpersOf(data).helpersCount),
           createdAt: Number(data.createdAt) || Date.now(),
           updatedAt: Number(data.updatedAt) || Number(data.createdAt) || 0,
         };
@@ -567,6 +570,27 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     }
   };
 
+  /** Saves a booking's intermediate towns where the office reads them: its dispatch and the booking. */
+  const writeDispatchWaypoints = async (
+    dispatch: DispatchRecord,
+    nextWaypoints: Array<{ name: string; lat: number; lng: number }>
+  ) => {
+    const travelRoute = nextWaypoints.length > 0 ? "via " + nextWaypoints.map((w) => w.name).join(" → ") : "";
+    await setDoc(
+      doc(db, "dispatches", dispatch.id),
+      { waypoints: nextWaypoints, travelRoute, updatedAt: Date.now() },
+      { merge: true }
+    );
+    if (dispatch.bookingId) {
+      await updateBookingDispatch({
+        id: dispatch.bookingId,
+        status: "in_transit",
+        waypoints: nextWaypoints,
+        travelRoute,
+      });
+    }
+  };
+
   const handleAddDispatchViaTown = async (dispatch: DispatchRecord, chosen: CityEntry) => {
     // Route text is split on commas, so a via town goes by its name alone
     const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
@@ -579,25 +603,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       return;
     }
     const nextWaypoints = [...curWaypoints, { name: city.name, lat: city.lat, lng: city.lng }];
-    const travelRoute = "via " + nextWaypoints.map((w) => w.name).join(" → ");
     try {
-      await setDoc(
-        doc(db, "dispatches", dispatch.id),
-        {
-          waypoints: nextWaypoints,
-          travelRoute,
-          updatedAt: Date.now(),
-        },
-        { merge: true }
-      );
-      if (dispatch.bookingId) {
-        await updateBookingDispatch({
-          id: dispatch.bookingId,
-          status: "in_transit",
-          waypoints: nextWaypoints,
-          travelRoute,
-        });
-      }
+      await writeDispatchWaypoints(dispatch, nextWaypoints);
     } catch (e) {
       console.warn("Failed to save waypoint:", e);
     }
@@ -606,25 +613,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   const handleRemoveDispatchViaTown = async (dispatch: DispatchRecord, index: number) => {
     const curWaypoints = dispatch.waypoints || [];
     const nextWaypoints = curWaypoints.filter((_, idx) => idx !== index);
-    const travelRoute = nextWaypoints.length > 0 ? "via " + nextWaypoints.map((w) => w.name).join(" → ") : "";
     try {
-      await setDoc(
-        doc(db, "dispatches", dispatch.id),
-        {
-          waypoints: nextWaypoints,
-          travelRoute,
-          updatedAt: Date.now(),
-        },
-        { merge: true }
-      );
-      if (dispatch.bookingId) {
-        await updateBookingDispatch({
-          id: dispatch.bookingId,
-          status: "in_transit",
-          waypoints: nextWaypoints,
-          travelRoute,
-        });
-      }
+      await writeDispatchWaypoints(dispatch, nextWaypoints);
     } catch (e) {
       console.warn("Failed to remove waypoint:", e);
     }
@@ -960,14 +950,22 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   const warnNoLocation = () =>
     Alert.alert("Location Required", "Turn on GPS and allow location access, then switch Online off and on again.");
 
-  /** Broadcast live GPS as free for hire. False when the position is unavailable. */
-  const publishAvailable = async (plate: string): Promise<boolean> => {
+  /**
+   * Broadcast live GPS, as Empty (free for hire) or as Loaded. A loaded lorry keeps its
+   * answer on cargo space. False when the position is unavailable.
+   */
+  const publishAvailable = async (
+    plate: string,
+    loaded = Boolean(preferenceRef.current?.mode === "gps" && preferenceRef.current.loaded)
+  ): Promise<boolean> => {
     const position = (await getCurrentGpsPosition()) || currentCoordsRef.current;
     if (!position) return false;
-    const trip = availableTrip(plate, position);
+    const trip = availableTrip(plate, position, loaded ? { status: "on_trip", hasAvailableSpace: spaceOpen } : {});
     setCurrentCoords(position);
-    saveCargoSpace(plate, true, "").catch(() => {});
-    setSpaceOpen(true);
+    if (!loaded) {
+      saveCargoSpace(plate, true, "").catch(() => {});
+      setSpaceOpen(true);
+    }
     activeTripRef.current = trip;
     setActiveTrip(trip);
     await updateLorryLiveTripDetails(trip);
@@ -995,6 +993,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       preferenceRef.current = saved;
       setPreference(saved);
       if (saved?.plate) setEnteredVehiclePlate(saved.plate);
+      if (saved?.mode === "gps") setIsLoaded(Boolean(saved.loaded));
 
       if (saved?.mode === "standby") {
         // A booking trip already being tracked replaces the stand listing
@@ -1191,6 +1190,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       Alert.alert("Destination Not Found", "Choose a suggestion for the destination so customers see your route on the map.");
     }
 
+    // Towns entered on a booking trip are shown on that booking in the office too
+    if (activeJob && vias.length > 0) {
+      const merged = [...(activeJob.waypoints || [])];
+      for (const via of vias) {
+        if (merged.length < 3 && !merged.some((w) => w.name.toLowerCase() === via.name.toLowerCase())) merged.push(via);
+      }
+      if (merged.length !== (activeJob.waypoints || []).length) {
+        writeDispatchWaypoints(activeJob, merged).catch((e) => console.warn("Via towns not saved on the booking:", e));
+      }
+    }
+
     try {
       // 1. Update full trip specifications in Firestore & API
       await updateLorryLiveTripDetails(tripData);
@@ -1200,7 +1210,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       if (started) {
         setIsTracking(true);
         setListingMode("gps");
-        await rememberOnline({ mode: "gps", plate: chosenPlate });
+        await rememberOnline({ mode: "gps", plate: chosenPlate, loaded: isLoaded });
       } else {
         Alert.alert(
           "Permission Required",
@@ -1241,16 +1251,40 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   };
 
   const activeJob = pendingDispatches.find((d) => d.status !== "pending_acceptance");
+  const activeJobLoaded = Boolean(activeJob && (activeJob.loadedAt || activeJob.status === "goods_collected"));
+  const loadedByJobRef = useRef(false);
+
+  // A rider who is online and loads a booking is Loaded until it is dropped
+  useEffect(() => {
+    if (!activeJobLoaded) return;
+    const online = preferenceRef.current;
+    if (online?.mode !== "gps" || !isTrackingRef.current || autoTrackingRef.current) return;
+    if (activeTripRef.current?.status === "on_trip") return;
+    loadedByJobRef.current = true;
+    setIsLoaded(true);
+    applyLiveStatus(true);
+  }, [activeJob?.id, activeJobLoaded]);
+
   useEffect(() => {
     if (!activeJob) {
+      if (loadedByJobRef.current) {
+        loadedByJobRef.current = false;
+        const online = preferenceRef.current;
+        if (online?.mode === "gps" && isTrackingRef.current && !autoTrackingRef.current) {
+          setIsLoaded(false);
+          applyLiveStatus(false);
+        }
+      }
       if (autoTrackingRef.current) {
         autoTrackingRef.current = false;
         const online = preferenceRef.current;
         // A driver who switched themselves online stays visible after the job
         if (online?.mode === "gps") {
           const plate = activeTripRef.current?.plate || online.plate;
-          rememberOnline({ mode: "gps", plate });
-          publishAvailable(plate);
+          // The load is dropped: back to Empty unless the rider says otherwise
+          rememberOnline({ mode: "gps", plate, loaded: false });
+          setIsLoaded(false);
+          publishAvailable(plate, false);
         } else handleStopLive();
       } else if (jobsLoaded && preference?.mode === "gps" && !isTrackingRef.current && !resumingRef.current) {
         // Switched on, but nothing is running: the app closed during a job that has since ended
@@ -1263,11 +1297,12 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       setListingMode("gps");
       Alert.alert("Stand Listing Ended", "A booking trip has started. Switch Online on to stay visible after the drop-off.");
     }
-    // Already following jobs: when the first one ends, the route moves to the next.
-    // An online broadcast with no destination takes the job's route too.
-    const following =
-      isTrackingRef.current && (autoTrackingRef.current || !activeTripRef.current?.endLocation);
-    if (!following && (isTrackingRef.current || autoTrackingRef.current)) return;
+    // A rider who is online has set their own status and route; a booking never changes them
+    if (isTrackingRef.current && !autoTrackingRef.current) return;
+    // A trip that is still starting up is not started twice
+    if (autoTrackingRef.current && !isTrackingRef.current) return;
+    // Already following jobs: the next one is followed when the first ends
+    const following = isTrackingRef.current;
     autoTrackingRef.current = true;
     (async () => {
       const plate = resolvePlateForDispatch(activeJob);
@@ -1278,8 +1313,6 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         await stopLorryLiveBroadcasting(previous.lorryId, previous.plate, driver.driverId).catch(() => {});
       }
       const position = await getCurrentGpsPosition();
-      const from = jobPoint(activeJob, "pickup");
-      const to = jobPoint(activeJob, "dropoff");
       const trip: LiveTripDetails = {
         // Named after this lorry, never after the rider's profile
         lorryId: resolveSafeLorryDocId(undefined, plate, driver.driverId),
@@ -1291,14 +1324,12 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         status: "on_trip",
         // A driver who switched themselves online stays listed after the trip; otherwise the trip is the reason
         liveMode: preferenceRef.current?.mode === "gps" ? "manual" : "trip",
-        startLocation: activeJob.pickupCity,
-        endLocation: activeJob.deliveryCity,
+        // The booking's pickup and drop-off belong to the customer and the office. The map
+        // shows the lorry alone until the rider sets a route of their own.
+        startLocation: "",
+        endLocation: "",
         hasAvailableSpace: (await getCargoSpace(plate)) ?? true,
         spaceNotes: activeTripRef.current?.spaceNotes || "",
-        startLat: from?.lat,
-        startLng: from?.lng,
-        endLat: to?.lat,
-        endLng: to?.lng,
         isLive: true,
         isOnline: true,
         lat: position?.latitude ?? activeJob.pickupLat ?? 6.9271,
@@ -1356,7 +1387,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setSavingSpace(false);
   };
 
-  const goOnlineLive = async () => {
+  /** Online as Loaded or Empty (the choice on screen unless given). */
+  const goOnlineLive = async (asLoaded?: boolean) => {
+    const loaded = typeof asLoaded === "boolean" ? asLoaded : isLoaded;
     const plate = enteredVehiclePlate.trim().toUpperCase();
     if (!plate) {
       handleOpenLiveModal();
@@ -1366,14 +1399,55 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setListingMode("gps");
     // Stops the job watcher from starting a second broadcast meanwhile
     resumingRef.current = true;
-    await rememberOnline({ mode: "gps", plate });
+    await rememberOnline({ mode: "gps", plate, loaded });
     // A running booking trip is already shown; the setting takes over after it
-    if (!(activeJob && isTrackingRef.current) && !(await publishAvailable(plate))) {
+    if (!(activeJob && isTrackingRef.current) && !(await publishAvailable(plate, loaded))) {
       await rememberOnline(null);
       Alert.alert("Location Required", "Turn on GPS and allow location access, then switch Online on again.");
     }
     resumingRef.current = false;
     setSwitching(false);
+  };
+
+  /** Changes a lorry that is already online between Loaded and Empty, with nothing else touched. */
+  const applyLiveStatus = async (loaded: boolean) => {
+    const online = preferenceRef.current;
+    if (online?.mode !== "gps") return;
+    await rememberOnline({ ...online, loaded });
+    const current = activeTripRef.current;
+    if (!current) return;
+    if (!loaded) {
+      saveCargoSpace(current.plate, true, "").catch(() => {});
+      setSpaceOpen(true);
+    }
+    const next: LiveTripDetails = {
+      ...current,
+      status: loaded ? "on_trip" : "empty",
+      liveMode: "manual",
+      hasAvailableSpace: loaded ? spaceOpen : true,
+      ...(loaded ? {} : { emptyTime: "", finalDestination: "" }),
+      updatedAt: Date.now(),
+    };
+    activeTripRef.current = next;
+    setActiveTrip(next);
+    await updateLorryLiveTripDetails(next).catch((e) => console.warn("Status could not be sent:", e));
+  };
+
+  /** Loaded, Empty or Parking: the rider says what the lorry is doing. */
+  const chooseStatus = (choice: "loaded" | "empty" | "parking") => {
+    if (switching) return;
+    if (choice === "parking") {
+      // Needs a town: the listing starts when it is chosen and confirmed
+      setListingMode("standby");
+      return;
+    }
+    const loaded = choice === "loaded";
+    setIsLoaded(loaded);
+    setListingMode("gps");
+    const online = preferenceRef.current;
+    if (online?.mode === "gps") applyLiveStatus(loaded);
+    // Leaving a stand takes effect at once
+    else if (online?.mode === "standby") goOnlineLive(loaded);
   };
 
   const goOnlineAtStand = async () => {
@@ -1582,7 +1656,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         <View style={[styles.onlineCard, switchedOn && styles.onlineCardOn]}>
           <TouchableOpacity
             style={styles.onlineRow}
-            onPress={switchedOn ? goOffline : listingMode === "standby" ? goOnlineAtStand : goOnlineLive}
+            onPress={switchedOn ? goOffline : listingMode === "standby" ? goOnlineAtStand : () => goOnlineLive()}
             disabled={switching || preference === undefined}
             activeOpacity={0.85}
             accessibilityRole="switch"
@@ -1603,23 +1677,32 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
             )}
           </TouchableOpacity>
 
-          <View style={styles.pillSelectionRow}>
-            {(["gps", "standby"] as const).map((mode) => (
-              <TouchableOpacity
-                key={mode}
-                style={[styles.spacePill, listingMode === mode && styles.spacePillActive]}
-                disabled={switching}
-                onPress={() => {
-                  setListingMode(mode);
-                  // Leaving a stand for live GPS takes effect at once
-                  if (mode === "gps" && preference?.mode === "standby") goOnlineLive();
-                }}
-              >
-                <Text style={[styles.spacePillText, listingMode === mode && styles.spacePillTextActive]}>
-                  {mode === "gps" ? "Live GPS" : "Parked at a Town"}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <Text style={styles.statusHeading}>What is your lorry doing?</Text>
+          <View style={styles.pillSelectionRow} accessibilityRole="radiogroup">
+            {(
+              [
+                { key: "loaded", title: "Loaded", hint: "Carrying cargo" },
+                { key: "empty", title: "Empty", hint: "Free for hires" },
+                { key: "parking", title: "Parking", hint: "Parked at a town" },
+              ] as const
+            ).map((option) => {
+              const selected = (listingMode === "standby" ? "parking" : isLoaded ? "loaded" : "empty") === option.key;
+              return (
+                <TouchableOpacity
+                  key={option.key}
+                  style={[styles.spacePill, selected && styles.spacePillActive]}
+                  disabled={switching}
+                  onPress={() => chooseStatus(option.key)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: selected }}
+                  aria-checked={selected}
+                  accessibilityLabel={`${option.title}. ${option.hint}`}
+                >
+                  <Text style={[styles.spacePillText, selected && styles.spacePillTextActive]}>{option.title}</Text>
+                  <Text style={styles.statusHint}>{option.hint}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           {listingMode === "standby" ? (
@@ -1766,6 +1849,12 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                     <Text style={styles.dispatchValue}>{dispatch.cargo}</Text>
                   </View>
                 ) : null}
+                <View style={styles.dispatchRow}>
+                  <Text style={styles.dispatchLabel}>HELPERS</Text>
+                  <Text style={[styles.dispatchValue, helpersOf(dispatch).helpersNeeded && styles.dispatchTripType]}>
+                    {helpersLabel(dispatch)}
+                  </Text>
+                </View>
               </View>
 
               {/* INTERMEDIATE TOWNS / ROUTE SELECTOR (UP TO 3 TOWNS) */}
@@ -3202,6 +3291,16 @@ const styles = StyleSheet.create({
   spacePillTextActive: {
     color: "#26231B",
     fontWeight: "900",
+  },
+  statusHeading: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#26231B",
+  },
+  statusHint: {
+    fontSize: 10.5,
+    color: "#6F6A5A",
+    marginTop: 2,
   },
 
   /* Checkboxes */

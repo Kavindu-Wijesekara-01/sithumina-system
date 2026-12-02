@@ -15,7 +15,7 @@ export interface Stand {
 }
 
 export type OnlinePreference =
-  | { mode: "gps"; plate: string }
+  | { mode: "gps"; plate: string; /** Loaded rather than Empty. */ loaded?: boolean }
   | { mode: "standby"; plate: string; stand: Stand };
 
 const key = (driverId: string) => `@sithumina_online_${driverId}`;

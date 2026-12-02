@@ -8,6 +8,7 @@ import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-
 import { tripDirectionLabel, type TripDirection } from "../services/trip-direction";
 import type { TripEnd } from "../services/geo-places";
 import { primaryBookingOf, sharedLoadLabel } from "../services/shared-load";
+import { helpersLabel } from "../services/helpers-needed";
 
 export interface UpcomingTrip {
   id: string;
@@ -25,6 +26,7 @@ export interface UpcomingTrip {
   cargo: string;
   cargoNature?: string;
   cargoWeight?: string;
+  helpersNeeded?: boolean;
   helpersCount?: string;
   assignedPlate?: string;
   vehicleType: string;
@@ -96,7 +98,6 @@ export function UpcomingTrips({
             trip.cargoNature || trip.cargo,
             trip.cargoNature && trip.cargo && trip.cargo !== trip.cargoNature ? trip.cargo : "",
             trip.cargoWeight,
-            trip.helpersCount && trip.helpersCount !== "0" ? `Helpers: ${trip.helpersCount}` : "",
           ]
             .filter(Boolean)
             .join(" · ");
@@ -117,6 +118,7 @@ export function UpcomingTrips({
               <Row label="DISTANCE" value={trip.distanceKm ? `${trip.distanceKm} km` : ""} />
               <Row label="CUSTOMER" value={trip.customerName} />
               <Row label="CARGO" value={cargo} />
+              <Row label="HELPERS" value={helpersLabel(trip)} />
               <Row
                 label="LORRY"
                 value={
