@@ -25,6 +25,7 @@ import { tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { todayYmd } from "@/lib/ledger";
 import { tripDirectionOf } from "@/lib/trip-direction";
 import { pointFor } from "@/lib/booking-places";
+import { helperFields } from "@/lib/helpers-needed";
 import { collection, getDocs, getDoc, doc, setDoc, updateDoc, deleteDoc, query, where } from "@/lib/fs-server";
 
 function isRealDriverName(val: unknown): string {
@@ -124,7 +125,7 @@ export async function GET(request: Request) {
         cargoNature: data.cargoNature || "",
         daysNeeded: data.daysNeeded || resolvedDates.length || 1,
         cargoWeight: data.cargoWeight || data.weight || "",
-        helpersCount: data.helpersCount ?? "0",
+        ...helperFields(data),
         quotedAmount:
           typeof data.quotedAmount === "number" && !Number.isNaN(data.quotedAmount)
             ? data.quotedAmount
@@ -292,7 +293,7 @@ export async function POST(request: Request) {
       cargoNature: body.cargoNature,
       daysNeeded: body.daysNeeded || (dates ? dates.length : 1),
       cargoWeight: body.cargoWeight || body.weight,
-      helpersCount: body.helpersCount,
+      ...helperFields(body),
       status,
       quotedAmount: typeof body.quotedAmount === "number" ? body.quotedAmount : undefined,
       advanceAmount: typeof body.advanceAmount === "number" ? body.advanceAmount : undefined,
@@ -558,7 +559,7 @@ export async function PATCH(request: Request) {
             cargoNature: data.cargoNature || "",
             daysNeeded: data.daysNeeded || 1,
             cargoWeight: data.cargoWeight || "",
-            helpersCount: data.helpersCount ?? "0",
+            ...helperFields(data),
             createdAt: Number(data.createdAt) || Date.now(),
             updatedAt: Date.now(),
           });

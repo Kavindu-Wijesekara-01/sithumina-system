@@ -1,20 +1,32 @@
 /** How an online lorry is described to visitors. */
 import type { Lorry } from "@/lib/mock-lorries";
 
+export type LorryTone = "available" | "trip" | "full" | "parked";
+
+/**
+ * The three things a rider can say: Loaded, Empty or Parking.
+ * A parked lorry shows its town; a loaded one whether it has room; an empty one is available.
+ */
 export function availabilityLabel(
-  lorry: Pick<Lorry, "status" | "hasAvailableSpace">,
+  lorry: Pick<Lorry, "status" | "hasAvailableSpace"> & Partial<Pick<Lorry, "availabilityMode" | "parkedTown">>,
   locale = "en"
-): { text: string; tone: "available" | "trip" | "full" } {
+): { text: string; tone: LorryTone } {
   const open = lorry.hasAvailableSpace !== false;
   const onTrip = lorry.status === "on_trip";
+  if (lorry.availabilityMode === "standby") {
+    const town = (lorry.parkedTown || "").trim();
+    return locale === "si"
+      ? { text: town ? `නවතා ඇත – ${town}` : "නවතා ඇත", tone: "parked" }
+      : { text: town ? `Parked at ${town}` : "Parked", tone: "parked" };
+  }
   if (locale === "si") {
     return onTrip
       ? { text: open ? "පටවා ගමනක – ඉඩ ඇත" : "පටවා ගමනක – ඉඩ නැත", tone: open ? "trip" : "full" }
-      : { text: open ? "දැන් ලබාගත හැක" : "සබැඳිව – ඉඩ නැත", tone: open ? "available" : "full" };
+      : { text: open ? "හිස් – දැන් ලබාගත හැක" : "හිස් – ඉඩ නැත", tone: open ? "available" : "full" };
   }
   return onTrip
     ? { text: open ? "Loaded / On Trip – Space Available" : "Loaded / On Trip – Full", tone: open ? "trip" : "full" }
-    : { text: open ? "Available Now" : "Online – Full", tone: open ? "available" : "full" };
+    : { text: open ? "Empty – Available Now" : "Empty – Full", tone: open ? "available" : "full" };
 }
 
 /** "Updated 4m ago", from when the server last heard from the lorry. */

@@ -6,6 +6,7 @@ import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
 import PlaceInput from "@/components/PlaceInput";
+import HelpersField from "./HelpersField";
 import LocationPicker from "@/components/LocationPicker";
 
 export default function EditBookingModal({ admin }: { admin: Admin }) {
@@ -309,7 +310,7 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
                 </div>
               </div>
               {/* Cargo Nature & Helpers */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Cargo Nature</label>
                   <select
@@ -331,17 +332,13 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Helpers Count</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={editingBookingModal.helpersCount}
-                    onChange={(e) => setEditingBookingModal((p) => p ? { ...p, helpersCount: e.target.value } : null)}
-                    className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none"
-                  />
-                </div>
               </div>
+              <HelpersField
+                needed={editingBookingModal.helpersNeeded}
+                count={editingBookingModal.helpersCount}
+                label="text-xs font-bold text-gray-700"
+                onChange={(next) => setEditingBookingModal((p) => (p ? { ...p, ...next } : null))}
+              />
               {/* Actions */}
               <div className="pt-3 border-t border-gray-200 flex items-center justify-end gap-3 shrink-0">
                 <button

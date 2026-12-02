@@ -19,6 +19,7 @@ import { createWithSequentialId } from "@/lib/sequence";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
 import { todayYmd } from "@/lib/ledger";
 import type { TripDirection } from "@/lib/trip-direction";
+import { helperFields } from "@/lib/helpers-needed";
 
 
 export interface StoredDriver {
@@ -185,6 +186,7 @@ export interface StoredBooking {
   cargoNature?: string;
   daysNeeded?: number | string;
   cargoWeight?: string;
+  helpersNeeded?: boolean;
   helpersCount?: string | number;
   quotedAmount?: number;
   quotedAt?: number;
@@ -666,6 +668,7 @@ export async function createBookingInStore(
   cargoNature?: string;
   daysNeeded?: number | string;
   cargoWeight?: string;
+  helpersNeeded?: boolean;
   helpersCount?: string | number;
   status?: BookingStatusValue;
   quotedAmount?: number;
@@ -755,6 +758,7 @@ export async function updateBookingStatusInStore(
     deliveryCity?: string;
     cargoNature?: string;
     cargoWeight?: string;
+    helpersNeeded?: boolean;
     helpersCount?: string | number;
     actualDistanceKm?: number;
     waypoints?: Array<{ name: string; lat: number; lng: number }>;
@@ -859,8 +863,14 @@ export async function updateBookingStatusInStore(
     if (assignment.cargoWeight !== undefined) {
       booking.cargoWeight = assignment.cargoWeight;
     }
-    if (assignment.helpersCount !== undefined) {
-      booking.helpersCount = assignment.helpersCount;
+    if (assignment.helpersCount !== undefined || assignment.helpersNeeded !== undefined) {
+      Object.assign(
+        booking,
+        helperFields({
+          helpersNeeded: assignment.helpersNeeded ?? booking.helpersNeeded,
+          helpersCount: assignment.helpersCount ?? booking.helpersCount,
+        })
+      );
     }
     if (assignment.actualDistanceKm !== undefined && !Number.isNaN(Number(assignment.actualDistanceKm))) {
       booking.actualDistanceKm = Number(assignment.actualDistanceKm);

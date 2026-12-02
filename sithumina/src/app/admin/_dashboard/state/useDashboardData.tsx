@@ -8,6 +8,7 @@ import { normalizePhoneNumber } from "@/lib/phone-utils";
 import { paymentEntries, summarise, todayYmd } from "@/lib/ledger";
 import type { Stage2 } from "./useBookingActions";
 import { CustomerMetric, getBookingLifecycle, isAwaitingStart } from "../shared";
+import { helpersLabel } from "@/lib/helpers-needed";
 
 /** Dashboard state and actions, part 3 of 3. */
 export function useStage3(previous: Stage2) {
@@ -235,6 +236,7 @@ export function useStage3(previous: Stage2) {
       "Payment Method",
       "Bank Details",
       "Trip Duration (Hours)",
+      "Helpers",
     ];
     const escapeCSV = (val: unknown): string => {
       const s = String(val ?? "").replace(/"/g, '""');
@@ -281,6 +283,7 @@ export function useStage3(previous: Stage2) {
         escapeCSV(paymentMethodStr),
         escapeCSV(bankDetails),
         escapeCSV(durationHours),
+        escapeCSV(helpersLabel(b)),
       ].join(",");
     });
     const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\r\n");

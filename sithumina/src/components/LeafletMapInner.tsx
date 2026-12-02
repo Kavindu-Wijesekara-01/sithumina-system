@@ -298,7 +298,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                   <span className="font-black text-[14px] text-[#26231B] tracking-wide">
                     {lorry.plate}
                   </span>
-                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
                 </div>
 
                 {/* Driver Info & Phone */}

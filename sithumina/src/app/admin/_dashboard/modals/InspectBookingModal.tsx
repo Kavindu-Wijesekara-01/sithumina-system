@@ -7,6 +7,7 @@ import { cleanRiderName } from "@/lib/booking-schedule";
 import TripDetails from "@/components/TripDetails";
 import type { Admin } from "../state/useAdminDashboard";
 import { stripSinhalaText } from "../shared";
+import { helpersLabel } from "@/lib/helpers-needed";
 
 export default function InspectBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -142,12 +143,10 @@ export default function InspectBookingModal({ admin }: { admin: Admin }) {
                         <span className="font-medium text-gray-800 text-right">{inspectBookingModal.cargoWeight}</span>
                       </div>
                     )}
-                    {inspectBookingModal.helpersCount && (
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-gray-500 font-medium">Helpers Allocated:</span>
-                        <span className="font-medium text-gray-800 text-right">{inspectBookingModal.helpersCount}</span>
-                      </div>
-                    )}
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-gray-500 font-medium">Helpers (ගෝලයෝ):</span>
+                      <span className="font-medium text-gray-800 text-right">{helpersLabel(inspectBookingModal)}</span>
+                    </div>
                   </div>
                 </div>
                 {/* Fleet & Crew */}

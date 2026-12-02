@@ -40,6 +40,7 @@ export interface BookingActionInput {
   cargoNature?: string;
   daysNeeded?: number | string;
   cargoWeight?: string;
+  helpersNeeded?: boolean;
   helpersCount?: string | number;
   status?: BookingStatusValue;
   quotedAmount?: number;

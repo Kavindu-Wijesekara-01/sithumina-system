@@ -11,6 +11,7 @@ import { startRideAction, endRideAction } from "@/actions";
 import { todayYmd } from "@/lib/ledger";
 import type { Stage3 } from "../state/useDashboardData";
 import { formatBookingDateTime, getBookingLifecycle, getRouteDistanceKm, isAwaitingStart } from "../shared";
+import { helpersLabel, helpersOf } from "@/lib/helpers-needed";
 
 export function createRenderBookingDispatchCard(admin: Stage3) {
   const {
@@ -589,12 +590,12 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
                       <dd className="text-gray-900">{b.cargoNature}</dd>
                     </>
                   )}
-                  {(b.cargoWeight || b.helpersCount !== undefined) && (
+                  {(b.cargoWeight || helpersOf(b).helpersNeeded) && (
                     <>
                       <dt className="text-gray-500">Weight / Helpers</dt>
                       <dd className="text-gray-900">
                         {b.cargoWeight || "—"}
-                        {b.helpersCount !== undefined ? ` · Helpers: ${b.helpersCount}` : ""}
+                        {` · ${helpersLabel(b)}`}
                       </dd>
                     </>
                   )}

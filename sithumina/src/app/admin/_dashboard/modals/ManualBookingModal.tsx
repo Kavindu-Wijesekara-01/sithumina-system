@@ -8,6 +8,7 @@ import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
 import PlaceInput from "@/components/PlaceInput";
+import HelpersField from "./HelpersField";
 import LocationPicker from "@/components/LocationPicker";
 
 export default function ManualBookingModal({ admin }: { admin: Admin }) {
@@ -668,6 +669,11 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                     />
                   </div>
                 </div>
+                <HelpersField
+                  needed={manualForm.helpersNeeded}
+                  count={manualForm.helpersCount}
+                  onChange={(next) => setManualForm((p) => ({ ...p, ...next }))}
+                />
                 <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-200">
                   <button
                     type="button"

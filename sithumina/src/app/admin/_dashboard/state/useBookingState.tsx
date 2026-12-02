@@ -17,6 +17,7 @@ import { bookingPoint, type MapPoint } from "@/lib/geo-places";
 import { todayYmd, withExternalOwners } from "@/lib/ledger";
 import { subscribeBookingFeed, type BookingFeed } from "@/lib/booking-feed";
 import { AssignModalState, BookingStatus, CARGO_NATURE_OPTIONS, LorryFormState, ManualBookingForm, NavSection, RevenueTimeFilter, RiderFormState, ScheduleDraft, StatusFilter, VEHICLE_TYPE_OPTIONS, getSriLankaDateStr } from "../shared";
+import { helperFields, helpersOf } from "@/lib/helpers-needed";
 
 /** Dashboard state and actions, part 1 of 3. */
 export function useStage1() {
@@ -211,7 +212,8 @@ export function useStage1() {
     paymentNote: "",
     cargoNature: CARGO_NATURE_OPTIONS[0],
     cargoWeight: "",
-    helpersCount: "0",
+    helpersNeeded: false,
+    helpersCount: "1",
     notes: "",
   });
   const [manualSubmitting, setManualSubmitting] = useState(false);
@@ -341,6 +343,7 @@ export function useStage1() {
     pendingAmount: string;
     cargoNature: string;
     cargoWeight: string;
+    helpersNeeded: boolean;
     helpersCount: string;
     assignedPlate: string;
     assignedLorryId: string;
@@ -372,7 +375,8 @@ export function useStage1() {
       pendingAmount: b.pendingAmount ? String(b.pendingAmount) : "",
       cargoNature: b.cargoNature || CARGO_NATURE_OPTIONS[0],
       cargoWeight: b.cargoWeight || "",
-      helpersCount: String(b.helpersCount || "0"),
+      helpersNeeded: helpersOf(b).helpersNeeded,
+      helpersCount: String(helpersOf(b).helpersCount || 1),
       assignedPlate: b.assignedPlate || "",
       assignedLorryId: b.assignedLorryId || "",
       assignedDriverId: outsideInfo?.driverId || b.assignedDriverId || "",
@@ -400,6 +404,7 @@ export function useStage1() {
       advanceAmount,
       cargoNature,
       cargoWeight,
+      helpersNeeded,
       helpersCount,
       assignedPlate,
       assignedLorryId,
@@ -463,7 +468,7 @@ export function useStage1() {
         pendingAmount: calcPending,
         cargoNature,
         cargoWeight,
-        helpersCount,
+        ...helperFields({ helpersNeeded, helpersCount }),
         assignedPlate,
         assignedLorryId,
         assignedDriverId: resolvedDriverId,
@@ -570,7 +575,8 @@ export function useStage1() {
       paymentNote: "",
       cargoNature: CARGO_NATURE_OPTIONS[0],
       cargoWeight: "",
-      helpersCount: "0",
+      helpersNeeded: false,
+      helpersCount: "1",
       notes: "",
     });
     setShowManualModal(true);
@@ -958,7 +964,7 @@ export function useStage1() {
             cargoNature: data.cargoNature || "",
             daysNeeded: data.daysNeeded || resolvedDates.length || "1",
             cargoWeight: data.cargoWeight || "",
-            helpersCount: data.helpersCount || "0",
+            ...helperFields(data),
             packageDetails: data.packageDetails || data.notes || "",
             status: (data.status as BookingStatus) || "pending",
             assignedLorryId: data.assignedLorryId || (matchedFleet?.id || ""),

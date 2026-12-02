@@ -141,7 +141,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
                   <span className="font-extrabold text-[12.5px] text-[#26231B] truncate w-full">
                     {lorry.plate}
                   </span>
-                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
                   <span className="text-[11px] text-[#6F6A5A] font-medium truncate w-full">
                     {lorry.route || "Island-wide"}
                   </span>

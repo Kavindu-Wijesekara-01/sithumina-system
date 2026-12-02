@@ -51,6 +51,7 @@ import {
   getDatesBetween,
 } from "@/lib/booking-schedule";
 import { ActionResult, BookingActionInput } from "./types";
+import { helperFields } from "@/lib/helpers-needed";
 import { db, orderBy, limit, type Constraint } from "@/lib/fs-server";
 import {
   collection,
@@ -115,7 +116,7 @@ function mapFirestoreBooking(
     cargoNature: data.cargoNature || "",
     daysNeeded: data.daysNeeded || resolvedDates.length || 1,
     cargoWeight: data.cargoWeight || data.weight || "",
-    helpersCount: data.helpersCount ?? "0",
+    ...helperFields(data),
     quotedAmount:
       typeof data.quotedAmount === "number" && !Number.isNaN(data.quotedAmount)
         ? data.quotedAmount
@@ -333,7 +334,7 @@ async function syncBookingDispatchDoc(
       startTime: booking.startTime || "",
       endTime: booking.endTime || "",
       cargoWeight: booking.cargoWeight || "",
-      helpersCount: booking.helpersCount ?? "0",
+      ...helperFields(booking),
       status: targetDispatchStatus,
       ringActive: targetDispatchStatus === "pending_acceptance",
       ...(options.ring ? { ringAt: Date.now() } : {}),
@@ -634,7 +635,7 @@ export async function createBookingAction(
       cargoNature: input.cargoNature?.trim(),
       daysNeeded: resolvedDaysNeeded,
       cargoWeight: input.cargoWeight?.trim() || input.weight?.trim(),
-      helpersCount: input.helpersCount,
+      ...helperFields(input),
       status: initialStatus,
       quotedAmount: input.quotedAmount,
       quotedAt: input.quotedAmount !== undefined ? Date.now() : undefined,
@@ -704,7 +705,7 @@ export async function createBookingAction(
         cargoNature: booking.cargoNature || "",
         daysNeeded: booking.daysNeeded || 1,
         cargoWeight: booking.cargoWeight || "",
-        helpersCount: booking.helpersCount ?? "0",
+        ...helperFields(booking),
         status: booking.status,
         paymentSlipStatus: booking.paymentSlipStatus || "none",
         customerIdNumber: booking.customerIdNumber || "",
@@ -1559,6 +1560,7 @@ export async function editBookingAction(
     pendingAmount?: number;
     cargoNature?: string;
     cargoWeight?: string;
+    helpersNeeded?: boolean;
     helpersCount?: string | number;
     assignedPlate?: string;
     assignedLorryId?: string;
@@ -1599,6 +1601,15 @@ export async function editBookingAction(
       updatedAt: Date.now(),
     };
     if (changes.tripDirection !== undefined) changes.tripDirection = tripDirectionOf(changes.tripDirection);
+    if (updates.helpersNeeded !== undefined || updates.helpersCount !== undefined) {
+      Object.assign(
+        changes,
+        helperFields({
+          helpersNeeded: updates.helpersNeeded ?? before.helpersNeeded,
+          helpersCount: updates.helpersCount ?? before.helpersCount,
+        })
+      );
+    }
     // Positions are saved only after checking; a renamed place drops its old one
     for (const key of Object.keys(coordinateFields(null, null))) delete changes[key];
     const [movedPickup, movedDropoff] = await Promise.all([

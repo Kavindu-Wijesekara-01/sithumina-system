@@ -17,6 +17,7 @@ import { useBookingQuery } from "@/components/admin/useBookingQuery";
 import { fetchBookingsForPeriod } from "@/lib/booking-feed";
 import type { Stage1 } from "./useBookingState";
 import { BOOKING_STAGES, BookingStatus, CARGO_NATURE_OPTIONS, VEHICLE_TYPE_OPTIONS, formatBookingDateTime, getSriLankaDateStr } from "../shared";
+import { helperFields } from "@/lib/helpers-needed";
 
 /** Dashboard state and actions, part 2 of 3. */
 export function useStage2(previous: Stage1) {
@@ -1066,7 +1067,7 @@ export function useStage2(previous: Stage1) {
         cargoNature: manualForm.cargoNature,
         daysNeeded: scheduleCheck.daysCount,
         cargoWeight: manualForm.cargoWeight.trim() || undefined,
-        helpersCount: Number(manualForm.helpersCount) || 0,
+        ...helperFields({ helpersNeeded: manualForm.helpersNeeded, helpersCount: manualForm.helpersCount }),
         status: isPaymentSuccess || isPaymentPartial ? "assigned" : "awaiting_payment",
         quotedAmount: parsedAmount,
         advanceAmount: parsedAdvance,
@@ -1159,7 +1160,8 @@ export function useStage2(previous: Stage1) {
           paymentNote: "",
           cargoNature: CARGO_NATURE_OPTIONS[0],
           cargoWeight: "",
-          helpersCount: "0",
+          helpersNeeded: false,
+          helpersCount: "1",
           notes: "",
         });
       } else {

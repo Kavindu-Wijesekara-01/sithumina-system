@@ -154,7 +154,7 @@ export default function FindEmptyLorryPage() {
                     <span className="text-base font-extrabold text-[var(--ink)] tracking-tight">
                       {lorry.plate}
                     </span>
-                    <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                    <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
                     <span className="w-full text-[11px] text-[var(--mut)]">
                       {lorry.availabilityMode === "standby"
                         ? `${locale === "en" ? "Parked at" : "නැවතී ඇත්තේ"} ${lorry.startLocation} · `

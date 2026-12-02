@@ -127,10 +127,13 @@ let liveCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
 interface RunningTrip {
   drivers: Set<string>;
   emptyAt?: number;
-  emptyTown: string;
 }
 
-/** Bookings running now, by plate: who is doing them and when the lorry should be empty. */
+/**
+ * Bookings running now, by plate: who is doing them and when the lorry should be
+ * empty. Only that time is shared. Where a booking picks up and drops off belongs
+ * to the customer and the office; visitors see the route the rider enters.
+ */
 async function runningTrips(): Promise<Map<string, RunningTrip>> {
   const trips = new Map<string, RunningTrip>();
   const lastEnd = new Map<string, number>();
@@ -138,20 +141,38 @@ async function runningTrips(): Promise<Map<string, RunningTrip>> {
     const key = plateKey(String(b.assignedPlate || b.selectedVehiclePlate || ""));
     if (!key) continue;
     let trip = trips.get(key);
-    if (!trip) trips.set(key, (trip = { drivers: new Set(), emptyTown: "" }));
+    if (!trip) trips.set(key, (trip = { drivers: new Set() }));
     if (b.assignedDriverId) trip.drivers.add(String(b.assignedDriverId));
     // The lorry is empty after its last drop-off
     const end = estimatedEmpty(b as Parameters<typeof estimatedEmpty>[0]);
     if (end !== null && end >= (lastEnd.get(key) ?? 0)) {
       lastEnd.set(key, end);
       trip.emptyAt = end;
-      trip.emptyTown = text(b.deliveryCity);
-    } else if (!trip.emptyTown) {
-      trip.emptyTown = text(b.deliveryCity);
     }
   }
   return trips;
 }
+
+/**
+ * What a record says about its route, for a lorry live only because of a booking.
+ * An app that publishes a booking's own pickup and drop-off writes them here, so
+ * they are dropped: the map shows a route only when the rider entered it.
+ */
+const NO_ROUTE = {
+  route: "",
+  startLocation: "",
+  endLocation: "",
+  routeFrom: "",
+  routeTo: "",
+  travelRoute: "",
+  viaWaypoints: [] as PublicLorry["viaWaypoints"],
+  startLat: undefined,
+  startLng: undefined,
+  endLat: undefined,
+  endLng: undefined,
+  finalDestination: "",
+  returnRoute: "",
+};
 
 /** When the lorry last reported, by the server's clock. Zero if it never has. */
 const heartbeat = (v: unknown): number => millis(v);
@@ -164,6 +185,7 @@ const heartbeat = (v: unknown): number => millis(v);
  * An app from before these reasons existed writes none, so its record counts as a
  * trip when that driver has a booking running on that lorry, and as nothing else.
  * A record that is old, or whose trip is over, is never shown.
+ * A rider who is online says for themselves whether the lorry is Loaded or Empty.
  */
 async function readLive(): Promise<PublicLorry[]> {
   const [live, mirror, trips, spaces] = await Promise.all([
@@ -204,13 +226,17 @@ async function readLive(): Promise<PublicLorry[]> {
     const other = byPlate.get(key);
     if (other && other.updatedAt >= beat) continue;
     const space = spaces.get(key);
+    // Live because of a booking, not because the rider went online and set a route
+    const bookingOnly = lorry.liveMode === "trip" || olderApp;
     byPlate.set(key, {
       ...lorry,
+      ...(bookingOnly ? NO_ROUTE : {}),
       updatedAt: beat,
-      status: jobs ? "on_trip" : lorry.status,
+      // A rider who is online chooses Loaded or Empty; a booking trip is always loaded
+      status: bookingOnly && jobs ? "on_trip" : lorry.status,
       onBookingTrip: Boolean(jobs),
-      emptyAt: jobs?.emptyAt,
-      emptyTown: jobs?.emptyTown || "",
+      emptyAt: lorry.status === "on_trip" || bookingOnly ? jobs?.emptyAt : undefined,
+      emptyTown: "",
       hasAvailableSpace: space ? space.hasAvailableSpace : lorry.hasAvailableSpace,
       spaceNotes: space ? text(space.spaceNotes) : lorry.spaceNotes,
     });

@@ -106,6 +106,7 @@ export interface ManualBookingForm {
   paymentNote: string;
   cargoNature: string;
   cargoWeight: string;
+  helpersNeeded: boolean;
   helpersCount: string;
   notes: string;
 }

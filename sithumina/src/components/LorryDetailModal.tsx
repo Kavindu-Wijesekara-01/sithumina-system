@@ -164,7 +164,7 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
                   >
                     {lorry.plate}
                   </h3>
-                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
                 </div>
                 <span className="text-[11.5px] font-semibold text-[#6F6A5A] truncate">
                   {lorry.vehicleType || "Commercial Lorry Fleet"} · {updatedAgo(lorry.updatedAt, locale)}
@@ -420,7 +420,7 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
                     : (lorry.route || "")}
                 </span>
               </div>
-              <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+              <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
             </div>
 
             <button

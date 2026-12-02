@@ -91,7 +91,7 @@ export const LorryList: React.FC<LorryListProps> = ({
                   )}
                 </div>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1">
-                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />
+                  <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} standby={lorry.availabilityMode === "standby"} parkedTown={lorry.parkedTown} />
                   <span className="text-[10.5px] text-[var(--mut)]">{updatedAgo(lorry.updatedAt)}</span>
                 </div>
               </div>
