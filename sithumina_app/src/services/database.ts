@@ -971,18 +971,20 @@ export function subscribeAdminLorries(
     const data = d.data();
     if (!data) return null;
     if (data.isLive !== true || data.status === "offline") return null;
-    // Listed only with a heartbeat from the server's clock, and a reason for being live
+    // Listed with a heartbeat from the server's clock and a reason for being live. An older
+    // app writes neither, so its loaded lorry is judged by its last write instead.
     const beat =
       typeof data.beatAt === "number"
         ? data.beatAt
         : typeof data.beatAt?.toMillis === "function"
           ? data.beatAt.toMillis()
           : 0;
-    if (!beat || !["manual", "trip", "standby"].includes(data.liveMode)) return null;
+    const known = ["manual", "trip", "standby"].includes(data.liveMode);
+    if (known ? !beat : data.status !== "on_trip") return null;
     if (data.liveMode === "standby" && !String(data.parkedTown || "").trim()) return null;
 
-    let parsedUpdatedMs = beat;
-    if (data.updatedAt) {
+    let parsedUpdatedMs = beat || Date.now();
+    if (!beat && data.updatedAt) {
       if (typeof data.updatedAt === "number") {
         parsedUpdatedMs = data.updatedAt;
       } else if (typeof data.updatedAt?.toMillis === "function") {
