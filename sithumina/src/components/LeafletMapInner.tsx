@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useCallback } from "react";
-import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Lorry, LorryStatus } from "@/lib/mock-lorries";
@@ -13,7 +13,10 @@ import { availabilityLabel, updatedAgo } from "@/lib/lorry-status";
 interface LeafletMapInnerProps {
   lorries: Lorry[];
   selectedLorryId?: string | null;
-  onSelectLorry?: (id: string) => void;
+  /** A marker was clicked, or null when the visitor clicked away. */
+  onSelectLorry?: (id: string | null) => void;
+  /** The visitor wants the full details of this lorry. */
+  onOpenLorry?: (id: string) => void;
   userLocation: [number, number] | null;
 }
 
@@ -131,12 +134,24 @@ function MapController({
   return null;
 }
 
+/** Clicking empty map clears the selection. */
+function ClearOnMapClick({ onClear }: { onClear: () => void }) {
+  useMapEvents({ click: onClear });
+  return null;
+}
+
 export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
   lorries,
   selectedLorryId,
   onSelectLorry,
+  onOpenLorry,
   userLocation,
 }) => {
+  const openLorry = onOpenLorry || ((id: string) => onSelectLorry?.(id));
+  const selectedRef = useRef(selectedLorryId);
+  useEffect(() => {
+    selectedRef.current = selectedLorryId;
+  });
   const defaultCenter: [number, number] = [7.8731, 80.7718]; // Sri Lanka geographic center
   const defaultZoom = 7.5;
 
@@ -228,10 +243,14 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
         </Marker>
       )}
 
-      {/* Where each lorry that gave a destination is heading */}
-      {lorries.map((lorry) =>
-        lorry ? <LiveRoute key={`route-${lorry.id}`} lorry={lorry} selected={lorry.id === selectedLorryId} /> : null
-      )}
+      <ClearOnMapClick onClear={() => onSelectLorry?.(null)} />
+
+      {/* A destination is shown only for the lorry the visitor has clicked */}
+      {lorries
+        .filter((lorry) => lorry && lorry.id === selectedLorryId)
+        .map((lorry) => (
+          <LiveRoute key={`route-${lorry.id}`} lorry={lorry} selected />
+        ))}
 
       {/* Live Lorry Markers with Lorry Logo and Plate badge */}
       {lorries.map((lorry) => {
@@ -259,6 +278,11 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
             icon={icon}
             eventHandlers={{
               click: () => onSelectLorry?.(lorry.id),
+              // Closing the card clears the route, unless another lorry was clicked meanwhile
+              popupclose: () =>
+                setTimeout(() => {
+                  if (selectedRef.current === lorry.id) onSelectLorry?.(null);
+                }, 150),
             }}
           >
             <Tooltip direction="top" offset={[0, -40]}>
@@ -287,7 +311,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onSelectLorry?.(lorry.id);
+                      openLorry(lorry.id);
                     }}
                     className="text-[10.5px] font-extrabold text-[#26231B] bg-[#FFC20E] px-2 py-0.5 rounded border border-[#D9A300] hover:bg-[#e6ad00] transition-colors flex items-center gap-1 cursor-pointer"
                     title="Book online to unlock driver contact"
@@ -398,7 +422,7 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelectLorry?.(lorry.id);
+                    openLorry(lorry.id);
                   }}
                   className="mt-1.5 w-full py-1.5 px-2 bg-[#FFC20E] text-[#26231B] font-extrabold text-[11.5px] rounded-lg border-0 cursor-pointer hover:opacity-90 transition-all flex items-center justify-center gap-1 shadow-xs"
                 >

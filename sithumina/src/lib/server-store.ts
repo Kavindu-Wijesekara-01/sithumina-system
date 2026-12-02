@@ -436,7 +436,7 @@ const lorryDocId = (identifier: string, meta?: AnyRecord) => {
 
 /** Sent empty by the app when the driver removes a route or note. */
 const CLEARABLE = new Set([
-  "endLocation", "routeTo", "travelRoute", "emptyTime", "returnRoute", "finalDestination", "spaceNotes",
+  "endLocation", "routeTo", "travelRoute", "emptyTime", "returnRoute", "finalDestination", "spaceNotes", "parkedTown",
 ]);
 
 export async function updateLorryGpsInStore(
@@ -445,8 +445,11 @@ export async function updateLorryGpsInStore(
   lng: number,
   heading: number = 0,
   speedKmH: number = 0,
-  meta?: Record<string, any>
+  meta?: Record<string, any>,
+  /** `live: false` saves vehicle details only: it never puts a lorry on the map or moves it. */
+  options: { live?: boolean } = {}
 ): Promise<StoredLorry> {
+  const live = options.live !== false;
   const id = lorryDocId(identifier, meta);
   const ref = doc(db, "lorries", id);
   const existing = (await getDoc(ref)).data() || {};
@@ -460,13 +463,19 @@ export async function updateLorryGpsInStore(
     ...provided,
     id,
     plate: String(meta?.plate || existing.plate || identifier).trim().toUpperCase(),
-    lat: Number.isFinite(Number(lat)) ? Number(lat) : 6.9271,
-    lng: Number.isFinite(Number(lng)) ? Number(lng) : 79.8612,
-    heading: Math.round(heading) || 0,
-    speedKmH: Math.round(speedKmH) || 0,
-    isLive: true,
-    isOnline: true,
-    lastUpdated: "Just now",
+    ...(live
+      ? {
+          lat: Number.isFinite(Number(lat)) ? Number(lat) : 6.9271,
+          lng: Number.isFinite(Number(lng)) ? Number(lng) : 79.8612,
+          heading: Math.round(heading) || 0,
+          speedKmH: Math.round(speedKmH) || 0,
+          isLive: true,
+          isOnline: true,
+          // Set by the server's own clock, only by a driver's broadcast: the map trusts this
+          beatAt: Date.now(),
+          lastUpdated: "Just now",
+        }
+      : {}),
     updatedAt: Date.now(),
   });
   await setDoc(ref, patch, { merge: true });
@@ -496,7 +505,8 @@ export async function upsertLorryTripInStore(
   lng?: number;
   heading?: number;
   speedKmH?: number;
-}
+},
+  options: { live?: boolean } = {}
 ): Promise<StoredLorry> {
   const { lorryId, id: givenId, lat, lng, ...rest } = input as AnyRecord;
   return updateLorryGpsInStore(
@@ -505,7 +515,9 @@ export async function upsertLorryTripInStore(
     Number(lng ?? 79.8612),
     Number(rest.heading) || 0,
     Number(rest.speedKmH) || 0,
-    { status: "empty", ...rest }
+    // Registering or editing a vehicle must not change what it says about its status either
+    options.live === false ? { ...rest } : { status: "empty", ...rest },
+    options
   );
 }
 

@@ -40,6 +40,12 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
   } = useLiveLorries();
 
   const [userLocation] = useState<[number, number] | null>(null);
+  // Clicking a marker only shows its route; the details open from the card or the list
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const openDetails = (id: string) => {
+    selectLorry(id);
+    setDetailId(id);
+  };
 
   return (
     <div
@@ -54,6 +60,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
             lorries={lorries}
             selectedLorryId={selectedLorryId}
             onSelectLorry={selectLorry}
+            onOpenLorry={openDetails}
             userLocation={userLocation}
           />
 
@@ -84,7 +91,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
           <LorryList
             lorries={nearbyLorries}
             selectedLorryId={selectedLorryId}
-            onSelectLorry={selectLorry}
+            onSelectLorry={openDetails}
             loading={loading}
             className="h-full"
           />
@@ -124,7 +131,7 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
                 <button
                   key={lorry.id}
                   type="button"
-                  onClick={() => selectLorry(lorry.id)}
+                  onClick={() => openDetails(lorry.id)}
                   className={`flex-none text-left p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col gap-1 min-w-[170px] max-w-[210px] ${
                     isSelected
                       ? "bg-[var(--y3)] border-[#FFC20E] shadow-sm"
@@ -151,8 +158,11 @@ export const LiveMap: React.FC<LiveMapProps> = ({ className = "" }) => {
 
       {/* DEDICATED SINGLE-LORRY ROUTE & CALL-TO-BOOK MODAL */}
       <LorryDetailModal
-        lorry={selectedLorryId ? lorries.find((l) => l.id === selectedLorryId) || null : null}
-        onClose={() => selectLorry(null)}
+        lorry={detailId ? lorries.find((l) => l.id === detailId) || null : null}
+        onClose={() => {
+          setDetailId(null);
+          selectLorry(null);
+        }}
       />
     </div>
   );

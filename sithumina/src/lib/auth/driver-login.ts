@@ -18,6 +18,7 @@ import { db, doc, getDoc, runTransaction, setDoc, deleteDoc } from "@/lib/fs-ser
 import { deleteAccount } from "@/lib/auth/accounts";
 import { loginEmail } from "@/lib/auth/identity";
 import { ensureDriverRecord } from "@/lib/riders";
+import { takeDriverOffline } from "@/lib/vehicle-live";
 
 const DEVICES = "driver_devices";
 const LIMITS = "login_limits";
@@ -162,6 +163,8 @@ export async function resetDevice(rawId: string): Promise<void> {
   if (!isDriverId(driverId)) throw new LoginError("Driver not found.", 404);
   await deleteAccount(driverId);
   await deleteDoc(doc(db, DEVICES, driverId));
+  // A phone that is signed out can no longer say it is online
+  await takeDriverOffline(driverId).catch((e) => console.warn("Live records could not be cleared:", e));
   const driver = doc(db, "drivers", driverId);
   if ((await getDoc(driver)).exists()) await setDoc(driver, { expoPushToken: "" }, { merge: true });
 }

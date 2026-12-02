@@ -73,6 +73,7 @@ async function fetchLorriesFromApi(type: "live" | "fleet" = "live"): Promise<Lor
       hasAvailableSpace: l.hasAvailableSpace !== false,
       spaceNotes: l.spaceNotes || "",
       onBookingTrip: l.onBookingTrip === true,
+      parkedTown: l.parkedTown || "",
       availabilityMode: (l.availabilityMode === "standby" ? "standby" : "gps") as "gps" | "standby",
       startLat: Number.isFinite(Number(l.startLat)) ? Number(l.startLat) : undefined,
       startLng: Number.isFinite(Number(l.startLng)) ? Number(l.startLng) : undefined,

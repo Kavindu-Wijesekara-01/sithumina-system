@@ -112,23 +112,28 @@ export async function updateLorryLocationAction(
       return { success: false, error: "Valid latitude and longitude numbers are required." };
     }
 
-    const updated = await updateLorryGpsInStore(identifier, numLat, numLng, heading, speedKmH);
+    // Only a driver's own broadcast puts a lorry on the live map
+    const live = auth.session.role === "driver";
+    const updated = await updateLorryGpsInStore(identifier, numLat, numLng, heading, speedKmH, undefined, { live });
 
     try {
       const liveKey = (updated.plate || identifier)
         .replace(/^lorry-/i, "")
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
-      const fsPayload = {
-        lat: updated.lat,
-        lng: updated.lng,
-        heading: updated.heading,
-        speedKmH: updated.speedKmH,
-        isLive: true,
-        isOnline: true,
-        lastUpdated: "Just now",
-        updatedAt: Date.now(),
-      };
+      const fsPayload = live
+        ? {
+            lat: updated.lat,
+            lng: updated.lng,
+            heading: updated.heading,
+            speedKmH: updated.speedKmH,
+            isLive: true,
+            isOnline: true,
+            beatAt: Date.now(),
+            lastUpdated: "Just now",
+            updatedAt: Date.now(),
+          }
+        : { updatedAt: Date.now() };
       if (updated.id && !updated.id.includes("/")) {
         await setDoc(doc(db, "lorries", updated.id), fsPayload, { merge: true });
       }

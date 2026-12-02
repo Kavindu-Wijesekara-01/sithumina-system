@@ -44,6 +44,7 @@ export async function POST(
         ...updated,
         isLive: true,
         isOnline: true,
+        beatAt: Date.now(),
         updatedAt: Date.now(),
       };
       if (liveKey && !liveKey.includes("/")) {

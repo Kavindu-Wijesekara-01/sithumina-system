@@ -23,6 +23,7 @@ import {
 } from "@/lib/fs-server";
 import { deleteAccount, revokeSessions } from "@/lib/auth/accounts";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
+import { takeDriverOffline } from "@/lib/vehicle-live";
 import { findVehicleDocs, isOutsideRecord, lorryDocId, plateKey } from "@/lib/vehicle-docs";
 
 export class RiderError extends Error {}
@@ -224,6 +225,7 @@ export async function removeRider(rawId: string): Promise<void> {
   }
 
   await deleteAccount(id);
+  await takeDriverOffline(id).catch((e) => console.warn("Live records could not be cleared:", e));
 
   const held = await getDocs(query(collection(db, KEYS), where("driverId", "==", id)));
   const batch = writeBatch(db);

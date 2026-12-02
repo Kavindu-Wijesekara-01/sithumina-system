@@ -9,12 +9,13 @@ import { listActiveBookings } from "@/lib/trip-workflow";
 import { readAllVehicleSpace } from "@/lib/vehicle-space";
 
 const MINUTE = 60 * 1000;
-/** A moving lorry on a booking trip reports often (allows for weak signal). */
-const TRIP_STALE_AFTER_MS = 15 * MINUTE;
-/** A parked, available lorry only checks in every 3 minutes. */
-const AVAILABLE_STALE_AFTER_MS = 30 * MINUTE;
-/** A stand listing is made without GPS and ends by itself. */
-const STANDBY_ENDS_AFTER_MS = 12 * 60 * MINUTE;
+/**
+ * A lorry sending GPS (online by hand, or on an accepted trip) reports every few
+ * minutes at the slowest. Three missed reports and it is off the map.
+ */
+const LIVE_FOR_MS = 10 * MINUTE;
+/** A stand listing sends no GPS: it stays until the rider ends it, and at most this long. */
+const STAND_FOR_MS = 12 * 60 * MINUTE;
 
 type Data = Record<string, any>;
 
@@ -66,8 +67,11 @@ function toPublic(id: string, data: Data) {
     routeTo: text(data.routeTo || data.endLocation),
     hasAvailableSpace: data.hasAvailableSpace !== false,
     spaceNotes: text(data.spaceNotes),
+    /** Why the lorry is live: "manual" (online), "trip" (accepted booking) or "standby" (parked at a town). */
+    liveMode: ["manual", "trip", "standby"].includes(data.liveMode) ? (data.liveMode as string) : "",
+    parkedTown: text(data.parkedTown),
     /** "standby": waiting at a stand without live GPS. */
-    availabilityMode: data.availabilityMode === "standby" ? "standby" : "gps",
+    availabilityMode: data.liveMode === "standby" ? "standby" : "gps",
     /** True while a booking trip is running: a new booking travels as a shared load. */
     onBookingTrip: false,
     travelRoute: text(data.travelRoute),
@@ -116,49 +120,69 @@ export async function publicFleet(): Promise<PublicLorry[]> {
 
 let liveCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
 
-/** Vehicles with a booking trip running. The map still works if this cannot be read. */
-async function platesOnTrip(): Promise<Set<string>> {
-  try {
-    const active = await listActiveBookings();
-    return new Set(active.map((b) => plateKey(String(b.assignedPlate || b.selectedVehiclePlate || ""))));
-  } catch (e) {
-    console.warn("Running trips could not be read:", e);
-    return new Set();
+/** Bookings running now: plate key to the drivers doing them. */
+async function runningTrips(): Promise<Map<string, Set<string>>> {
+  const trips = new Map<string, Set<string>>();
+  for (const b of await listActiveBookings()) {
+    const key = plateKey(String(b.assignedPlate || b.selectedVehiclePlate || ""));
+    if (!key) continue;
+    if (!trips.has(key)) trips.set(key, new Set());
+    if (b.assignedDriverId) trips.get(key)!.add(String(b.assignedDriverId));
   }
+  return trips;
 }
 
+/** When the lorry last reported, by the server's clock. Zero if it never has. */
+const heartbeat = (v: unknown): number => millis(v);
+
+/**
+ * Only lorries a signed-in driver keeps on the map are listed:
+ *  - "manual": the driver went online and sent a position within 10 minutes;
+ *  - "trip": the driver accepted a booking that is still running, and sent one within 10 minutes;
+ *  - "standby": the driver parked at a town, within 12 hours.
+ * A record without a heartbeat or a reason, an old one, or one whose trip is over, is never shown.
+ */
 async function readLive(): Promise<PublicLorry[]> {
-  const [live, mirror, onTrip, spaces] = await Promise.all([
+  const [live, mirror, trips, spaces] = await Promise.all([
     getDocs(query(collection(db, "lorries_live"), where("isLive", "==", true))),
     getDocs(query(collection(db, "lorries"), where("isLive", "==", true))),
-    platesOnTrip(),
+    runningTrips().catch((e) => {
+      // Trips that cannot be checked are not trusted
+      console.warn("Running trips could not be read:", e);
+      return new Map<string, Set<string>>();
+    }),
     readAllVehicleSpace(),
   ]);
   const now = Date.now();
   const byPlate = new Map<string, PublicLorry>();
   for (const d of [...live.docs, ...mirror.docs]) {
-    const lorry = toPublic(d.id, d.data());
+    const data = d.data();
+    const lorry = toPublic(d.id, data);
     const key = plateKey(lorry.plate);
-    if (!key || lorry.status === "offline") continue;
-    // Judged by when the database heard from it, so a phone with a wrong clock stays visible
-    const heard = d.updatedTime() || lorry.updatedAt;
-    const status = onTrip.has(key) ? "on_trip" : lorry.status;
-    const keptFor =
-      status === "on_trip"
-        ? TRIP_STALE_AFTER_MS
-        : lorry.availabilityMode === "standby"
-          ? STANDBY_ENDS_AFTER_MS
-          : AVAILABLE_STALE_AFTER_MS;
-    if (now - heard > keptFor) continue;
+    if (!key || data.isLive !== true || lorry.status === "offline" || data.isOnline === false) continue;
+    const beat = heartbeat(data.beatAt);
+    if (!beat) continue;
+
+    const jobs = trips.get(key);
+    const driver = String(data.driverId || "");
+    const fresh = now - beat <= LIVE_FOR_MS;
+    const visible =
+      lorry.liveMode === "standby"
+        ? Boolean(lorry.parkedTown) && !jobs && now - beat <= STAND_FOR_MS
+        : lorry.liveMode === "trip"
+          ? Boolean(jobs && (!driver || jobs.has(driver))) && fresh
+          : lorry.liveMode === "manual" && fresh;
+    if (!visible) continue;
+
     // A vehicle can have several records; the most recent one counts
     const other = byPlate.get(key);
-    if (other && other.updatedAt >= heard) continue;
+    if (other && other.updatedAt >= beat) continue;
     const space = spaces.get(key);
     byPlate.set(key, {
       ...lorry,
-      updatedAt: heard,
-      status,
-      onBookingTrip: onTrip.has(key),
+      updatedAt: beat,
+      status: jobs ? "on_trip" : lorry.status,
+      onBookingTrip: Boolean(jobs),
       hasAvailableSpace: space ? space.hasAvailableSpace : lorry.hasAvailableSpace,
       spaceNotes: space ? text(space.spaceNotes) : lorry.spaceNotes,
     });

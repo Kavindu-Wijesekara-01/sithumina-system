@@ -27,7 +27,7 @@ export async function POST(
       const safeDocId = (lorry.id || "").toString().trim().replace(/\//g, "-");
       const rawLiveKey = (lorry.plate || id).replace(/^lorry-/i, "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const liveKey = rawLiveKey || (safeDocId.replace(/^lorry-/i, "") || "");
-      const fsPayload = { ...lorry, isLive: true, isOnline: true, updatedAt: Date.now() };
+      const fsPayload = { ...lorry, isLive: true, isOnline: true, beatAt: Date.now(), updatedAt: Date.now() };
       if (liveKey && !liveKey.includes("/")) {
         await setDoc(doc(db, "lorries_live", liveKey), fsPayload, { merge: true });
       }

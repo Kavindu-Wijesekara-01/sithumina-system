@@ -1,6 +1,6 @@
 import { authorize, deniedResponse, driverOwnsBooking, driverOwnsVehicle, getSession, FORBIDDEN } from "@/lib/auth/server";
 import { NextResponse } from "next/server";
-import { upsertLorryInStore } from "@/lib/server-store";
+import { upsertLorryTripInStore } from "@/lib/server-store";
 import { db, doc, setDoc } from "@/lib/fs-server";
 import { publicFleet, publicLiveLorries } from "@/lib/public-fleet";
 import { FleetError, removeFleetVehicle } from "@/lib/fleet-vehicles";
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         ? rawResolvedDriver
         : "";
 
-    const lorry = await upsertLorryInStore({
+    const lorry = await upsertLorryTripInStore({
       id: docId,
       lorryId: docId,
       plate: cleanPlate,
@@ -87,7 +87,7 @@ export async function POST(request: Request) {
       startLocation: baseCity || "",
       status: status || "empty",
       driverId,
-    });
+    }, { live: false });
 
     try {
       const fsPayload = {
