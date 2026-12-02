@@ -24,7 +24,8 @@ export const OPEN_STATUSES = [
 ];
 
 const FINISHED = ["delivered", "completed", "cancelled"];
-const ON_ROAD = ["in_transit", "goods_collected"];
+// Older and newer apps name a running trip differently; all of them are running
+const ON_ROAD = ["in_transit", "goods_collected", "loaded", "started", "on_trip"];
 
 const BEFORE_TRIP = ["pending", "awaiting_payment", "payment_submitted", "accepted", "booked", "assigned"];
 

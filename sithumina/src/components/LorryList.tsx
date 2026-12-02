@@ -4,7 +4,7 @@ import React from "react";
 import { Lorry } from "@/lib/mock-lorries";
 import { LorryStatusBadge } from "./LorryStatusBadge";
 import { useLanguage } from "@/context/LanguageContext";
-import { updatedAgo } from "@/lib/lorry-status";
+import { emptyLabel, updatedAgo } from "@/lib/lorry-status";
 
 interface LorryListProps {
   lorries: Lorry[];
@@ -86,6 +86,9 @@ export const LorryList: React.FC<LorryListProps> = ({
                   <span className="text-[var(--mut)] font-medium text-[11.5px]">
                     {lorry.route}
                   </span>
+                  {emptyLabel(lorry) && (
+                    <span className="text-[11px] font-bold text-[#B36200]">{emptyLabel(lorry)}</span>
+                  )}
                 </div>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1">
                   <LorryStatusBadge status={lorry.status} hasSpace={lorry.hasAvailableSpace} />

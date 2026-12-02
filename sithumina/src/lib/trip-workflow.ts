@@ -49,7 +49,7 @@ const sameDriverOrVehicle = (b: Record<string, any>, driverId?: string, plate?: 
 export async function listActiveBookings(): Promise<Doc[]> {
   const bookings = collection(db, "bookings");
   const snaps = await Promise.all([
-    getDocs(query(bookings, where("status", "in", ["in_transit", "goods_collected"]))),
+    getDocs(query(bookings, where("status", "in", ["in_transit", "goods_collected", "loaded", "started", "on_trip"]))),
     // Started trips whose status was moved back
     getDocs(query(bookings, where("driverTripStatus", "in", ["accepted", "loaded"]))),
   ]);

@@ -8,7 +8,7 @@ import { LorryStatusBadge } from "./LorryStatusBadge";
 import { useLanguage } from "@/context/LanguageContext";
 import { LiveLorryBookingModal } from "./LiveLorryBookingModal";
 import { CargoSpace } from "./CargoSpace";
-import { updatedAgo } from "@/lib/lorry-status";
+import { emptyLabel, updatedAgo } from "@/lib/lorry-status";
 
 // Dynamically import the Leaflet dedicated map with SSR disabled
 const DynamicDedicatedRouteMap = dynamic(
@@ -73,6 +73,8 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
   const hasTripPath = Boolean(lorry.startLocation || lorry.endLocation);
   const isMoving = lorry.speedKmH !== undefined && lorry.speedKmH > 2;
   const hasSpace = lorry.hasAvailableSpace !== false;
+  // For a loaded lorry, when and where it should be empty again
+  const emptyText = emptyLabel(lorry, locale);
 
   const modalContent = (
     <div
@@ -300,13 +302,13 @@ export const LorryDetailModal: React.FC<LorryDetailModalProps> = ({
             </div>
 
             {/* Emptying Time if present */}
-            {lorry.emptyTime && (
-              <div className="bg-[#FAF8F3] p-2.5 rounded-xl border border-[#E7E2D0] flex flex-col gap-0.5">
+            {(emptyText || lorry.emptyTime) && (
+              <div className="col-span-2 bg-[#FAF8F3] p-2.5 rounded-xl border border-[#E7E2D0] flex flex-col gap-0.5">
                 <span className="text-[10px] font-bold text-[#8A8474] uppercase tracking-wider">
                   {locale === "en" ? "Emptying Time" : "හිස්වන වෙලාව"}
                 </span>
-                <span className="font-extrabold text-[#26231B] text-[12px] truncate">
-                  {lorry.emptyTime}
+                <span className="font-extrabold text-[#26231B] text-[12px] leading-tight">
+                  {emptyText || lorry.emptyTime}
                 </span>
               </div>
             )}

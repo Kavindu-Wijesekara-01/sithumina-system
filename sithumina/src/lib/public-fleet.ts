@@ -7,6 +7,7 @@ import { db, collection, doc, getDoc, getDocs, query, where } from "@/lib/fs-ser
 import { isOutsideRecord, plateKey } from "@/lib/vehicle-docs";
 import { listActiveBookings } from "@/lib/trip-workflow";
 import { readAllVehicleSpace } from "@/lib/vehicle-space";
+import { estimatedEmpty } from "@/lib/trip-eta";
 
 const MINUTE = 60 * 1000;
 /**
@@ -70,6 +71,9 @@ function toPublic(id: string, data: Data) {
     /** Why the lorry is live: "manual" (online), "trip" (accepted booking) or "standby" (parked at a town). */
     liveMode: ["manual", "trip", "standby"].includes(data.liveMode) ? (data.liveMode as string) : "",
     parkedTown: text(data.parkedTown),
+    /** For a loaded lorry: when and where it should be empty again. */
+    emptyAt: undefined as number | undefined,
+    emptyTown: "",
     /** "standby": waiting at a stand without live GPS. */
     availabilityMode: data.liveMode === "standby" ? "standby" : "gps",
     /** True while a booking trip is running: a new booking travels as a shared load. */
@@ -120,14 +124,31 @@ export async function publicFleet(): Promise<PublicLorry[]> {
 
 let liveCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
 
-/** Bookings running now: plate key to the drivers doing them. */
-async function runningTrips(): Promise<Map<string, Set<string>>> {
-  const trips = new Map<string, Set<string>>();
+interface RunningTrip {
+  drivers: Set<string>;
+  emptyAt?: number;
+  emptyTown: string;
+}
+
+/** Bookings running now, by plate: who is doing them and when the lorry should be empty. */
+async function runningTrips(): Promise<Map<string, RunningTrip>> {
+  const trips = new Map<string, RunningTrip>();
+  const lastEnd = new Map<string, number>();
   for (const b of await listActiveBookings()) {
     const key = plateKey(String(b.assignedPlate || b.selectedVehiclePlate || ""));
     if (!key) continue;
-    if (!trips.has(key)) trips.set(key, new Set());
-    if (b.assignedDriverId) trips.get(key)!.add(String(b.assignedDriverId));
+    let trip = trips.get(key);
+    if (!trip) trips.set(key, (trip = { drivers: new Set(), emptyTown: "" }));
+    if (b.assignedDriverId) trip.drivers.add(String(b.assignedDriverId));
+    // The lorry is empty after its last drop-off
+    const end = estimatedEmpty(b as Parameters<typeof estimatedEmpty>[0]);
+    if (end !== null && end >= (lastEnd.get(key) ?? 0)) {
+      lastEnd.set(key, end);
+      trip.emptyAt = end;
+      trip.emptyTown = text(b.deliveryCity);
+    } else if (!trip.emptyTown) {
+      trip.emptyTown = text(b.deliveryCity);
+    }
   }
   return trips;
 }
@@ -140,7 +161,9 @@ const heartbeat = (v: unknown): number => millis(v);
  *  - "manual": the driver went online and sent a position within 10 minutes;
  *  - "trip": the driver accepted a booking that is still running, and sent one within 10 minutes;
  *  - "standby": the driver parked at a town, within 12 hours.
- * A record without a heartbeat or a reason, an old one, or one whose trip is over, is never shown.
+ * An app from before these reasons existed writes none, so its record counts as a
+ * trip when that driver has a booking running on that lorry, and as nothing else.
+ * A record that is old, or whose trip is over, is never shown.
  */
 async function readLive(): Promise<PublicLorry[]> {
   const [live, mirror, trips, spaces] = await Promise.all([
@@ -149,7 +172,7 @@ async function readLive(): Promise<PublicLorry[]> {
     runningTrips().catch((e) => {
       // Trips that cannot be checked are not trusted
       console.warn("Running trips could not be read:", e);
-      return new Map<string, Set<string>>();
+      return new Map<string, RunningTrip>();
     }),
     readAllVehicleSpace(),
   ]);
@@ -160,17 +183,20 @@ async function readLive(): Promise<PublicLorry[]> {
     const lorry = toPublic(d.id, data);
     const key = plateKey(lorry.plate);
     if (!key || data.isLive !== true || lorry.status === "offline" || data.isOnline === false) continue;
-    const beat = heartbeat(data.beatAt);
-    if (!beat) continue;
-
     const jobs = trips.get(key);
     const driver = String(data.driverId || "");
+    const doing = Boolean(jobs && (!driver || jobs.drivers.has(driver)));
+    const olderApp = lorry.liveMode === "";
+    // An older app's heartbeat is stamped by the server on each position; failing that, its last write
+    const beat = heartbeat(data.beatAt) || (olderApp && doing ? d.updatedTime() : 0);
+    if (!beat) continue;
+
     const fresh = now - beat <= LIVE_FOR_MS;
     const visible =
       lorry.liveMode === "standby"
         ? Boolean(lorry.parkedTown) && !jobs && now - beat <= STAND_FOR_MS
-        : lorry.liveMode === "trip"
-          ? Boolean(jobs && (!driver || jobs.has(driver))) && fresh
+        : lorry.liveMode === "trip" || olderApp
+          ? doing && fresh
           : lorry.liveMode === "manual" && fresh;
     if (!visible) continue;
 
@@ -183,6 +209,8 @@ async function readLive(): Promise<PublicLorry[]> {
       updatedAt: beat,
       status: jobs ? "on_trip" : lorry.status,
       onBookingTrip: Boolean(jobs),
+      emptyAt: jobs?.emptyAt,
+      emptyTown: jobs?.emptyTown || "",
       hasAvailableSpace: space ? space.hasAvailableSpace : lorry.hasAvailableSpace,
       spaceNotes: space ? text(space.spaceNotes) : lorry.spaceNotes,
     });

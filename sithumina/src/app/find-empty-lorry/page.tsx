@@ -9,7 +9,7 @@ import { LorryDetailModal } from "@/components/LorryDetailModal";
 import { LiveLorryBookingModal } from "@/components/LiveLorryBookingModal";
 import { Lorry } from "@/lib/mock-lorries";
 import { CargoSpace } from "@/components/CargoSpace";
-import { updatedAgo } from "@/lib/lorry-status";
+import { emptyLabel, updatedAgo } from "@/lib/lorry-status";
 
 export default function FindEmptyLorryPage() {
   const { locale } = useLanguage();
@@ -189,13 +189,17 @@ export default function FindEmptyLorryPage() {
                       </div>
                     )}
 
-                    {lorry.emptyTime && (
-                      <div>
-                        <strong className="text-[var(--ink)] font-bold">
-                          {locale === "en" ? "Available Time:" : "හිස්වන වේලාව:"}
-                        </strong>{" "}
-                        {lorry.emptyTime}
-                      </div>
+                    {lorry.status === "on_trip" && emptyLabel(lorry, locale) ? (
+                      <div className="font-bold text-[#B36200]">{emptyLabel(lorry, locale)}</div>
+                    ) : (
+                      lorry.emptyTime && (
+                        <div>
+                          <strong className="text-[var(--ink)] font-bold">
+                            {locale === "en" ? "Available Time:" : "හිස්වන වේලාව:"}
+                          </strong>{" "}
+                          {lorry.emptyTime}
+                        </div>
+                      )
                     )}
 
                     {/* Facility Tags */}

@@ -8,7 +8,7 @@ import { Lorry, LorryStatus } from "@/lib/mock-lorries";
 import { LorryStatusBadge } from "./LorryStatusBadge";
 import { LiveRoute } from "./LiveRoute";
 import { CargoSpace } from "./CargoSpace";
-import { availabilityLabel, updatedAgo } from "@/lib/lorry-status";
+import { availabilityLabel, emptyLabel, updatedAgo } from "@/lib/lorry-status";
 
 interface LeafletMapInnerProps {
   lorries: Lorry[];
@@ -340,16 +340,15 @@ export const LeafletMapInner: React.FC<LeafletMapInnerProps> = ({
                           <b>{lorry.startLocation}</b>
                         </div>
                       )}
-                      {lorry.endLocation && (
+                      {(lorry.emptyTown || lorry.endLocation) && (
                         <div>
                           <span className="text-[#7A6200] font-semibold">Destination:</span>{" "}
-                          <b>{lorry.endLocation}</b>
+                          <b>{lorry.emptyTown || lorry.endLocation}</b>
                         </div>
                       )}
-                      {lorry.emptyTime && (
+                      {emptyLabel(lorry) && (
                         <div>
-                          <span className="text-[#7A6200] font-semibold">Est. Empty:</span>{" "}
-                          <b className="text-[#B36200]">{lorry.emptyTime}</b>
+                          <b className="text-[#B36200]">{emptyLabel(lorry)}</b>
                         </div>
                       )}
                       {lorry.returnRoute && (

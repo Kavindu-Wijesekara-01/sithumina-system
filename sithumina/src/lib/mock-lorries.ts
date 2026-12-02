@@ -17,6 +17,9 @@ export interface Lorry {
   hasAvailableSpace?: boolean;
   spaceNotes?: string;
   parkedTown?: string;
+  /** For a loaded lorry: when it should be empty, and where. */
+  emptyAt?: number;
+  emptyTown?: string;
   /** "standby": waiting at a stand without live GPS. */
   availabilityMode?: "gps" | "standby";
   /** A booking trip is running, so a new booking travels as a shared load. */
