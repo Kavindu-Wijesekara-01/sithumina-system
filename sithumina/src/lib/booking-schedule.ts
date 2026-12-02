@@ -361,6 +361,15 @@ function sameRider(a: SchedulableBooking, b: SchedulableBooking): boolean {
  * for either the same Lorry OR the same Rider/Driver.
  * Seamlessly supports both single-day and multi-day (overnight/multi-date) bookings.
  */
+/**
+ * A booking saved as pending may have a start time but no end time yet. Until it is
+ * known, the lorry and rider are held until the end of the booking's last day.
+ */
+export function assumedEndTime(startTime?: string | null, endTime?: string | null): string {
+  const end = String(endTime || "").trim();
+  return end || (String(startTime || "").trim() ? "24:00" : "");
+}
+
 export function findBookingScheduleConflict(
   candidate: SchedulableBooking & { excludeBookingId?: string; endDate?: string },
   existingBookings: SchedulableBooking[]
@@ -373,7 +382,7 @@ export function findBookingScheduleConflict(
     candidateStartDate,
     candidate.startTime,
     candidateEndDate,
-    candidate.endTime,
+    assumedEndTime(candidate.startTime, candidate.endTime),
     candidateDates
   );
   if (!candidateCheck.valid) {
@@ -395,7 +404,7 @@ export function findBookingScheduleConflict(
       existingStartDate,
       existing.startTime,
       existingEndDate,
-      existing.endTime,
+      assumedEndTime(existing.startTime, existing.endTime),
       existingDates
     );
 

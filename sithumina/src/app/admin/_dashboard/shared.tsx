@@ -109,6 +109,8 @@ export interface ManualBookingForm {
   helpersNeeded: boolean;
   helpersCount: string;
   notes: string;
+  /** Saved as pending: distance, end time and fare may be left for later. */
+  savePending: boolean;
 }
 export interface LorryFormState {
   plate: string;

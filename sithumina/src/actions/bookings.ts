@@ -43,6 +43,7 @@ import {
   getCanonicalCustomerId,
 } from "@/lib/phone-utils";
 import {
+  assumedEndTime,
   cleanRiderName,
   findBookingScheduleConflict,
   hasAssignedRider,
@@ -514,18 +515,20 @@ export async function createBookingAction(
         ["accepted", "booked", "assigned", "in_transit"].includes(initialStatus));
 
     if (requiresScheduleValidation) {
+      // Saved as pending, the end time can be added later; until then the day is held
+      const endUnknown = initialStatus === "pending" && !cleanEndTime;
       const scheduleCheck = validateScheduleTimeAndDates(
         date,
         cleanStartTime,
         rawEndDate,
-        cleanEndTime,
+        endUnknown ? assumedEndTime(cleanStartTime, "") : cleanEndTime,
         rawDates
       );
       if (!scheduleCheck.valid) {
         return { success: false, error: scheduleCheck.error };
       }
       cleanStartTime = scheduleCheck.startTime;
-      cleanEndTime = scheduleCheck.endTime;
+      cleanEndTime = endUnknown ? "" : scheduleCheck.endTime;
       resolvedDates = scheduleCheck.dates;
       resolvedDaysNeeded = scheduleCheck.daysCount;
 

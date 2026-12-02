@@ -4,7 +4,7 @@ import { statusAfterUpdate } from "@/lib/trip-state";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { StoredBooking, StoredRegistration } from "@/lib/server-store";
 import { normalizePlate, normalizePhoneNumber, phonesMatch } from "@/lib/phone-utils";
-import { cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
+import { assumedEndTime, cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { PaymentSlipRecord, savePaymentBankAccounts, fetchPaymentSlipFromDb, deletePaymentSlipFromDb, dataUrlToBlobUrl } from "@/lib/payment-settings";
 import { db } from "@/lib/firebase";
 import { doc, deleteDoc } from "firebase/firestore";
@@ -943,9 +943,11 @@ export function useStage2(previous: Stage1) {
       showToast("Pickup and delivery locations are required.", "error");
       return;
     }
+    // Saved as pending, distance, end time and fare may be filled in later
+    const pending = manualForm.savePending;
     const parsedDistKm = Number(String(manualForm.distanceKm || "").replace(/[^0-9.]/g, ""));
-    if (!parsedDistKm || parsedDistKm <= 0) {
-      showToast("Distance in KM is mandatory.", "error");
+    if ((!pending || manualForm.distanceKm.trim()) && (!parsedDistKm || parsedDistKm <= 0)) {
+      showToast(pending ? "Enter a distance above 0 KM, or leave it empty." : "Distance in KM is mandatory.", "error");
       return;
     }
     if (!manualForm.date.trim()) {
@@ -967,11 +969,12 @@ export function useStage2(previous: Stage1) {
       manualForm.isMultiDate && manualForm.endDate
         ? getDatesBetween(manualForm.date.trim(), manualForm.endDate.trim())
         : [manualForm.date.trim()];
+    const endUnknown = pending && !manualForm.endTime.trim();
     const scheduleCheck = validateScheduleTimeAndDates(
       manualForm.date.trim(),
       manualForm.startTime,
       resolvedEndDate,
-      manualForm.endTime,
+      endUnknown ? assumedEndTime(manualForm.startTime, "") : manualForm.endTime,
       rawDates
     );
     if (!scheduleCheck.valid) {
@@ -1008,12 +1011,14 @@ export function useStage2(previous: Stage1) {
       return;
     }
     const parsedAmount = Number(String(manualForm.quotedAmount || "").replace(/[^0-9.]/g, ""));
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      showToast("Please enter a valid booking amount (LKR).", "error");
+    const amountGiven = Boolean(manualForm.quotedAmount.trim());
+    if ((!pending || amountGiven) && (!Number.isFinite(parsedAmount) || parsedAmount <= 0)) {
+      showToast(pending ? "Enter an amount above 0, or leave it empty." : "Please enter a valid booking amount (LKR).", "error");
       return;
     }
-    const isPaymentSuccess = manualForm.paymentStatusMode === "success";
-    const isPaymentPartial = manualForm.paymentStatusMode === "partial";
+    // Nothing is paid on a pending booking yet
+    const isPaymentSuccess = !pending && manualForm.paymentStatusMode === "success";
+    const isPaymentPartial = !pending && manualForm.paymentStatusMode === "partial";
     const parsedAdvance = isPaymentPartial
       ? Number(String(manualForm.advanceAmount || "").replace(/[^0-9.]/g, ""))
       : isPaymentSuccess
@@ -1056,7 +1061,7 @@ export function useStage2(previous: Stage1) {
         dates: scheduleCheck.dates,
         endDate: scheduleCheck.endDate,
         startTime: scheduleCheck.startTime,
-        endTime: scheduleCheck.endTime,
+        endTime: endUnknown ? "" : scheduleCheck.endTime,
         vehicleType: resolvedType,
         assignedPlate: resolvedPlate,
         assignedLorryId: resolvedLorryId,
@@ -1068,10 +1073,10 @@ export function useStage2(previous: Stage1) {
         daysNeeded: scheduleCheck.daysCount,
         cargoWeight: manualForm.cargoWeight.trim() || undefined,
         ...helperFields({ helpersNeeded: manualForm.helpersNeeded, helpersCount: manualForm.helpersCount }),
-        status: isPaymentSuccess || isPaymentPartial ? "assigned" : "awaiting_payment",
-        quotedAmount: parsedAmount,
-        advanceAmount: parsedAdvance,
-        pendingAmount: calculatedPending,
+        status: pending ? "pending" : isPaymentSuccess || isPaymentPartial ? "assigned" : "awaiting_payment",
+        quotedAmount: pending && !amountGiven ? undefined : parsedAmount,
+        advanceAmount: pending ? undefined : parsedAdvance,
+        pendingAmount: pending && !amountGiven ? undefined : calculatedPending,
         paymentMethod: manualForm.paymentMethod || "cash_manual",
         paymentBankUsed:
           manualForm.paymentMethod === "bank_transfer"
@@ -1121,7 +1126,9 @@ export function useStage2(previous: Stage1) {
           const createdB = res.data.booking;
           setBookings((prev) => [createdB, ...prev.filter((b) => b.id !== createdB.id)]);
         }
-        showToast(
+        if (pending) {
+          showToast(`Booking saved as pending for ${scheduleCheck.startDate}. Add the missing details in Edit Booking, then assign it.`);
+        } else showToast(
           `Manual booking created (Rs. ${parsedAmount.toLocaleString()} · ${isPaymentSuccess ? "Payment Success" : "Payment Pending"
           }) for ${formatJourneyScheduleSummary(
             scheduleCheck.startDate,
@@ -1163,6 +1170,7 @@ export function useStage2(previous: Stage1) {
           helpersNeeded: false,
           helpersCount: "1",
           notes: "",
+          savePending: false,
         });
       } else {
         showToast(res.error || "Failed to create manual booking.", "error");

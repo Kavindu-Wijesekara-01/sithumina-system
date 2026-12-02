@@ -928,10 +928,8 @@ export async function getAllLorries(): Promise<LorryRecord[]> {
 /** The website uses the same limits: parked heartbeats are minutes apart. */
 function staleAfterMs(lorry: LorryRecord): number {
   if (lorry.availabilityMode === "standby") return STANDBY_FOR_MS;
-  // A loaded lorry often crosses places with no signal, so it is kept for half an hour
-  if (lorry.status === "on_trip") return 30 * 60 * 1000;
-  // An empty lorry sending GPS reports every few minutes at the slowest
-  return 10 * 60 * 1000;
+  // A lorry sending GPS often crosses places with no signal, so it is kept for half an hour
+  return 30 * 60 * 1000;
 }
 
 /**

@@ -94,12 +94,14 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between">
-                    <span className="text-red-700 font-bold">Distance (KM) *</span>
-                    <span className="text-xs bg-amber-100 text-amber-900 font-mono px-1 rounded">Required</span>
+                    <span className="text-red-700 font-bold">Distance (KM){editingBookingModal.booking.status === "pending" ? "" : " *"}</span>
+                    <span className="text-xs bg-amber-100 text-amber-900 font-mono px-1 rounded">
+                      {editingBookingModal.booking.status === "pending" ? "Optional while pending" : "Required"}
+                    </span>
                   </label>
                   <input
                     type="number"
-                    required
+                    required={editingBookingModal.booking.status !== "pending"}
                     min="0.1"
                     step="0.1"
                     value={editingBookingModal.distanceKm}
@@ -146,10 +148,12 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">End Time *</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    End Time{editingBookingModal.booking.status === "pending" ? " (optional while pending)" : " *"}
+                  </label>
                   <input
                     type="time"
-                    required
+                    required={editingBookingModal.booking.status !== "pending"}
                     value={editingBookingModal.endTime}
                     onChange={(e) => setEditingBookingModal((p) => p ? { ...p, endTime: e.target.value } : null)}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-semibold text-gray-900 focus:outline-none focus:border-gray-900"

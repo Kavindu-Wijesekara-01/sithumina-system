@@ -2,7 +2,7 @@
 
 import { normalizePlate } from "@/lib/phone-utils";
 import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
-import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
+import { addDaysToYYYYMMDD, assumedEndTime, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
@@ -36,11 +36,12 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
           manualForm.isMultiDate && manualForm.endDate
             ? getDatesBetween(manualForm.date, manualForm.endDate)
             : [manualForm.date];
+        const pending = manualForm.savePending;
         const manualTimeCheck = validateScheduleTimeAndDates(
           manualForm.date,
           manualForm.startTime,
           manualForm.isMultiDate && manualForm.endDate ? manualForm.endDate : manualForm.date,
-          manualForm.endTime,
+          pending ? assumedEndTime(manualForm.startTime, manualForm.endTime) : manualForm.endTime,
           manualDates
         );
         const manualResolvedPlate = manualForm.plate || fleetVehicles[0]?.plate || "";
@@ -179,6 +180,20 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                     </>
                   );
                 })()}
+                <label className={`flex items-start gap-3 p-3 rounded-md border cursor-pointer ${pending ? "bg-amber-50 border-amber-400" : "bg-white border-gray-300"}`}>
+                  <input
+                    type="checkbox"
+                    checked={pending}
+                    onChange={(e) => setManualForm((p) => ({ ...p, savePending: e.target.checked }))}
+                    className="mt-0.5 h-4 w-4 accent-gray-900"
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold text-gray-900">Save as Pending (Details Incomplete)</span>
+                    <span className="block text-xs text-gray-600">
+                      Distance, end time and fare can be left empty and added later in Edit Booking. The rider is not sent the booking until it is assigned.
+                    </span>
+                  </span>
+                </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Pickup Location *</label>
@@ -220,12 +235,12 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1 flex items-center justify-between">
-                      <span className="font-bold text-gray-900">Distance (KM) *</span>
-                      <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-mono font-bold">KM *</span>
+                      <span className="font-bold text-gray-900">Distance (KM){pending ? " (optional)" : " *"}</span>
+                      <span className="text-xs bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-mono font-bold">KM</span>
                     </label>
                     <input
                       type="number"
-                      required
+                      required={!pending}
                       min="0.1"
                       step="0.1"
                       aria-label="Manual booking distance in km"
@@ -447,11 +462,12 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                     )}
                     <div>
                       <label className="block text-xs font-medium text-gray-700 mb-1">
-                        {manualForm.isMultiDate ? "Delivery Time *" : "End Time *"}
+                        {manualForm.isMultiDate ? "Delivery Time" : "End Time"}
+                        {pending ? " (optional)" : " *"}
                       </label>
                       <input
                         type="time"
-                        required
+                        required={!pending}
                         aria-label="Manual booking end time"
                         value={manualForm.endTime}
                         onChange={(e) => setManualForm((p) => ({ ...p, endTime: e.target.value }))}
@@ -491,11 +507,11 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">Amount (LKR) *</label>
+                      <label className="block text-xs font-medium text-gray-700 mb-1">Amount (LKR){pending ? " (optional)" : " *"}</label>
                       <input
                         type="number"
                         min="1"
-                        required
+                        required={!pending}
                         aria-label="Manual booking amount LKR"
                         value={manualForm.quotedAmount}
                         onChange={(e) => setManualForm((p) => ({ ...p, quotedAmount: e.target.value }))}
@@ -513,7 +529,10 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                       />
                     </div>
                   </div>
-                  <div>
+                  {pending ? (
+                    <p className="text-xs text-amber-900">Payment is recorded once the booking is confirmed.</p>
+                  ) : null}
+                  <div className={pending ? "hidden" : undefined}>
                     <span className="block text-xs font-medium text-gray-700 mb-1.5">
                       Select Payment Status *
                     </span>
@@ -577,7 +596,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                             type="number"
                             min="1"
                             step="1"
-                            required
+                            required={!pending}
                             value={manualForm.advanceAmount}
                             onChange={(e) => setManualForm((p) => ({ ...p, advanceAmount: e.target.value }))}
                             className="w-full px-3 py-1.5 rounded-md border border-amber-300 bg-white text-sm font-semibold text-gray-900 focus:border-amber-600 focus:outline-none"
@@ -688,7 +707,9 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                   >
                     {manualSubmitting
                       ? "Creating..."
-                      : manualForm.paymentStatusMode === "success"
+                      : pending
+                        ? "Save as Pending"
+                        : manualForm.paymentStatusMode === "success"
                         ? "Create Paid Booking"
                         : manualForm.paymentStatusMode === "partial"
                           ? "Create Booking with Advance"

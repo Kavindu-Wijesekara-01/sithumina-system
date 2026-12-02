@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { StoredBooking, StoredComplaint, PaymentSlipStatus, BookingPaymentMethod, StoredRegistration, StoredInquiry, StoredCustomer } from "@/lib/server-store";
 import { normalizePlate, normalizePhoneNumber, phonesMatch } from "@/lib/phone-utils";
-import { cleanRiderName, findBookingScheduleConflict, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
+import { assumedEndTime, cleanRiderName, findBookingScheduleConflict, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { BankAccountSetting, PaymentSlipRecord, subscribePaymentBankAccounts, subscribePaymentSlipMetadataList } from "@/lib/payment-settings";
 import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
@@ -215,6 +215,7 @@ export function useStage1() {
     helpersNeeded: false,
     helpersCount: "1",
     notes: "",
+    savePending: false,
   });
   const [manualSubmitting, setManualSubmitting] = useState(false);
   const [manualRegisteringClient, setManualRegisteringClient] = useState(false);
@@ -416,11 +417,14 @@ export function useStage1() {
       showToast("Pickup and delivery locations are required.", "error");
       return;
     }
+    // A booking saved as pending may still be missing its distance and end time
+    const stillPending = editingBookingModal.booking.status === "pending";
     const distNum = Number(String(distanceKm || "").replace(/[^0-9.]/g, ""));
-    if (!distNum || distNum <= 0) {
-      showToast("Distance in KM is mandatory.", "error");
+    if ((!stillPending || String(distanceKm || "").trim()) && (!distNum || distNum <= 0)) {
+      showToast(stillPending ? "Enter a distance above 0 KM, or leave it empty." : "Distance in KM is mandatory.", "error");
       return;
     }
+    const endUnknown = stillPending && !String(endTime || "").trim();
     if (!date.trim()) {
       showToast("Please enter a booking date.", "error");
       return;
@@ -431,7 +435,7 @@ export function useStage1() {
       date.trim(),
       startTime,
       resolvedEndDate,
-      endTime,
+      endUnknown ? assumedEndTime(startTime, "") : endTime,
       rawDates
     );
     if (!scheduleCheck.valid) {
@@ -451,8 +455,8 @@ export function useStage1() {
         date: scheduleCheck.startDate,
         dates: scheduleCheck.dates,
         startTime: scheduleCheck.startTime,
-        endTime: scheduleCheck.endTime,
-        distanceKm: distNum,
+        endTime: endUnknown ? "" : scheduleCheck.endTime,
+        distanceKm: distNum || undefined,
         tripDirection,
         pickupCity: pickupCity.trim(),
         deliveryCity: deliveryCity.trim(),
@@ -578,6 +582,7 @@ export function useStage1() {
       helpersNeeded: false,
       helpersCount: "1",
       notes: "",
+      savePending: false,
     });
     setShowManualModal(true);
   };

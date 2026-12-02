@@ -28,6 +28,7 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
     handleSaveBookingSchedule,
     handleSendQuote,
     individualBookings,
+    openEditBookingModal,
     individualSearch,
     individualSearchMatchesAnyStatusCount,
     loadingBookings,
@@ -232,6 +233,19 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                               ) : null
                             ) : null}
                             <StatusBadge status={b.status} />
+                            {!["completed", "delivered", "cancelled"].includes(b.status) ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openEditBookingModal(b);
+                                }}
+                                className="inline-flex items-center px-2.5 py-1 rounded-md border border-white/20 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
+                                title="Edit Booking"
+                              >
+                                Edit
+                              </button>
+                            ) : null}
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-white/20 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 transition-colors">
                               {isExpanded ? "Hide" : "Show Details"}
                               <svg
@@ -278,6 +292,8 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                                 <span className="font-semibold text-gray-900">
                                   {formatTimeDurationLabel(b.startTime, b.endTime)}
                                 </span>
+                              ) : b.startTime ? (
+                                <span className="text-amber-800 font-medium">From {formatTime12h(b.startTime)} · end time not set</span>
                               ) : (
                                 <span className="text-amber-800 font-medium">Time not set</span>
                               )}
