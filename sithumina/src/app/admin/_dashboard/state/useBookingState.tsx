@@ -274,9 +274,10 @@ export function useStage1() {
           plate: emp.plateNumber,
         };
       }
-      // 2. Drivers roster
+      // 2. Drivers roster: only an outside owner's own driver record. A company
+      // rider's usual lorry can be given to any rider, and the rider to any lorry.
       const drv = drivers.find(
-        (d) => normalizePlate(d.plate) === norm
+        (d) => d.isOutsideDriver && normalizePlate(d.plate) === norm
       );
       if (drv) {
         return {

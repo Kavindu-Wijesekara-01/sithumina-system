@@ -1,6 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
 import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
@@ -318,7 +319,7 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                         className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
                       >
                         <option value="">Select Rider</option>
-                        {drivers.map((d) => {
+                        {companyRiders(drivers, assignModal.driverName).map((d) => {
                           const busy = busyWith({ assignedDriverId: d.driverId });
                           return (
                             <option key={d.driverId} value={d.name}>
@@ -328,6 +329,25 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                           );
                         })}
                       </select>
+                      <UsualLorryHint
+                        drivers={drivers}
+                        driverId={assignModal.driverId}
+                        driverName={assignModal.driverName}
+                        plate={assignModal.plate}
+                        onUse={(plate) =>
+                          setAssignModal((p) =>
+                            p
+                              ? {
+                                  ...p,
+                                  plate,
+                                  lorryId:
+                                    fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.id ||
+                                    `lorry-${normalizePlate(plate).toLowerCase()}`,
+                                }
+                              : null
+                          )
+                        }
+                      />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-[#111827] mb-1">

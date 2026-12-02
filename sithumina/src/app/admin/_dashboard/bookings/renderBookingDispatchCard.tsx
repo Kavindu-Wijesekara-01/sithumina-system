@@ -1,6 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
+import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
 import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import React from "react";
 import { StoredBooking } from "@/lib/server-store";
@@ -866,17 +867,40 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
                               driverId: drv?.driverId || "",
                               driverName: drv?.name || e.target.value,
                               driverPhone: drv?.phone || "",
+                              // Only a suggestion, and only while no lorry is chosen
+                              ...(!draft.plate && drv?.plate
+                                ? {
+                                    plate: drv.plate,
+                                    lorryId:
+                                      fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(drv.plate))?.id ||
+                                      `lorry-${normalizePlate(drv.plate).toLowerCase()}`,
+                                  }
+                                : {}),
                             });
                           }}
                           className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-xs text-gray-900 focus:border-gray-900 focus:outline-none"
                         >
                           <option value="">Select Rider</option>
-                          {drivers.map((d) => (
+                          {companyRiders(drivers, draft.driverName).map((d) => (
                             <option key={d.driverId} value={d.name}>
                               {d.name} ({d.driverId}) - {d.phone}
                             </option>
                           ))}
                         </select>
+                        <UsualLorryHint
+                          drivers={drivers}
+                          driverId={draft.driverId}
+                          driverName={draft.driverName}
+                          plate={draft.plate || b.assignedPlate}
+                          onUse={(plate) =>
+                            updateScheduleDraft(b, {
+                              plate,
+                              lorryId:
+                                fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.id ||
+                                `lorry-${normalizePlate(plate).toLowerCase()}`,
+                            })
+                          }
+                        />
                       </div>
                     )}
                   </div>

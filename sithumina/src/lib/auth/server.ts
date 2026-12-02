@@ -8,7 +8,7 @@
 import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase-admin";
-import { db, doc, getDoc } from "@/lib/fs-server";
+import { collection, db, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
 import { findVehicleDocs } from "@/lib/vehicle-docs";
 import type { Role } from "./identity";
 
@@ -81,14 +81,40 @@ export async function driverOwnsBooking(session: Session, bookingId: string): Pr
 
 const vehicleKey = (v: unknown) => String(v || "").replace(/^lorry-/i, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** True when the plate or lorry ID is the signed-in driver's own vehicle. */
+const OPEN_JOB = ["pending_acceptance", "accepted", "in_transit", "goods_collected"];
+const jobVehicles = new Map<string, { at: number; keys: Set<string> }>();
+
+/** Vehicles named on this driver's jobs that are being done now, for 30 seconds at a time. */
+async function vehiclesOnOpenJobs(driverId: string): Promise<Set<string>> {
+  const cached = jobVehicles.get(driverId);
+  if (cached && Date.now() - cached.at < 30_000) return cached.keys;
+  const keys = new Set<string>();
+  try {
+    const jobs = await getDocs(query(collection(db, "dispatches"), where("driverId", "==", driverId)));
+    for (const job of jobs.docs) {
+      const data = job.data();
+      if (!OPEN_JOB.includes(String(data.status || ""))) continue;
+      for (const v of [data.assignedPlate, data.vehiclePlate, data.vehicleId]) {
+        if (vehicleKey(v)) keys.add(vehicleKey(v));
+      }
+    }
+  } catch (e) {
+    console.warn("A driver's jobs could not be read:", e);
+  }
+  jobVehicles.set(driverId, { at: Date.now(), keys });
+  return keys;
+}
+
+/**
+ * True when the plate or lorry ID is the signed-in driver's own vehicle, or the
+ * lorry the office has given them for a job they are doing.
+ */
 export async function driverOwnsVehicle(session: Session, vehicle: string): Promise<boolean> {
   const key = vehicleKey(vehicle);
   if (!key) return false;
   const driver = (await getDoc(doc(db, "drivers", session.driverId))).data();
-  return Boolean(
-    driver && [driver.plate, driver.lorryId, session.driverId].some((own) => vehicleKey(own) === key)
-  );
+  if (driver && [driver.plate, driver.lorryId, session.driverId].some((own) => vehicleKey(own) === key)) return true;
+  return (await vehiclesOnOpenJobs(session.driverId)).has(key);
 }
 
 /**

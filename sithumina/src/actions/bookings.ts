@@ -28,6 +28,7 @@ import { performTripAction, planTrip, refreshVehicleTripState, sharedLoadLink, T
 import { isActiveTrip, normalizeVehicleKey, statusAfterUpdate, tripFields, OPEN_STATUSES } from "@/lib/trip-state";
 import { SHARED_LOAD } from "@/lib/shared-load";
 import { readVehicleSpace } from "@/lib/vehicle-space";
+import { bookingVehicle, vehicleFieldsFor } from "@/lib/booking-vehicle";
 import { publicLiveLorries } from "@/lib/public-fleet";
 import { sendDispatchPush } from "@/lib/push";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
@@ -289,7 +290,7 @@ async function syncBookingDispatchDoc(
 
   const hasDriver = Boolean(newDriverId || extra?.driverName || booking.assignedDriverName);
   if (effectiveLorryId && (isLive || hasDriver)) {
-    const places = await dispatchPlaces(booking, cloud);
+    const [places, vehicle] = await Promise.all([dispatchPlaces(booking, cloud), bookingVehicle(plate, effectiveLorryId)]);
     const hasSlip = Boolean(
       booking.paymentSlipId ||
       booking.paymentSlipStatus === "approved" ||
@@ -301,6 +302,9 @@ async function syncBookingDispatchDoc(
     const dispatchPayload: Record<string, any> = {
       riderId: effectiveLorryId,
       assignedPlate: plate,
+      // This booking's own lorry, which the rider uses for the trip instead of their usual one
+      vehicleId: vehicle?.vehicleId || effectiveLorryId,
+      vehiclePlate: plate,
       bookingId: booking.id,
       customerName: booking.customerName,
       customerPhone: booking.customerPhone,
@@ -322,7 +326,7 @@ async function syncBookingDispatchDoc(
       deliveryCity: booking.deliveryCity,
       cargo: booking.packageDetails || booking.cargoNature || "",
       cargoNature: booking.cargoNature || "",
-      vehicleType: booking.vehicleType,
+      vehicleType: vehicle?.vehicleType || String(cloud.vehicleType || "") || booking.vehicleType,
       date: booking.date,
       dates: booking.dates || (booking.date ? [booking.date] : []),
       daysNeeded: booking.daysNeeded || 1,
@@ -667,7 +671,12 @@ export async function createBookingAction(
         );
       }
 
+      const createdVehicle = await bookingVehicle(
+        input.assignedPlate?.trim() || resolvedDriverMeta.resolvedPlate,
+        input.assignedLorryId?.trim() || resolvedDriverMeta.resolvedLorryId
+      );
       const bookingPayload: Record<string, any> = {
+        ...(createdVehicle ? vehicleFieldsFor(createdVehicle, { vehicleType }) : {}),
         id: booking.id,
         trackingId: booking.id,
         customerName,
@@ -1403,6 +1412,12 @@ export async function updateBookingStatusAction(
 
       if (effectivePlate) updateFields.externalOwnerId = outsideOwner?.id || "";
 
+      // The lorry chosen for this booking, independent of the rider's own
+      if (effectiveAssignment.assignedPlate) {
+        const chosen = await bookingVehicle(effectiveAssignment.assignedPlate, effectiveAssignment.assignedLorryId);
+        if (chosen) Object.assign(updateFields, vehicleFieldsFor(chosen, existingBooking));
+      }
+
       if (
         isNewAssignment &&
         existingBooking?.bookingType === "live_lorry" &&
@@ -1601,6 +1616,10 @@ export async function editBookingAction(
       (targetPlate && normalizePlate(targetPlate) !== normalizePlate(before.assignedPlate))
     );
     if (targetPlate && (outsideEmp || before.externalOwnerId)) changes.externalOwnerId = outsideEmp?.id || "";
+    if (targetPlate) {
+      const chosen = await bookingVehicle(targetPlate, updates.assignedLorryId);
+      if (chosen) Object.assign(changes, vehicleFieldsFor(chosen, before));
+    }
 
     if (
       targetPlate &&

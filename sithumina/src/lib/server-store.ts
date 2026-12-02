@@ -138,6 +138,11 @@ export interface StoredBooking {
   externalOwnerId?: string;
   tripRole?: "primary" | "return";
   parentBookingId?: string;
+  /** The lorry given to this booking, whatever the rider usually drives. */
+  vehicleId?: string;
+  vehiclePlate?: string;
+  /** What the customer first asked for, kept when the lorry's own type replaces it. */
+  requestedVehicleType?: string;
   /** "shared_en_route" for a load added to a running trip. */
   bookingCategory?: string;
   primaryBookingNumber?: string;

@@ -1,6 +1,7 @@
 "use client";
 
 import { normalizePlate } from "@/lib/phone-utils";
+import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
@@ -236,17 +237,45 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
                           assignedDriverId: drv?.driverId || "",
                           assignedDriverName: drv?.name || e.target.value,
                           assignedDriverPhone: drv?.phone || "",
+                          // Only a suggestion, and only while no lorry is chosen
+                          ...(!p.assignedPlate && drv?.plate
+                            ? {
+                                assignedPlate: drv.plate,
+                                assignedLorryId:
+                                  fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(drv.plate))?.id ||
+                                  p.assignedLorryId,
+                              }
+                            : {}),
                         } : null);
                       }}
                       className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-medium text-gray-900 focus:outline-none focus:border-gray-900"
                     >
                       <option value="">Select Rider</option>
-                      {drivers.map((d) => (
+                      {companyRiders(drivers, editingBookingModal.assignedDriverName).map((d) => (
                         <option key={d.id || d.driverId} value={d.name}>
                           {d.name} ({d.driverId})
                         </option>
                       ))}
                     </select>
+                    <UsualLorryHint
+                      drivers={drivers}
+                      driverId={editingBookingModal.assignedDriverId}
+                      driverName={editingBookingModal.assignedDriverName}
+                      plate={editingBookingModal.assignedPlate}
+                      onUse={(plate) =>
+                        setEditingBookingModal((p) =>
+                          p
+                            ? {
+                                ...p,
+                                assignedPlate: plate,
+                                assignedLorryId:
+                                  fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.id ||
+                                  p.assignedLorryId,
+                              }
+                            : null
+                        )
+                      }
+                    />
                   </div>
                 )}
               </div>

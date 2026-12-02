@@ -1,6 +1,7 @@
 "use client";
 
 import { normalizePlate } from "@/lib/phone-utils";
+import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
 import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
@@ -326,12 +327,27 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                         className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-900 focus:border-gray-900 focus:outline-none"
                       >
                         <option value="">Select Rider</option>
-                        {drivers.map((d) => (
+                        {companyRiders(drivers, manualForm.driverName).map((d) => (
                           <option key={d.driverId} value={d.name}>
                             {d.name} ({d.driverId}) - {d.phone}
                           </option>
                         ))}
                       </select>
+                      <UsualLorryHint
+                        drivers={drivers}
+                        driverId={manualForm.driverId}
+                        driverName={manualForm.driverName}
+                        plate={manualResolvedPlate}
+                        onUse={(plate) =>
+                          setManualForm((p) => ({
+                            ...p,
+                            plate,
+                            vehicleType:
+                              fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.vehicleType ||
+                              p.vehicleType,
+                          }))
+                        }
+                      />
                     </div>
                   )}
                 </div>
