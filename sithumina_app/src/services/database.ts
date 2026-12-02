@@ -4,7 +4,7 @@ import { STANDBY_FOR_MS } from "./availability";
 import { db } from "../config/firebase";
 import { SRI_LANKA_CITIES } from "../data/sri-lanka-cities";
 import { tripDirectionOf, type TripDirection } from "./trip-direction";
-import { doc, setDoc, deleteDoc, runTransaction, getDoc, getDocs, collection, query, where, onSnapshot, updateDoc, orderBy, limit } from "firebase/firestore";
+import { doc, setDoc, deleteDoc, runTransaction, getDoc, getDocs, collection, query, where, onSnapshot, updateDoc, orderBy, limit, serverTimestamp } from "firebase/firestore";
 
 /**
  * Recursively strips undefined keys so Firestore setDoc / updateDoc never fails with
@@ -483,6 +483,12 @@ export interface LorryGpsMetadata {
   spaceNotes?: string;
   /** "standby" is a stand listing without GPS; anything else is a live position. */
   availabilityMode?: "gps" | "standby";
+  /**
+   * Why this lorry is on the map: the driver went online ("manual"), accepted a
+   * booking ("trip") or parked at a town ("standby"). The website lists no other.
+   */
+  liveMode?: "manual" | "trip" | "standby";
+  parkedTown?: string;
   startLat?: number;
   startLng?: number;
   endLat?: number;
@@ -528,6 +534,7 @@ export async function updateLorryGpsLocation(
       isOnline: true,
       ...(meta || {}),
       availabilityMode: "gps",
+      parkedTown: "",
     }),
   }).catch((e) => console.warn("API GPS sync notice:", e));
 
@@ -543,9 +550,13 @@ export async function updateLorryGpsLocation(
       isLive: true,
       isOnline: true,
       availabilityMode: "gps",
+      parkedTown: "",
+      // The server's clock: the website lists a lorry only while this is recent
+      beatAt: serverTimestamp(),
       lastUpdated: "Just now",
       updatedAt: Date.now(),
     };
+    if (meta?.liveMode) payload.liveMode = meta.liveMode;
     if (meta?.plate) payload.plate = meta.plate;
     if (meta?.driverName) payload.driverName = meta.driverName;
     if (meta?.driverId) payload.driverId = meta.driverId;
@@ -630,7 +641,9 @@ export async function updateLorryTripStatus(
 export async function stopLorryLiveBroadcasting(
   lorryId: string,
   plate?: string,
-  driverId?: string
+  driverId?: string,
+  /** Signing out: take every lorry of this driver off the map, whatever its plate. */
+  options: { everything?: boolean } = {}
 ): Promise<void> {
   const cleanId = resolveSafeLorryDocId(lorryId, plate, driverId);
   const cleanPlate = (plate || "").trim().toUpperCase();
@@ -646,10 +659,25 @@ export async function stopLorryLiveBroadcasting(
 
   // Only take the vehicle off the live map. Fleet records must never be deleted here.
   // updateDoc fails harmlessly for IDs that have no document.
-  const offline = { isLive: false, isOnline: false, speedKmH: 0, status: "empty", updatedAt: Date.now() };
+  const offline = {
+    isLive: false,
+    isOnline: false,
+    liveMode: "",
+    parkedTown: "",
+    availabilityMode: "gps",
+    beatAt: 0,
+    speedKmH: 0,
+    status: "empty",
+    updatedAt: Date.now(),
+  };
   const writes = Promise.allSettled([
     ...uniqueIds.map((id) => updateDoc(doc(db, "lorries", id), offline)),
     ...uniqueIds.map((id) => deleteDoc(doc(db, "lorries_live", id))),
+    // The server clears them too, which also works when this phone's rules refuse the write
+    apiFetch("/api/lorries/offline", {
+      method: "POST",
+      body: JSON.stringify(options.everything ? { everything: true } : { plate: cleanPlate }),
+    }),
   ]);
   await Promise.race([writes, new Promise((resolve) => setTimeout(resolve, 4000))]);
 }
@@ -678,6 +706,9 @@ export interface LiveTripDetails {
   hasAvailableSpace?: boolean;
   spaceNotes?: string;
   availabilityMode?: "gps" | "standby";
+  /** Why the lorry is on the map: online by hand, an accepted trip, or parked at a town. */
+  liveMode?: "manual" | "trip" | "standby";
+  parkedTown?: string;
   // If empty
   availableSpace?: string;
   availableCapacityKg?: string;
@@ -741,6 +772,8 @@ export async function updateLorryLiveTripDetails(
     finalDestination: "",
     spaceNotes: "",
     availabilityMode: "gps",
+    liveMode: "manual",
+    parkedTown: "",
     ...trip,
     routeFrom: trip.startLocation,
     routeFromLat: trip.startLat ?? null,
@@ -768,7 +801,7 @@ export async function updateLorryLiveTripDetails(
 
   // 2. Sync to Firestore (both lorries and lorries_live)
   try {
-    const cleanPayload = sanitizeForFirestore(payload);
+    const cleanPayload = { ...sanitizeForFirestore(payload), beatAt: serverTimestamp() };
     const writes: Promise<void>[] = [
       setDoc(doc(db, "lorries", cleanId), cleanPayload, { merge: true }),
     ];
@@ -895,7 +928,8 @@ export async function getAllLorries(): Promise<LorryRecord[]> {
 /** The website uses the same limits: parked heartbeats are minutes apart. */
 function staleAfterMs(lorry: LorryRecord): number {
   if (lorry.availabilityMode === "standby") return STANDBY_FOR_MS;
-  return (lorry.status === "on_trip" ? 15 : 30) * 60 * 1000;
+  // A lorry sending GPS reports every few minutes at the slowest
+  return 10 * 60 * 1000;
 }
 
 /**
@@ -937,8 +971,17 @@ export function subscribeAdminLorries(
     const data = d.data();
     if (!data) return null;
     if (data.isLive !== true || data.status === "offline") return null;
+    // Listed only with a heartbeat from the server's clock, and a reason for being live
+    const beat =
+      typeof data.beatAt === "number"
+        ? data.beatAt
+        : typeof data.beatAt?.toMillis === "function"
+          ? data.beatAt.toMillis()
+          : 0;
+    if (!beat || !["manual", "trip", "standby"].includes(data.liveMode)) return null;
+    if (data.liveMode === "standby" && !String(data.parkedTown || "").trim()) return null;
 
-    let parsedUpdatedMs = Date.now();
+    let parsedUpdatedMs = beat;
     if (data.updatedAt) {
       if (typeof data.updatedAt === "number") {
         parsedUpdatedMs = data.updatedAt;
@@ -967,7 +1010,7 @@ export function subscribeAdminLorries(
       status: (data.status as "empty" | "on_trip") || "empty",
       lastUpdated: data.lastUpdated || "Just now",
       updatedAt: parsedUpdatedMs,
-      availabilityMode: data.availabilityMode === "standby" ? "standby" : "gps",
+      availabilityMode: data.liveMode === "standby" ? "standby" : "gps",
       isOnline: true,
       isLive: true,
       startLocation: data.startLocation || "",

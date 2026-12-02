@@ -880,6 +880,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         hasFreezer: curTrip?.hasFreezer,
         hasHelper: curTrip?.hasHelper,
         spaceNotes: curTrip?.spaceNotes,
+        liveMode: curTrip?.liveMode,
       };
 
       await saveTrackingContext({ lorryId: safeLorryId, meta, auto: autoTrackingRef.current });
@@ -932,6 +933,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     availableCapacityKg: availKg.trim(),
     hasFreezer,
     hasHelper,
+    liveMode: "manual",
+    parkedTown: "",
     isLive: true,
     isOnline: true,
     lat: position?.latitude,
@@ -944,6 +947,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 
   const standTrip = (plate: string, place: string, lat: number, lng: number) =>
     availableTrip(plate, null, {
+      liveMode: "standby",
+      parkedTown: place,
       availabilityMode: "standby",
       startLocation: place,
       startLat: lat,
@@ -1027,6 +1032,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         hasFreezer: m.hasFreezer,
         hasHelper: m.hasHelper,
         spaceNotes: m.spaceNotes,
+        liveMode: m.liveMode,
         isLive: true,
         isOnline: true,
         updatedAt: Date.now(),
@@ -1162,6 +1168,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       availableCapacityKg: availKg.trim(),
       hasFreezer,
       hasHelper,
+      liveMode: "manual",
       isLive: true,
       isOnline: true,
       lat: coordsToUse?.latitude ?? currentCoords?.latitude ?? 6.9271,
@@ -1282,6 +1289,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         vehicleType: activeJob.vehicleType || driver.vehicleType || "Lorry Fleet",
         plate,
         status: "on_trip",
+        // A driver who switched themselves online stays listed after the trip; otherwise the trip is the reason
+        liveMode: preferenceRef.current?.mode === "gps" ? "manual" : "trip",
         startLocation: activeJob.pickupCity,
         endLocation: activeJob.deliveryCity,
         hasAvailableSpace: (await getCargoSpace(plate)) ?? true,
@@ -1459,7 +1468,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setIsTracking(false);
     setActiveTrip(null);
     try {
-      await stopLorryLiveBroadcasting(activeLorryId, activePlate, driver.driverId);
+      // Signing out clears every flag that put this driver's lorries on the map
+      await stopLorryLiveBroadcasting(activeLorryId, activePlate, driver.driverId, { everything: true });
     } catch {}
     stopRinging();
     await unregisterDispatchPush(String(driver.driverId || driver.id || ""));
