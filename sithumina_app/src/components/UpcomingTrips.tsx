@@ -38,6 +38,9 @@ export interface UpcomingTrip {
   tripDirection?: TripDirection;
 }
 
+const plateKey = (plate?: string) => String(plate || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const sameLorry = (a?: string, b?: string) => plateKey(a) === plateKey(b);
+
 const money = (amount?: number) => `Rs. ${(amount || 0).toLocaleString()}`;
 
 function schedule(trip: UpcomingTrip): string {
@@ -63,11 +66,14 @@ export function UpcomingTrips({
   busy,
   onDecline,
   onNavigate,
+  usualPlate,
 }: {
   trips: UpcomingTrip[];
   busy: boolean;
   onDecline: (trip: UpcomingTrip) => void;
   onNavigate: (trip: UpcomingTrip, end: TripEnd) => void;
+  /** The lorry on the driver's profile; a trip with another lorry says so. */
+  usualPlate?: string;
 }) {
   const confirmDecline = (trip: UpcomingTrip) =>
     Alert.alert("Decline Trip", `Decline ${trip.bookingId}? The office will give it to another rider.`, [
@@ -111,7 +117,15 @@ export function UpcomingTrips({
               <Row label="DISTANCE" value={trip.distanceKm ? `${trip.distanceKm} km` : ""} />
               <Row label="CUSTOMER" value={trip.customerName} />
               <Row label="CARGO" value={cargo} />
-              <Row label="LORRY" value={[trip.assignedPlate, trip.vehicleType].filter(Boolean).join(" · ")} />
+              <Row
+                label="LORRY"
+                value={
+                  [trip.assignedPlate, trip.vehicleType].filter(Boolean).join(" · ") +
+                  (usualPlate && trip.assignedPlate && sameLorry(usualPlate, trip.assignedPlate) === false
+                    ? "\nYour lorry for this trip"
+                    : "")
+                }
+              />
               <Row label="FARE" value={trip.quotedAmount ? money(trip.quotedAmount) : "Not quoted yet"} />
               <Row label="ADVANCE" value={trip.advanceAmount ? money(trip.advanceAmount) : ""} />
               <Row

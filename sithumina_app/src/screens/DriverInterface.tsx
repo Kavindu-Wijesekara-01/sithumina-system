@@ -225,6 +225,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     driverName?: string;
     driverPhone?: string;
     assignedPlate?: string;
+    /** The lorry given to this booking, whatever the driver usually drives. */
+    vehicleId?: string;
     customerName: string;
     customerPhone: string;
     pickupCity: string;
@@ -352,6 +354,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
               : undefined,
           driverPhone: data.driverPhone || undefined,
           assignedPlate: data.assignedPlate || data.vehiclePlate || undefined,
+          vehicleId: data.vehicleId || undefined,
           customerName: data.customerName || "Customer",
           customerPhone: data.customerPhone || "",
           pickupCity: data.pickupCity || "",
@@ -856,7 +859,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         driverPhone: curDrv.phone || "",
         route: from && to ? `${from} → ${to}` : from || driver.route || "Island-wide Fleet",
         status: (curTrip?.status || (isLoaded ? "on_trip" : "empty")) as "empty" | "on_trip",
-        vehicleType: driver.vehicleType || "Lorry Fleet",
+        // The lorry being driven now, which a booking may set apart from the profile's
+        vehicleType: curTrip?.vehicleType || driver.vehicleType || "Lorry Fleet",
         capacity: curTrip?.availableCapacityKg || availKg || "Standard Payload",
         startLocation: from,
         endLocation: to,
@@ -1236,8 +1240,11 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         autoTrackingRef.current = false;
         const online = preferenceRef.current;
         // A driver who switched themselves online stays visible after the job
-        if (online?.mode === "gps") publishAvailable(activeTripRef.current?.plate || online.plate);
-        else handleStopLive();
+        if (online?.mode === "gps") {
+          const plate = activeTripRef.current?.plate || online.plate;
+          rememberOnline({ mode: "gps", plate });
+          publishAvailable(plate);
+        } else handleStopLive();
       } else if (jobsLoaded && preference?.mode === "gps" && !isTrackingRef.current && !resumingRef.current) {
         // Switched on, but nothing is running: the app closed during a job that has since ended
         publishAvailable(preference.plate).then((started) => started || warnNoLocation());
@@ -1257,15 +1264,22 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     autoTrackingRef.current = true;
     (async () => {
       const plate = resolvePlateForDispatch(activeJob);
+      // The lorry for this booking replaces the usual one while the trip lasts: a
+      // broadcast under another lorry is taken off the map
+      const previous = activeTripRef.current;
+      if (previous && normalizePlateKey(previous.plate) !== normalizePlateKey(plate)) {
+        await stopLorryLiveBroadcasting(previous.lorryId, previous.plate, driver.driverId).catch(() => {});
+      }
       const position = await getCurrentGpsPosition();
       const from = jobPoint(activeJob, "pickup");
       const to = jobPoint(activeJob, "dropoff");
       const trip: LiveTripDetails = {
-        lorryId: resolveSafeLorryDocId(liveDriver.lorryId || driver.lorryId, plate, driver.driverId),
+        // Named after this lorry, never after the rider's profile
+        lorryId: resolveSafeLorryDocId(undefined, plate, driver.driverId),
         driverId: driver.driverId,
         driverName: driver.name,
         driverPhone: driver.phone || "",
-        vehicleType: driver.vehicleType || "Lorry Fleet",
+        vehicleType: activeJob.vehicleType || driver.vehicleType || "Lorry Fleet",
         plate,
         status: "on_trip",
         startLocation: activeJob.pickupCity,
@@ -1699,6 +1713,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                   <Text style={styles.dispatchLabel}>CUSTOMER</Text>
                   <Text style={styles.dispatchValue}>{dispatch.customerName}</Text>
                 </View>
+                {dispatch.assignedPlate ? (
+                  <View style={styles.dispatchRow}>
+                    <Text style={styles.dispatchLabel}>LORRY</Text>
+                    <Text style={[styles.dispatchValue, styles.dispatchTripType]}>
+                      {[dispatch.assignedPlate, dispatch.vehicleType].filter(Boolean).join(" · ")}
+                      {isRealPlate(officePlate) && normalizePlateKey(officePlate) !== normalizePlateKey(dispatch.assignedPlate)
+                        ? "\nYour lorry for this trip"
+                        : ""}
+                    </Text>
+                  </View>
+                ) : null}
                 <View style={styles.dispatchRow}>
                   <Text style={styles.dispatchLabel}>PICKUP</Text>
                   <Text style={[styles.dispatchValue, styles.dispatchCity]}>{dispatch.pickupCity}</Text>
@@ -1903,6 +1928,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           busy={Boolean(busyDispatchId)}
           onDecline={handleDeclineUpcoming}
           onNavigate={navigateUpcoming}
+          usualPlate={isRealPlate(officePlate) ? officePlate : undefined}
         />
 
         {spacePlate ? (
