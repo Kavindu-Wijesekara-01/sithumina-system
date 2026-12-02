@@ -225,7 +225,8 @@ export async function performTripAction(
     let holdsLock = true;
 
     if (action === "accept") {
-      if (dispatch.status !== "pending_acceptance") {
+      // A rider may also accept and start a scheduled trip from Upcoming Trips, without waiting for a ring
+      if (dispatch.status !== "pending_acceptance" && dispatch.status !== "scheduled") {
         if (isActiveTrip(booking)) {
           return { bookingId, tripRole: role, parentBookingId, bookingStatus, bookingPatch: {} };
         }

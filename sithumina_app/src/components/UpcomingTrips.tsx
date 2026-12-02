@@ -4,7 +4,7 @@
  * confirmation.
  */
 import React from "react";
-import { Alert, Linking, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { tripDirectionLabel, type TripDirection } from "../services/trip-direction";
 import type { TripEnd } from "../services/geo-places";
 import { primaryBookingOf, sharedLoadLabel } from "../services/shared-load";
@@ -67,21 +67,38 @@ export function UpcomingTrips({
   trips,
   busy,
   onDecline,
+  onAccept,
   onNavigate,
   usualPlate,
 }: {
   trips: UpcomingTrip[];
   busy: boolean;
   onDecline: (trip: UpcomingTrip) => void;
+  /** Accept and start the trip now, without waiting for the office to ring. */
+  onAccept: (trip: UpcomingTrip) => void;
   onNavigate: (trip: UpcomingTrip, end: TripEnd) => void;
   /** The lorry on the driver's profile; a trip with another lorry says so. */
   usualPlate?: string;
 }) {
-  const confirmDecline = (trip: UpcomingTrip) =>
-    Alert.alert("Decline Trip", `Decline ${trip.bookingId}? The office will give it to another rider.`, [
-      { text: "Keep Trip", style: "cancel" },
-      { text: "Decline", style: "destructive", onPress: () => onDecline(trip) },
+  /** A question with two answers: a native dialog on the phone, the browser's own in the web build. */
+  const ask = (title: string, message: string, no: string, yes: string, destructive: boolean, onYes: () => void) => {
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(`${title}
+
+${message}`)) onYes();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: no, style: "cancel" },
+      { text: yes, style: destructive ? "destructive" : "default", onPress: onYes },
     ]);
+  };
+
+  const confirmAccept = (trip: UpcomingTrip) =>
+    ask("Accept & Start", `Accept ${trip.bookingId} and start the trip now? It becomes your active job.`, "Not Yet", "Accept & Start", false, () => onAccept(trip));
+
+  const confirmDecline = (trip: UpcomingTrip) =>
+    ask("Decline Trip", `Decline ${trip.bookingId}? The office will give it to another rider.`, "Keep Trip", "Decline", true, () => onDecline(trip));
 
   return (
     <View style={styles.section}>
@@ -159,6 +176,16 @@ export function UpcomingTrips({
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity
+                  style={[styles.acceptBtn, busy && { opacity: 0.6 }]}
+                  disabled={busy}
+                  onPress={() => confirmAccept(trip)}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Accept and start trip"
+                >
+                  <Text style={styles.acceptText}>✓ Accept & Start</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
                   style={styles.declineBtn}
                   disabled={busy}
                   onPress={() => confirmDecline(trip)}
@@ -192,6 +219,8 @@ const styles = StyleSheet.create({
   actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 10 },
   callBtn: { borderWidth: 1, borderColor: "#D1D5DB", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   callText: { fontSize: 13, fontWeight: "700", color: "#111827" },
+  acceptBtn: { backgroundColor: "#FFC20E", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
+  acceptText: { fontSize: 13, fontWeight: "800", color: "#26231B" },
   declineBtn: { borderWidth: 1, borderColor: "#FCA5A5", backgroundColor: "#FEF2F2", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10 },
   declineText: { fontSize: 13, fontWeight: "700", color: "#B91C1C" },
 });

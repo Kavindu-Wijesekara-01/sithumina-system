@@ -667,6 +667,20 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     await runTripAction(dispatch, "decline");
   };
 
+  const handleAcceptUpcoming = async (trip: UpcomingTrip) => {
+    const dispatch = jobs.find((d) => d.id === trip.id);
+    if (!dispatch) return; // Already taken back by the office
+    // Same as accepting a ringing job: it becomes the active trip, and any ring stops
+    if (await runTripAction(dispatch, "accept")) {
+      stopRinging();
+      const primary = primaryBookingOf(dispatch);
+      Alert.alert(
+        primary ? "Shared Load Started" : dispatch.tripRole === "return" ? "Return Booking Started" : "Trip Started",
+        `${primary ? `${sharedLoadLabel(primary)}. ` : ""}Go to the pickup point. Tap Loaded once the goods are on board.`
+      );
+    }
+  };
+
   const handleDeclineUpcoming = async (trip: UpcomingTrip) => {
     const dispatch = jobs.find((d) => d.id === trip.id);
     if (!dispatch) return; // Already taken back by the office
@@ -2134,6 +2148,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           trips={upcomingTrips}
           busy={Boolean(busyDispatchId)}
           onDecline={handleDeclineUpcoming}
+          onAccept={handleAcceptUpcoming}
           onNavigate={navigateUpcoming}
           usualPlate={isRealPlate(officePlate) ? officePlate : undefined}
         />
