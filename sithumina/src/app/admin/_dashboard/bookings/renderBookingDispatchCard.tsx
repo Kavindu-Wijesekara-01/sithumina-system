@@ -439,6 +439,14 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
               </span>
               <TripDirectionBadge value={b.tripDirection} /> <SharedLoadBadge booking={b} />
             </div>
+            {(b.pickupPinLabel || b.dropoffPinLabel) && (
+              <div className="mt-1 text-xs text-gray-600">
+                Pinned by rider:{" "}
+                {[b.pickupPinLabel && `pickup at ${b.pickupPinLabel}`, b.dropoffPinLabel && `drop-off at ${b.dropoffPinLabel}`]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </div>
+            )}
           </div>
           <div>
             <div className="text-xs font-semibold text-gray-500">Date &amp; Time</div>

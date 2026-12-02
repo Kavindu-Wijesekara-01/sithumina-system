@@ -11,10 +11,16 @@ import { estimatedEmpty } from "@/lib/trip-eta";
 
 const MINUTE = 60 * 1000;
 /**
- * A lorry sending GPS (online by hand, or on an accepted trip) reports every few
- * minutes at the slowest. Three missed reports and it is off the map.
+ * An empty lorry online by hand reports every few minutes at the slowest. Three
+ * missed reports and it is off the map.
  */
 const LIVE_FOR_MS = 10 * MINUTE;
+/**
+ * A loaded lorry, on a booking trip or marked Loaded by its rider, often crosses
+ * places with no signal, so it stays for half an hour with its "Updated Xm ago".
+ * A booking trip still leaves the map the moment its last load is dropped.
+ */
+const LOADED_FOR_MS = 30 * MINUTE;
 /** A stand listing sends no GPS: it stays until the rider ends it, and at most this long. */
 const STAND_FOR_MS = 12 * 60 * MINUTE;
 
@@ -179,8 +185,9 @@ const heartbeat = (v: unknown): number => millis(v);
 
 /**
  * Only lorries a signed-in driver keeps on the map are listed:
- *  - "manual": the driver went online and sent a position within 10 minutes;
- *  - "trip": the driver accepted a booking that is still running, and sent one within 10 minutes;
+ *  - "manual": the driver went online and sent a position within 10 minutes (30 when
+ *    Loaded or running a booking);
+ *  - "trip": the driver accepted a booking that is still running, and sent one within 30 minutes;
  *  - "standby": the driver parked at a town, within 12 hours.
  * An app from before these reasons existed writes none, so its record counts as a
  * trip when that driver has a booking running on that lorry, and as nothing else.
@@ -213,13 +220,13 @@ async function readLive(): Promise<PublicLorry[]> {
     const beat = heartbeat(data.beatAt) || (olderApp && doing ? d.updatedTime() : 0);
     if (!beat) continue;
 
-    const fresh = now - beat <= LIVE_FOR_MS;
+    const age = now - beat;
     const visible =
       lorry.liveMode === "standby"
-        ? Boolean(lorry.parkedTown) && !jobs && now - beat <= STAND_FOR_MS
+        ? Boolean(lorry.parkedTown) && !jobs && age <= STAND_FOR_MS
         : lorry.liveMode === "trip" || olderApp
-          ? doing && fresh
-          : lorry.liveMode === "manual" && fresh;
+          ? doing && age <= LOADED_FOR_MS
+          : lorry.liveMode === "manual" && age <= (lorry.status === "on_trip" || doing ? LOADED_FOR_MS : LIVE_FOR_MS);
     if (!visible) continue;
 
     // A vehicle can have several records; the most recent one counts

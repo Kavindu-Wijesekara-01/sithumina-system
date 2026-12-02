@@ -1,4 +1,4 @@
-"use server";
+ "use server";
 
 import { ActionResult } from "./types";
 import { AccountError, upsertAccount, disableAccount } from "@/lib/auth/accounts";

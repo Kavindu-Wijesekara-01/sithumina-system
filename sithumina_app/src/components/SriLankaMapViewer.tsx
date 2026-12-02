@@ -32,7 +32,7 @@ export interface MapLorryItem {
   endLat?: number;
   endLng?: number;
   travelRoute?: string;
-  viaWaypoints?: Array<{ name: string; lat: number; lng: number }>;
+  viaWaypoints?: Array<{ name: string; lat?: number; lng?: number }>;
   emptyTime?: string;
   returnRoute?: string;
   finalDestination?: string;

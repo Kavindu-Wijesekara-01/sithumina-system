@@ -1004,6 +1004,8 @@ export function useStage1() {
             distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
             actualDistanceKm: typeof data.actualDistanceKm === "number" ? data.actualDistanceKm : (Number(data.actualDistanceKm) || undefined),
             waypoints: Array.isArray(data.waypoints) ? data.waypoints : undefined,
+            pickupPinLabel: data.pickupPinned && data.pickupPinLabel ? String(data.pickupPinLabel) : undefined,
+            dropoffPinLabel: data.dropoffPinned && data.dropoffPinLabel ? String(data.dropoffPinLabel) : undefined,
             ...tripFields(data),
             isEmptyReturnActive: Boolean(data.isEmptyReturnActive),
             emptyReturnDistanceKm: typeof data.emptyReturnDistanceKm === "number" ? data.emptyReturnDistanceKm : (Number(data.emptyReturnDistanceKm) || undefined),

@@ -7,7 +7,6 @@ import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
-import PlaceInput from "@/components/PlaceInput";
 import HelpersField from "./HelpersField";
 import LocationPicker from "@/components/LocationPicker";
 
@@ -183,13 +182,13 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Pickup Location *</label>
-                    <PlaceInput
+                    <input
+                      type="text"
                       required
+                      autoComplete="off"
                       aria-label="Manual booking pickup location"
                       value={manualForm.pickupCity}
-                      onChange={(pickupCity) => setManualForm((p) => ({ ...p, pickupCity }))}
-                      point={manualForm.pickupPoint}
-                      onPoint={(pickupPoint) => setManualForm((p) => ({ ...p, pickupPoint }))}
+                      onChange={(e) => setManualForm((p) => ({ ...p, pickupCity: e.target.value, pickupPoint: null }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
                     />
                     <LocationPicker
@@ -202,13 +201,13 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Delivery Destination *</label>
-                    <PlaceInput
+                    <input
+                      type="text"
                       required
+                      autoComplete="off"
                       aria-label="Manual booking delivery destination"
                       value={manualForm.deliveryCity}
-                      onChange={(deliveryCity) => setManualForm((p) => ({ ...p, deliveryCity }))}
-                      point={manualForm.deliveryPoint}
-                      onPoint={(deliveryPoint) => setManualForm((p) => ({ ...p, deliveryPoint }))}
+                      onChange={(e) => setManualForm((p) => ({ ...p, deliveryCity: e.target.value, deliveryPoint: null }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
                     />
                     <LocationPicker

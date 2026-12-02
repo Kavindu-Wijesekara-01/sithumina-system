@@ -30,6 +30,11 @@ interface CityAutocompleteProps {
   containerStyle?: ViewStyle;
   maxSuggestions?: number;
   inlineMode?: boolean;
+  /**
+   * Typed text is used as it is, found on the map or not (via towns). Without this,
+   * text that cannot be found is reported instead.
+   */
+  onUseTyped?: (text: string, point: [number, number] | null) => void;
 }
 
 export default function CityAutocomplete({
@@ -41,6 +46,7 @@ export default function CityAutocomplete({
   containerStyle,
   maxSuggestions = 8,
   inlineMode = false,
+  onUseTyped,
 }: CityAutocompleteProps) {
   // Suggestions open only for text typed here, not for values set by the screen
   const [open, setOpen] = useState(false);
@@ -129,32 +135,49 @@ export default function CityAutocomplete({
 
   const handleUseTyped = useCallback(async () => {
     const typed = latest.current.trim();
+    if (!typed) return;
     setOpen(false);
     Keyboard.dismiss();
     const found = await locatePlace(typed);
-    if (found) deliver(typed, found[0], found[1]);
+    if (onUseTyped) onUseTyped(typed, found);
+    else if (found) deliver(typed, found[0], found[1]);
     else setNotFound(typed);
-  }, [deliver]);
+  }, [deliver, onUseTyped]);
 
   return (
     <View style={[styles.container, containerStyle]}>
-      <TextInput
-        style={[styles.input, inputStyle]}
-        value={value}
-        onChangeText={(text) => {
-          setOpen(true);
-          setNotFound('');
-          onChangeText(text);
-        }}
-        // Typed text is looked up as soon as the field is left
-        onBlur={() => {
-          if (latest.current.trim().length >= 3) void locatePlace(latest.current.trim());
-        }}
-        placeholder={placeholder}
-        placeholderTextColor="#9E9A8F"
-        autoCorrect={false}
-        autoCapitalize="words"
-      />
+      <View style={onUseTyped ? styles.typedRow : undefined}>
+        <TextInput
+          style={[styles.input, onUseTyped && styles.typedInput, inputStyle]}
+          value={value}
+          onChangeText={(text) => {
+            setOpen(true);
+            setNotFound('');
+            onChangeText(text);
+          }}
+          onSubmitEditing={onUseTyped ? handleUseTyped : undefined}
+          returnKeyType={onUseTyped ? 'done' : undefined}
+          // Typed text is looked up as soon as the field is left
+          onBlur={() => {
+            if (latest.current.trim().length >= 3) void locatePlace(latest.current.trim());
+          }}
+          placeholder={placeholder}
+          placeholderTextColor="#9E9A8F"
+          autoCorrect={false}
+          autoCapitalize="words"
+        />
+        {onUseTyped ? (
+          <TouchableOpacity
+            style={[styles.addBtn, query.length < 2 && styles.addBtnOff]}
+            onPress={handleUseTyped}
+            disabled={query.length < 2}
+            accessibilityRole="button"
+            accessibilityLabel="Add typed place"
+          >
+            <Text style={styles.addBtnText}>Add</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {open && query.length > 0 && (
         <View style={inlineMode ? styles.dropdownInline : styles.dropdown}>
@@ -177,7 +200,7 @@ export default function CityAutocomplete({
           {!searching && remote.query === query && remote.items === null ? (
             <Text style={styles.note}>Online search is unavailable. Showing places stored on this phone.</Text>
           ) : null}
-          {query.length >= 3 && (
+          {query.length >= (onUseTyped ? 2 : 3) && (
             <>
               <Separator />
               <TouchableOpacity style={styles.suggestionItem} onPress={handleUseTyped} activeOpacity={0.5}>
@@ -285,6 +308,28 @@ const styles = StyleSheet.create({
     color: '#6F6A5A',
     paddingHorizontal: 14,
     paddingVertical: 8,
+  },
+  typedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  typedInput: {
+    flex: 1,
+  },
+  addBtn: {
+    backgroundColor: '#26231B',
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  addBtnOff: {
+    opacity: 0.4,
+  },
+  addBtnText: {
+    color: '#FFC20E',
+    fontWeight: '800',
+    fontSize: 14,
   },
   separator: {
     height: StyleSheet.hairlineWidth,

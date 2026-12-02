@@ -54,6 +54,20 @@ export function knownPoint(text: string): [number, number] | null {
   return point ? [point.lat, point.lng] : resolveCityCoordinates(text) || storedPoint(text);
 }
 
+/** Saves the rider's exact pin for the pickup or drop-off of their own job. */
+export async function saveJobPin(
+  dispatchId: string,
+  end: "pickup" | "dropoff",
+  place: { label: string; lat: number; lng: number }
+): Promise<{ success: boolean; error?: string }> {
+  const res = await apiFetch(
+    "/api/trips/pin",
+    { method: "POST", body: JSON.stringify({ dispatchId, end, lat: place.lat, lng: place.lng, label: place.label }) },
+    15000
+  );
+  return { success: res.success, error: res.error };
+}
+
 /** The best position for typed text: chosen earlier, searched, then the town list. */
 export async function locatePlace(text: string): Promise<[number, number] | null> {
   if (text.trim().length < 3) return knownPoint(text);

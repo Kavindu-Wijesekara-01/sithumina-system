@@ -186,6 +186,9 @@ export interface StoredBooking {
   cargoNature?: string;
   daysNeeded?: number | string;
   cargoWeight?: string;
+  /** The rider's own name for a spot they pinned on the map. */
+  pickupPinLabel?: string;
+  dropoffPinLabel?: string;
   helpersNeeded?: boolean;
   helpersCount?: string | number;
   quotedAmount?: number;

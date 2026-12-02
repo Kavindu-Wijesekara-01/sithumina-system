@@ -57,12 +57,18 @@ import {
 import { apiFetch } from "../config/api";
 import { SriLankaMapViewer, MapLorryItem } from "../components/SriLankaMapViewer";
 import CityAutocomplete from "../components/CityAutocomplete";
+import PinMapModal, { type PinnedPlace } from "../components/PinMapModal";
 import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "../services/trip-direction";
 import { helpersLabel, helpersOf } from "../services/helpers-needed";
 import { UpcomingTrips, type UpcomingTrip } from "../components/UpcomingTrips";
 import { CityEntry } from "../data/sri-lanka-cities";
 import { bookingPoint, navigationLinks, type MapPoint, type ResolvedPlace, type TripEnd } from "../services/geo-places";
-import { geocodePlace, knownPoint, locatePlace } from "../services/places";
+import { geocodePlace, knownPoint, locatePlace, rememberPlace, saveJobPin } from "../services/places";
+
+/** A place being pinned on the full-screen map. */
+type PinTarget =
+  | { kind: "start" | "end" | "via" }
+  | { kind: "jobPickup" | "jobDropoff" | "jobVia"; dispatchId: string };
 import { primaryBookingOf, sharedLoadLabel } from "../services/shared-load";
 import {
   STANDBY_FOR_MS,
@@ -126,7 +132,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   const [hasHelper, setHasHelper] = useState(true);
 
   // Via Town waypoints & autocomplete input
-  const [viaWaypoints, setViaWaypoints] = useState<Array<{ name: string; lat: number; lng: number }>>([]);
+  const [viaWaypoints, setViaWaypoints] = useState<Array<{ name: string; lat?: number; lng?: number }>>([]);
+  // The field being pinned on the full-screen map, if any
+  const [pinTarget, setPinTarget] = useState<PinTarget | null>(null);
   const [viaInput, setViaInput] = useState("");
 
   // Real Vehicle Number: Never default to dummy WP-R1001
@@ -258,7 +266,10 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     advanceAmount?: number;
     distanceKm?: number;
     tripDirection?: TripDirection;
-    waypoints?: Array<{ name: string; lat: number; lng: number }>;
+    waypoints?: Array<{ name: string; lat?: number; lng?: number }>;
+    /** The rider's own name for a spot they pinned. */
+    pickupPinLabel?: string;
+    dropoffPinLabel?: string;
     travelRoute?: string;
     createdAt: number;
     updatedAt?: number;
@@ -394,6 +405,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           distanceKm: typeof data.distanceKm === "number" ? data.distanceKm : (Number(data.distanceKm) || undefined),
           tripDirection: tripDirectionOf(data.tripDirection),
           waypoints: Array.isArray(data.waypoints) ? data.waypoints : undefined,
+          pickupPinLabel: data.pickupFromGps || data.pickupPinned ? String(data.pickupPinLabel || "") : "",
+          dropoffPinLabel: data.dropoffPinned ? String(data.dropoffPinLabel || "") : "",
           travelRoute: data.travelRoute || "",
           startTime: data.startTime || "",
           endTime: data.endTime || "",
@@ -573,7 +586,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
   /** Saves a booking's intermediate towns where the office reads them: its dispatch and the booking. */
   const writeDispatchWaypoints = async (
     dispatch: DispatchRecord,
-    nextWaypoints: Array<{ name: string; lat: number; lng: number }>
+    nextWaypoints: Array<{ name: string; lat?: number; lng?: number }>
   ) => {
     const travelRoute = nextWaypoints.length > 0 ? "via " + nextWaypoints.map((w) => w.name).join(" → ") : "";
     await setDoc(
@@ -591,7 +604,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     }
   };
 
-  const handleAddDispatchViaTown = async (dispatch: DispatchRecord, chosen: CityEntry) => {
+  const handleAddDispatchViaTown = async (dispatch: DispatchRecord, chosen: { name: string; lat?: number; lng?: number }) => {
     // Route text is split on commas, so a via town goes by its name alone
     const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
     const curWaypoints = dispatch.waypoints || [];
@@ -602,7 +615,10 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     if (curWaypoints.some((w) => w.name.toLowerCase() === city.name.toLowerCase())) {
       return;
     }
-    const nextWaypoints = [...curWaypoints, { name: city.name, lat: city.lat, lng: city.lng }];
+    // A town typed by name only is kept by name; the office sees it all the same
+    const placed = Number.isFinite(city.lat) && Number.isFinite(city.lng);
+    const nextWaypoints = [...curWaypoints, placed ? { name: city.name, lat: city.lat, lng: city.lng } : { name: city.name }];
+    if (!city.name) return;
     try {
       await writeDispatchWaypoints(dispatch, nextWaypoints);
     } catch (e) {
@@ -1069,14 +1085,68 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     setModalVisible(true);
   };
 
-  const handleAddViaTown = (chosen: CityEntry) => {
-    const city = { ...chosen, name: chosen.name.split(",")[0].trim() };
-    if (viaWaypoints.length >= 3) return;
-    if (!viaWaypoints.some((w) => w.name.toLowerCase() === city.name.toLowerCase())) {
-      setViaWaypoints([...viaWaypoints, { name: city.name, lat: city.lat, lng: city.lng }]);
-    }
+  /** A via town, typed by name only or with its position. */
+  const addVia = (name: string, point: { lat: number; lng: number } | null) => {
+    const clean = name.split(",")[0].trim();
     setViaInput("");
+    if (!clean || viaWaypoints.length >= 3) return;
+    if (viaWaypoints.some((w) => w.name.toLowerCase() === clean.toLowerCase())) return;
+    setViaWaypoints([...viaWaypoints, point ? { name: clean, lat: point.lat, lng: point.lng } : { name: clean }]);
   };
+
+  const handleAddViaTown = (chosen: CityEntry) => addVia(chosen.name, chosen);
+
+  /** The full-screen map was saved for the field being pinned. */
+  const handlePinned = async (place: PinnedPlace) => {
+    const target = pinTarget;
+    setPinTarget(null);
+    if (!target) return;
+    const point = { lat: place.lat, lng: place.lng };
+    if (target.kind === "end" || target.kind === "start") {
+      // The label now stands for this exact spot when the route is saved
+      rememberPlace(place.label, { ...point, exact: true });
+      if (target.kind === "end") setEndLoc(place.label);
+      else setStartLoc(place.label);
+      return;
+    }
+    if (target.kind === "via") {
+      addVia(place.label, point);
+      return;
+    }
+    const dispatchId = "dispatchId" in target ? target.dispatchId : "";
+    const dispatch = jobs.find((d) => d.id === dispatchId);
+    if (!dispatch) return;
+    if (target.kind === "jobVia") {
+      handleAddDispatchViaTown(dispatch, { name: place.label, ...point });
+      return;
+    }
+    const end = target.kind === "jobPickup" ? "pickup" : "dropoff";
+    const res = await saveJobPin(dispatch.id, end, place);
+    if (res.success) {
+      Alert.alert("Pin Saved", `${end === "pickup" ? "Pickup" : "Drop-off"} pinned at ${place.label}. Navigation now goes to this spot.`);
+    } else {
+      Alert.alert("Pin Not Saved", res.error || "Check your connection and try again.");
+    }
+  };
+
+  const pinJob = pinTarget && "dispatchId" in pinTarget ? jobs.find((d) => d.id === pinTarget.dispatchId) : undefined;
+  const pinSetup = (() => {
+    if (!pinTarget) return { title: "", label: "", point: null as { lat: number; lng: number } | null };
+    switch (pinTarget.kind) {
+      case "end":
+        return { title: "Pin your destination", label: endLoc, point: null };
+      case "start":
+        return { title: "Pin your starting point", label: startLoc, point: null };
+      case "via":
+        return { title: "Pin a via town", label: viaInput, point: null };
+      case "jobVia":
+        return { title: "Pin a via town for this booking", label: pinJob ? dispatchViaInput[pinJob.id] || "" : "", point: null };
+      case "jobPickup":
+        return { title: "Pin the exact pickup", label: pinJob?.pickupPinLabel || pinJob?.pickupCity || "", point: pinJob ? jobPoint(pinJob, "pickup") : null };
+      case "jobDropoff":
+        return { title: "Pin the exact drop-off", label: pinJob?.dropoffPinLabel || pinJob?.deliveryCity || "", point: pinJob ? jobPoint(pinJob, "dropoff") : null };
+    }
+  })();
 
   const handleRemoveViaTown = (indexToRemove: number) =>
     setViaWaypoints(viaWaypoints.filter((_, i) => i !== indexToRemove));
@@ -1819,11 +1889,37 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 ) : null}
                 <View style={styles.dispatchRow}>
                   <Text style={styles.dispatchLabel}>PICKUP</Text>
-                  <Text style={[styles.dispatchValue, styles.dispatchCity]}>{dispatch.pickupCity}</Text>
+                  <View style={styles.dispatchPlace}>
+                    <Text style={[styles.dispatchValue, styles.dispatchCity]}>{dispatch.pickupCity}</Text>
+                    {dispatch.pickupPinLabel ? <Text style={styles.pinnedNote}>Pinned: {dispatch.pickupPinLabel}</Text> : null}
+                    {isActiveJob ? (
+                      <TouchableOpacity
+                        style={styles.pinBtn}
+                        onPress={() => setPinTarget({ kind: "jobPickup", dispatchId: dispatch.id })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pin pickup on map"
+                      >
+                        <Text style={styles.pinBtnText}>Pin on Map</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
                 <View style={styles.dispatchRow}>
                   <Text style={styles.dispatchLabel}>DESTINATION</Text>
-                  <Text style={styles.dispatchValue}>{dispatch.deliveryCity}</Text>
+                  <View style={styles.dispatchPlace}>
+                    <Text style={styles.dispatchValue}>{dispatch.deliveryCity}</Text>
+                    {dispatch.dropoffPinLabel ? <Text style={styles.pinnedNote}>Pinned: {dispatch.dropoffPinLabel}</Text> : null}
+                    {isActiveJob ? (
+                      <TouchableOpacity
+                        style={styles.pinBtn}
+                        onPress={() => setPinTarget({ kind: "jobDropoff", dispatchId: dispatch.id })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pin drop-off on map"
+                      >
+                        <Text style={styles.pinBtnText}>Pin on Map</Text>
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
                 <View style={styles.dispatchRow}>
                   <Text style={styles.dispatchLabel}>TRIP TYPE</Text>
@@ -1902,7 +1998,19 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                           handleAddDispatchViaTown(dispatch, city);
                           setDispatchViaInput((p) => ({ ...p, [dispatch.id]: "" }));
                         }}
+                        onUseTyped={(text, found) => {
+                          handleAddDispatchViaTown(dispatch, found ? { name: text, lat: found[0], lng: found[1] } : { name: text });
+                          setDispatchViaInput((p) => ({ ...p, [dispatch.id]: "" }));
+                        }}
                       />
+                      <TouchableOpacity
+                        style={[styles.pinBtn, { alignSelf: "flex-start", marginTop: 6 }]}
+                        onPress={() => setPinTarget({ kind: "jobVia", dispatchId: dispatch.id })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pin a booking via town on map"
+                      >
+                        <Text style={styles.pinBtnText}>Pin a Via Town on Map</Text>
+                      </TouchableOpacity>
                     </View>
                   )}
 
@@ -2355,7 +2463,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 ))}
 
                 <Text style={[styles.inputSectionLabel, { marginTop: 12 }]}>Route (optional)</Text>
-                <Text style={styles.inputLabel}>Destination (ගමනාන්තය)</Text>
+                <View style={styles.pinLabelRow}>
+                  <Text style={styles.inputLabel}>Destination (ගමනාන්තය)</Text>
+                  <TouchableOpacity
+                    style={styles.pinBtn}
+                    onPress={() => setPinTarget({ kind: "end" })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Pin destination on map"
+                  >
+                    <Text style={styles.pinBtnText}>Pin on Map</Text>
+                  </TouchableOpacity>
+                </View>
                 <CityAutocomplete
                   value={endLoc}
                   onChangeText={setEndLoc}
@@ -2363,7 +2481,17 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                   inlineMode={true}
                 />
 
-                <Text style={styles.inputLabel}>Starting from</Text>
+                <View style={styles.pinLabelRow}>
+                  <Text style={styles.inputLabel}>Starting from</Text>
+                  <TouchableOpacity
+                    style={styles.pinBtn}
+                    onPress={() => setPinTarget({ kind: "start" })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Pin start on map"
+                  >
+                    <Text style={styles.pinBtnText}>Pin on Map</Text>
+                  </TouchableOpacity>
+                </View>
                 <CityAutocomplete
                   value={startLoc}
                   onChangeText={setStartLoc}
@@ -2375,7 +2503,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                 {endLoc.trim() ? (
                   <View style={styles.viaSectionCard}>
                     <Text style={styles.inputLabel}>Via towns (අතරමග නගර)</Text>
-                    <Text style={styles.spaceHint}>Up to 3 towns you will pass, in order.</Text>
+                    <Text style={styles.spaceHint}>Up to 3 towns you will pass, in order. Type any name and press Done, or pin it.</Text>
                     {viaWaypoints.map((wp, idx) => (
                       <View key={`${wp.name}-${idx}`} style={styles.viaSlotCard}>
                         <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
@@ -2398,7 +2526,18 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
                         inlineMode={true}
                         placeholder="Add a town on the way"
                         onSelectCity={handleAddViaTown}
+                        onUseTyped={(text, found) => addVia(text, found ? { lat: found[0], lng: found[1] } : null)}
                       />
+                    ) : null}
+                    {viaWaypoints.length < 3 ? (
+                      <TouchableOpacity
+                        style={[styles.pinBtn, { alignSelf: "flex-start", marginTop: 6 }]}
+                        onPress={() => setPinTarget({ kind: "via" })}
+                        accessibilityRole="button"
+                        accessibilityLabel="Pin a via town on map"
+                      >
+                        <Text style={styles.pinBtnText}>Pin a Via Town on Map</Text>
+                      </TouchableOpacity>
                     ) : null}
                   </View>
                 ) : null}
@@ -2432,6 +2571,16 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           </View>
         </View>
       </Modal>
+
+      <PinMapModal
+        visible={Boolean(pinTarget)}
+        title={pinSetup.title}
+        label={pinSetup.label}
+        point={pinSetup.point}
+        near={currentCoords ? { lat: currentCoords.latitude, lng: currentCoords.longitude } : null}
+        onSave={handlePinned}
+        onClose={() => setPinTarget(null)}
+      />
     </View>
   );
 };
@@ -3291,6 +3440,35 @@ const styles = StyleSheet.create({
   spacePillTextActive: {
     color: "#26231B",
     fontWeight: "900",
+  },
+  pinLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  pinBtn: {
+    borderWidth: 1.5,
+    borderColor: "#26231B",
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "#FFFFFF",
+  },
+  pinBtnText: {
+    fontSize: 11.5,
+    fontWeight: "800",
+    color: "#26231B",
+  },
+  pinnedNote: {
+    fontSize: 11.5,
+    color: "#1E6B3A",
+    fontWeight: "700",
+  },
+  dispatchPlace: {
+    flex: 1,
+    alignItems: "flex-end",
+    gap: 4,
   },
   statusHeading: {
     fontSize: 12,

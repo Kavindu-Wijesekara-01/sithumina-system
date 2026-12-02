@@ -494,7 +494,7 @@ export interface LorryGpsMetadata {
   endLat?: number;
   endLng?: number;
   travelRoute?: string;
-  viaWaypoints?: Array<{ name: string; lat: number; lng: number }>;
+  viaWaypoints?: Array<{ name: string; lat?: number; lng?: number }>;
   emptyTime?: string;
   returnRoute?: string;
   finalDestination?: string;
@@ -697,7 +697,7 @@ export interface LiveTripDetails {
   endLat?: number;
   endLng?: number;
   travelRoute?: string;
-  viaWaypoints?: Array<{ name: string; lat: number; lng: number }>;
+  viaWaypoints?: Array<{ name: string; lat?: number; lng?: number }>;
   // If loaded
   emptyTime?: string;
   returnRoute?: string;
@@ -928,7 +928,9 @@ export async function getAllLorries(): Promise<LorryRecord[]> {
 /** The website uses the same limits: parked heartbeats are minutes apart. */
 function staleAfterMs(lorry: LorryRecord): number {
   if (lorry.availabilityMode === "standby") return STANDBY_FOR_MS;
-  // A lorry sending GPS reports every few minutes at the slowest
+  // A loaded lorry often crosses places with no signal, so it is kept for half an hour
+  if (lorry.status === "on_trip") return 30 * 60 * 1000;
+  // An empty lorry sending GPS reports every few minutes at the slowest
   return 10 * 60 * 1000;
 }
 
