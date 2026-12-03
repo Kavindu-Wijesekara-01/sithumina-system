@@ -24,6 +24,8 @@ interface AuthContextType {
   loading: boolean;
   /** Customers and the Admin: phone or ID with a password. */
   signIn: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Customers: the phone number alone. */
+  signInCustomer: (phone: string) => Promise<{ ok: boolean; error?: string }>;
   /** Riders and outside owners: the Driver ID alone, on this one device. */
   signInDriver: (driverId: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
@@ -144,6 +146,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInCustomer = async (phone: string) => {
+    if (!phone.trim()) return { ok: false, error: "Enter your phone number." };
+    try {
+      const res = await fetch("/api/auth/customer-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.token) return { ok: false, error: body.error || "Sign-in failed. Please try again." };
+      const credential = await signInWithCustomToken(auth, body.token);
+      const { authTime } = await credential.user.getIdTokenResult();
+      if (!(await startServerSession(credential.user, authTime))) {
+        await signOut(auth);
+        return { ok: false, error: "Sign-in could not be verified. Please try again." };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: "No connection. Please try again." };
+    }
+  };
+
   const signInDriver = async (driverId: string) => {
     const id = driverId.trim();
     if (!id) return { ok: false, error: "Enter your Driver or Owner ID." };
@@ -178,7 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signInDriver, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signInCustomer, signInDriver, logout }}>{children}</AuthContext.Provider>
   );
 }
 

@@ -572,6 +572,11 @@ function BookVehicleContent() {
       return;
     }
 
+    if (!(form.customerName || "").trim()) {
+      alert(locale === "en" ? "Your name is required." : "ඔබගේ නම ඇතුළත් කිරීම අනිවාර්යයි.");
+      return;
+    }
+
     const cleanIdNumber = (form.idNumber || "").trim();
     if (!cleanIdNumber) {
       alert(
@@ -1451,10 +1456,12 @@ function BookVehicleContent() {
 
               <div>
                 <label className="block text-xs font-bold text-[var(--ink)] mb-1">
-                  {locale === "en" ? "Customer Name (Optional)" : "ඔබගේ නම (විකල්ප)"}
+                  {locale === "en" ? "Customer Name *" : "ඔබගේ නම *"}
                 </label>
                 <input
                   type="text"
+                  required
+                  autoComplete="name"
                   value={form.customerName}
                   onChange={(e) => setForm({ ...form, customerName: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-sm text-[var(--ink)] focus:outline-none focus:border-[#26231B]"

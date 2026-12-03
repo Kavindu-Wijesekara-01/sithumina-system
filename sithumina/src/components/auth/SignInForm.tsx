@@ -8,15 +8,17 @@ import { MIN_PASSWORD_LENGTH, type Role } from "@/lib/auth/identity";
 const COPY: Record<Role, { title: string; id: string; help: string }> = {
   admin: { title: "Admin sign in", id: "Admin ID", help: "Head Office staff only." },
   driver: { title: "Driver and vehicle owner sign in", id: "Driver ID", help: "Enter the ID the office gave you. No password is needed." },
-  customer: { title: "Customer sign in", id: "Phone number", help: "Sign in to follow your bookings and upload payments." },
+  customer: { title: "Customer sign in", id: "Phone number", help: "Enter the phone number you booked with to see your bookings. No password is needed." },
 };
 
 const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-gray-900";
 
 export default function SignInForm({ role }: { role: Role }) {
-  const { profile, signIn, signInDriver, logout, loading } = useAuth();
+  const { profile, signIn, signInCustomer, signInDriver, logout, loading } = useAuth();
   // Riders and owners sign in with their ID alone
   const idOnly = role === "driver";
+  // Customers sign in with their phone number alone
+  const phoneOnly = role === "customer";
   const [register, setRegister] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -47,7 +49,7 @@ export default function SignInForm({ role }: { role: Role }) {
     setBusy(true);
     setError("");
     try {
-      if (register) {
+      if (register && !phoneOnly) {
         const created = await registerCustomerAccountAction({ phone: identifier, password, name, proof });
         if (!created.success) {
           if (created.code === "PROOF_REQUIRED") setNeedsProof(true);
@@ -55,7 +57,11 @@ export default function SignInForm({ role }: { role: Role }) {
           return;
         }
       }
-      const result = idOnly ? await signInDriver(identifier) : await signIn(identifier, password);
+      const result = phoneOnly
+        ? await signInCustomer(identifier)
+        : idOnly
+          ? await signInDriver(identifier)
+          : await signIn(identifier, password);
       if (!result.ok) setError(result.error || "Could not sign in.");
     } catch {
       setError("No connection. Please try again.");
@@ -67,10 +73,10 @@ export default function SignInForm({ role }: { role: Role }) {
   return (
     <form onSubmit={submit} className="mx-auto w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-6 flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-semibold text-gray-900">{register ? "Create your account" : copy.title}</h2>
+        <h2 className="text-lg font-semibold text-gray-900">{register && !phoneOnly ? "Create your account" : copy.title}</h2>
         <p className="mt-1 text-sm text-gray-500">{copy.help}</p>
       </div>
-      {register && (
+      {register && !phoneOnly && (
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           Name
           <input className={field} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
@@ -96,7 +102,7 @@ export default function SignInForm({ role }: { role: Role }) {
           </span>
         )}
       </label>
-      {!idOnly && (
+      {!idOnly && !phoneOnly && (
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           Password
           <input
@@ -111,7 +117,7 @@ export default function SignInForm({ role }: { role: Role }) {
           {register && <span className="text-xs text-gray-500">At least {MIN_PASSWORD_LENGTH} characters.</span>}
         </label>
       )}
-      {register && needsProof && (
+      {register && !phoneOnly && needsProof && (
         <label className="flex flex-col gap-1 text-sm text-gray-700">
           NIC used on your bookings (or a booking ID if you never gave one)
           <input className={field} value={proof} onChange={(e) => setProof(e.target.value)} required />
@@ -119,9 +125,9 @@ export default function SignInForm({ role }: { role: Role }) {
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button type="submit" disabled={busy} className="rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60 cursor-pointer">
-        {busy ? "Please wait..." : register ? "Create account" : "Sign in"}
+        {busy ? "Please wait..." : register && !phoneOnly ? "Create account" : phoneOnly ? "Show my bookings" : "Sign in"}
       </button>
-      {role === "customer" && (
+      {role === "customer" && !phoneOnly && (
         <button
           type="button"
           onClick={() => { setRegister(!register); setError(""); setNeedsProof(false); }}
