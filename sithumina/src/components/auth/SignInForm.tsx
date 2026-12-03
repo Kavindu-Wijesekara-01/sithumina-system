@@ -8,7 +8,7 @@ import { MIN_PASSWORD_LENGTH, type Role } from "@/lib/auth/identity";
 const COPY: Record<Role, { title: string; id: string; help: string }> = {
   admin: { title: "Admin sign in", id: "Admin ID", help: "Head Office staff only." },
   driver: { title: "Driver and vehicle owner sign in", id: "Driver ID", help: "Enter the ID the office gave you. No password is needed." },
-  customer: { title: "Customer sign in", id: "Phone number", help: "Enter the phone number you booked with to see your bookings. No password is needed." },
+  customer: { title: "Customer sign in", id: "Phone number", help: "Enter the phone number you booked " },
 };
 
 const field = "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-gray-900";
