@@ -7,6 +7,7 @@ import { paymentEntries, outstandingAmount } from "@/lib/ledger";
 import { tripDirectionLabel } from "@/lib/trip-direction";
 import { primaryBookingOf, sharedLoadLabel, SHARED_LOAD } from "@/lib/shared-load";
 import type { StoredBooking } from "@/lib/server-store";
+import { customerPayment } from "@/lib/customer-payment";
 
 const when = (ts?: number) =>
   ts
@@ -71,7 +72,17 @@ export default function TripDetails({
     ["Loaded", when(b.loadedAt)],
     ["Trip ended", when(b.rideEndedAt)],
     ["Distance", km ? `${km} km` : "—"],
-    ["Driver / Rider", [b.assignedDriverName, b.assignedDriverId, b.assignedDriverPhone].filter(Boolean).join(" · ") || "Not assigned"],
+    [
+      "Driver / Rider",
+      [
+        b.assignedDriverName,
+        b.assignedDriverId,
+        // A customer sees the rider's number only once the booking is paid in full
+        audience === "customer" && !customerPayment(b).phoneUnlocked ? "" : b.assignedDriverPhone,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "Not assigned",
+    ],
     ["Vehicle", b.assignedPlate || b.selectedVehiclePlate || "—"],
   ];
 

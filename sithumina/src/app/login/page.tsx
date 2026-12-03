@@ -1,6 +1,8 @@
 "use client";
 
 import SignInForm from "@/components/auth/SignInForm";
+import PaymentNotice, { OfficeNote } from "@/components/customer/PaymentNotice";
+import { customerPayment } from "@/lib/customer-payment";
 import RemovedBookings from "@/components/RemovedBookings";
 import { todayYmd } from "@/lib/ledger";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
@@ -596,14 +598,13 @@ export default function CustomerPortalPage() {
     const status = booking.status;
     if (status === "cancelled") return null;
 
-    const isPaymentDone = [
-      "accepted",
-      "booked",
-      "confirmed",
-      "assigned",
-      "in_transit",
-      "delivered",
-    ].includes(status);
+    const pay = customerPayment(booking);
+    // Owing money keeps the booking in its pending (orange) stage, whatever the office has set up
+    const owing = pay.state === "pending";
+    const isPaymentDone =
+      ["accepted", "booked", "confirmed", "assigned", "in_transit", "delivered"].includes(status) && !owing;
+    const confirmedButOwing =
+      owing && ["accepted", "booked", "confirmed", "assigned"].includes(status);
     const isCashManual =
       booking.paymentMethod === "cash_manual" ||
       booking.paymentSlipStatus === "manual_approved";
@@ -635,11 +636,19 @@ export default function CustomerPortalPage() {
 
     const barGradient = isPaymentDone
       ? "bg-gradient-to-r from-[#10B981] to-[#137333]"
+      : confirmedButOwing
+        ? "bg-gradient-to-r from-[#FB923C] to-[#EA580C]"
       : status === "payment_submitted"
         ? "bg-gradient-to-r from-[#F59E0B] via-[#3B82F6] to-[#1A73E8]"
         : "bg-gradient-to-r from-[#FFC20E] to-[#E6A800]";
 
-    const headline = isDelivered
+    const headline = confirmedButOwing
+      ? locale === "en"
+        ? pay.advancePaid > 0
+          ? "Booking Confirmed • Balance Payment Pending"
+          : "Booking Confirmed • Payment Pending"
+        : "වෙන්කිරීම තහවුරුයි • ගෙවීම අපේක්ෂාවෙන්"
+      : isDelivered
       ? locale === "en"
         ? "Trip Completed & Delivered"
         : "සේවාව සාර්ථකව අවසන්"
@@ -716,7 +725,11 @@ export default function CustomerPortalPage() {
             ? locale === "en"
               ? "Reviewing"
               : "පරීක්ෂාවේ"
-            : status === "awaiting_payment"
+            : confirmedButOwing
+              ? locale === "en"
+                ? "Pending"
+                : "ඉතිරියි"
+              : status === "awaiting_payment"
               ? locale === "en"
                 ? "Pay Now"
                 : "ගෙවන්න"
@@ -771,7 +784,8 @@ export default function CustomerPortalPage() {
                 : "ඊළඟට",
         done: isDriverAssigned,
         active: isPaymentDone && !isDriverAssigned,
-        tone: "emerald",
+        // A rider is assigned, but nothing is confirmed in green while money is owed
+        tone: owing ? "amber" : "emerald",
       },
     ];
 
@@ -1371,7 +1385,7 @@ export default function CustomerPortalPage() {
                     cleanRealDriver(matchedDriver?.name) ||
                     ""
                     : "";
-                  const resolvedDriverPhone = isDriverVisible
+                  const resolvedDriverPhone = isDriverVisible && customerPayment(b).phoneUnlocked
                     ? String(b.assignedDriverPhone || "").trim() ||
                     String(assignedLiveLorry?.driverPhone || "").trim() ||
                     String(matchedFleetVehicle?.driverPhone || "").trim() ||
@@ -1383,6 +1397,11 @@ export default function CustomerPortalPage() {
                       ? bankAccounts.filter((acc) => acc.active)
                       : bankAccounts;
                   const isPayPanelOpen = payOpenBookingId === b.id;
+                  const pay = customerPayment(b);
+                  const owing = pay.state === "pending";
+                  // A booking that still owes money is shown orange, never green
+                  const owingBadge =
+                    owing && ["accepted", "booked", "confirmed", "assigned", "payment_submitted"].includes(b.status);
                   const vehicleThumb =
                     (matchedFleetVehicle as any)?.imageUrl ||
                     (Array.isArray((matchedFleetVehicle as any)?.images) &&
@@ -1412,6 +1431,8 @@ export default function CustomerPortalPage() {
                             ? "bg-red-400"
                             : b.status === "delivered"
                               ? "bg-slate-400"
+                              : owing && ["accepted", "booked", "confirmed", "assigned", "in_transit", "payment_submitted"].includes(b.status)
+                                ? "bg-gradient-to-r from-[#FB923C] to-[#EA580C]"
                               : ["accepted", "booked", "confirmed", "assigned", "in_transit"].includes(b.status)
                                 ? "bg-gradient-to-r from-[#10B981] to-[#137333]"
                                 : b.status === "payment_submitted"
@@ -1453,7 +1474,17 @@ export default function CustomerPortalPage() {
                             </span>
                           </div>
                           <div className="flex items-center gap-2 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                            {getStatusBadge(b.status)}
+                            {owingBadge ? (
+                              <span
+                                data-payment-badge="pending"
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-900 border border-orange-300"
+                              >
+                                <span className="w-2 h-2 rounded-full bg-orange-500" />
+                                {locale === "en" ? "Payment Pending" : "ගෙවීම අපේක්ෂාවෙන්"}
+                              </span>
+                            ) : (
+                              getStatusBadge(b.status)
+                            )}
                           </div>
                         </div>
 
@@ -1532,6 +1563,10 @@ export default function CustomerPortalPage() {
                       <div className="px-4 pb-4 sm:px-5 sm:pb-5 flex flex-col gap-3.5">
                         {/* Modern Real-time Approval & Trip Progress Bar */}
                         {renderProgressStepper(b)}
+
+                        {/* Exact amount to pay, how to pay, and any note from the office */}
+                        <PaymentNotice booking={b} banks={activePayBanks} locale={locale} />
+                        <OfficeNote booking={b} locale={locale} />
 
                         {/* Collapsible Booking Details Section */}
                         {isExpanded && (
@@ -1914,6 +1949,13 @@ export default function CustomerPortalPage() {
                                         : `${resolvedPlate || b.vehicleType} වාහනය සඳහා වෙන්කිරීම තහවුරුයි. රයිඩර් වෙන් කළ පසු දුරකථන අංකය මෙහි පෙන්වනු ඇත.`}
                                   </p>
                                 </div>
+                                {!resolvedDriverPhone && owing && (
+                                  <span data-phone-locked className="text-xs font-semibold text-orange-900 bg-orange-50 border border-orange-200 rounded-lg px-2.5 py-1.5">
+                                    {locale === "en"
+                                      ? "The rider's contact number will unlock once the full payment is completed."
+                                      : "සම්පූර්ණ ගෙවීම අවසන් වූ පසු රයිඩර්ගේ දුරකථන අංකය දිස්වේ."}
+                                  </span>
+                                )}
                                 {resolvedDriverPhone && (
                                   <a
                                     href={`tel:${resolvedDriverPhone.replace(/\s+/g, "")}`}
@@ -1929,15 +1971,20 @@ export default function CustomerPortalPage() {
                             )}
 
                             {isAssignedOrTransit && (resolvedPlate || resolvedDriverName || resolvedDriverPhone) && (
-                              <div className="p-4 rounded-xl bg-[#ECFDF5] border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                              <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${owing ? "bg-orange-50 border-orange-200" : "bg-[#ECFDF5] border-emerald-200"}`}>
                                 <div className="min-w-0">
                                   <div className="flex flex-wrap items-center gap-2 mb-1">
                                     <span className="text-xs font-semibold text-emerald-800">
                                       {locale === "en" ? "Assigned Rider & Contact Number" : "වෙන්කළ රයිඩර් සහ දුරකථන අංකය"}
                                     </span>
-                                    {isCashManual && (
+                                    {isCashManual && !owing && (
                                       <span className="px-2 py-0.5 rounded-full bg-white border border-emerald-300 text-emerald-800 text-xs font-semibold">
                                         {locale === "en" ? "Cash / Direct Approved" : "මුදල් ගෙවීම අනුමතයි"}
+                                      </span>
+                                    )}
+                                    {owing && (
+                                      <span className="px-2 py-0.5 rounded-full bg-orange-100 border border-orange-300 text-orange-900 text-xs font-semibold">
+                                        {locale === "en" ? "Payment Pending" : "ගෙවීම අපේක්ෂාවෙන්"}
                                       </span>
                                     )}
                                   </div>
@@ -1953,15 +2000,15 @@ export default function CustomerPortalPage() {
                                     <p className="mt-1 text-xs font-mono font-bold text-emerald-900">
                                       {locale === "en" ? "Rider Phone:" : "රයිඩර් අංකය:"} {resolvedDriverPhone}
                                     </p>
-                                  ) : (
-                                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#856A15] bg-[#FDFBEF] px-2.5 py-1 rounded-lg border border-[#E2D9BC]">
+                                  ) : owing ? (
+                                    <div data-phone-locked className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-orange-900 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-200">
                                       <span className="font-semibold">
                                         {locale === "en"
-                                          ? "Rider phone unlocks once payment slip is submitted"
-                                          : "ගෙවීම් රිසිට්පත (Slip) upload කළ පසු රයිඩර්ගේ අංකය දිස්වේ"}
+                                          ? "The rider's contact number will unlock once the full payment is completed."
+                                          : "සම්පූර්ණ ගෙවීම අවසන් වූ පසු රයිඩර්ගේ දුරකථන අංකය දිස්වේ."}
                                       </span>
                                     </div>
-                                  )}
+                                  ) : null}
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto flex-shrink-0">
