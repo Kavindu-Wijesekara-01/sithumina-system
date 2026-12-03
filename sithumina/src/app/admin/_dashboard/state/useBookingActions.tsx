@@ -8,7 +8,7 @@ import { assumedEndTime, cleanRiderName, findBookingScheduleConflict, formatJour
 import { PaymentSlipRecord, savePaymentBankAccounts, fetchPaymentSlipFromDb, deletePaymentSlipFromDb, dataUrlToBlobUrl } from "@/lib/payment-settings";
 import { db } from "@/lib/firebase";
 import { doc, deleteDoc } from "firebase/firestore";
-import { addRiderAction, deleteRiderAction, setRiderActiveAction, saveFleetVehicleAction, deleteFleetVehicleAction } from "@/actions/riders";
+import { addRiderAction, updateRiderAction, deleteRiderAction, setRiderActiveAction, saveFleetVehicleAction, deleteFleetVehicleAction } from "@/actions/riders";
 import { Lorry } from "@/lib/mock-lorries";
 import { createBookingAction, updateBookingStatusAction, ringDriverAction, updateRegistrationStatusAction, approveRegistrationAndAddToFleetAction, updateInquiryStatusAction, registerCustomerAction, deleteCustomerAction, approveTopupSlipAction, deleteTopupSlipAction, TopupSlipRecord } from "@/actions";
 import { periodRange, revenueLines, summarise, todayYmd, withExternalOwners } from "@/lib/ledger";
@@ -1306,12 +1306,52 @@ export function useStage2(previous: Stage1) {
     });
     setShowRiderModal(true);
   };
+  const handleOpenEditRider = (d: { driverId: string; name: string; phone: string; nic?: string; plate?: string; vehicleType?: string; route?: string; active: boolean }) => {
+    setRiderError("");
+    setRiderForm({
+      driverId: d.driverId,
+      name: d.name || "",
+      phone: d.phone || "",
+      nic: d.nic || "",
+      plate: d.plate || "",
+      vehicleType: d.vehicleType || VEHICLE_TYPE_OPTIONS[0],
+      route: d.route || "",
+      active: d.active !== false,
+    });
+    setShowRiderModal(true);
+  };
   const handleSaveRider = async (e: React.FormEvent) => {
     e.preventDefault();
     setRiderError("");
     setRiderSubmitting(true);
     try {
       const vehicle = fleetVehicles.find((v) => v.plate === riderForm.plate);
+      if (riderForm.driverId) {
+        const res = await updateRiderAction(riderForm.driverId, {
+          name: riderForm.name,
+          phone: riderForm.phone,
+          nic: riderForm.nic,
+          plate: riderForm.plate,
+          vehicleType: vehicle?.vehicleType || riderForm.vehicleType,
+          route: riderForm.route,
+          active: riderForm.active,
+        });
+        if (!res.success) {
+          setRiderError(res.error);
+          return;
+        }
+        // Show the change at once; the live list follows
+        setDrivers((prev) =>
+          prev.map((d) =>
+            d.driverId === riderForm.driverId
+              ? { ...d, name: riderForm.name, phone: riderForm.phone, nic: riderForm.nic, plate: riderForm.plate, route: riderForm.route, active: riderForm.active }
+              : d
+          )
+        );
+        showToast(`Rider ${riderForm.driverId} updated.`);
+        setShowRiderModal(false);
+        return;
+      }
       const res = await addRiderAction({
         name: riderForm.name,
         phone: riderForm.phone,
@@ -1328,7 +1368,7 @@ export function useStage2(previous: Stage1) {
       showToast(`Rider ${res.data.driverId} registered. They sign in on the Driver App with this ID.`);
       setShowRiderModal(false);
     } catch {
-      setRiderError("Could not register the rider. Check your connection and try again.");
+      setRiderError("Could not save the rider. Check your connection and try again.");
     } finally {
       setRiderSubmitting(false);
     }
@@ -1720,6 +1760,7 @@ export function useStage2(previous: Stage1) {
     handleMarkCashAsPending,
     handleOpenAddLorry,
     handleOpenAddRider,
+    handleOpenEditRider,
     handleOpenEditLorry,
     handleRejectSlipRequestReupload,
     handleSaveBankSettings,

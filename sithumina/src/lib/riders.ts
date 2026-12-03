@@ -58,6 +58,27 @@ const lockIds = (phone: string, nic: string, plate: string) =>
     plateKey(plate) && { id: `plate_${plateKey(plate)}`, label: "Vehicle" },
   ].filter(Boolean) as Array<{ id: string; label: string }>;
 
+/** Only riders who are on duty, and outside owners, hold their lorry against others. */
+const holdsPlate = (other: { owner?: boolean; data: Record<string, unknown> }) => Boolean(other.owner) || other.data.active !== false;
+
+/** A lorry held only by an off-duty rider moves to the new rider; the old rider keeps no default lorry. */
+async function freePlateFromInactive(
+  plate: string,
+  exceptId: string,
+  drivers: Array<{ id: string; data: () => Record<string, unknown> }>
+): Promise<void> {
+  const batch = writeBatch(db);
+  let any = false;
+  for (const d of drivers) {
+    const data = d.data();
+    if (d.id === exceptId || data.active !== false || plateKey(data.plate) !== plateKey(plate)) continue;
+    batch.set(doc(db, "drivers", d.id), { plate: "", lorryId: lorryDocId(d.id), vehicleType: "Lorry Fleet", updatedAt: Date.now() }, { merge: true });
+    batch.delete(doc(db, KEYS, `plate_${plateKey(plate)}`));
+    any = true;
+  }
+  if (any) await batch.commit();
+}
+
 const unlinked = () => ({ rider: "Unassigned", driverName: "", driverId: "", driverPhone: "", updatedAt: Date.now() });
 
 /**
@@ -96,7 +117,7 @@ export async function saveRider(
 
   const others = [
     ...drivers.docs.map((d) => ({ id: d.id, data: d.data(), nic: d.data().nic, plate: d.data().plate })),
-    ...owners.docs.map((d) => ({ id: d.id, data: d.data(), nic: d.data().idNumber, plate: d.data().plateNumber })),
+    ...owners.docs.map((d) => ({ id: d.id, owner: true, data: d.data(), nic: d.data().idNumber, plate: d.data().plateNumber })),
   ].filter((o) => o.id !== requested);
   for (const other of others) {
     const who = `${other.id}${other.data.name ? ` - ${other.data.name}` : ""}`;
@@ -104,10 +125,11 @@ export async function saveRider(
       throw new RiderError(`Phone number already registered to ${who}.`);
     }
     if (nic && nicKey(other.nic) === nicKey(nic)) throw new RiderError(`NIC already registered to ${who}.`);
-    if (plate && plateKey(other.plate) === plateKey(plate)) {
+    if (plate && plateKey(other.plate) === plateKey(plate) && holdsPlate(other)) {
       throw new RiderError(`Vehicle ${plate} is already assigned to ${who}.`);
     }
   }
+  if (plate) await freePlateFromInactive(plate, requested, drivers.docs);
 
   const [registry, mirrors, owner] = await Promise.all([
     plate ? findVehicleDocs("lorries_registry", plate) : Promise.resolve([]),
@@ -193,6 +215,113 @@ export async function saveRider(
   return saved;
 }
 
+/**
+ * Change an existing rider: name, phone, NIC, route, duty status and default lorry.
+ * The lorry may be any company lorry nobody on duty holds, or none. The rider's ID never changes.
+ */
+export async function updateRider(rawId: string, input: RiderInput): Promise<{ driverId: string }> {
+  const id = cleanDriverId(rawId);
+  if (!isValidId(id)) throw new RiderError("Rider ID is required.");
+  const name = String(input.name || "").trim();
+  const phone = String(input.phone || "").trim();
+  const nic = String(input.nic || "").trim().toUpperCase();
+  const plate = String(input.plate || "").trim().toUpperCase();
+
+  if (name.length < 2) throw new RiderError("Enter the rider's full name.");
+  if (phone.replace(/\D/g, "").length < 9) throw new RiderError("Enter a valid mobile number.");
+  if (nic && !/^(\d{9}[VX]|\d{12})$/.test(nicKey(nic))) {
+    throw new RiderError("Enter a valid NIC (9 digits with V or X, or 12 digits).");
+  }
+
+  const [drivers, owners] = await Promise.all([
+    getDocs(collection(db, "drivers")),
+    getDocs(collection(db, "outside_employees")),
+  ]);
+  const current = drivers.docs.find((d) => d.id === id);
+  if (!current) throw new RiderError("Rider not found.");
+  if (owners.docs.some((d) => d.id === id)) throw new RiderError(`${id} is an outside owner. Manage them under Outside Employees.`);
+  const before = current.data();
+  const active = input.active !== false;
+
+  const others = [
+    ...drivers.docs.map((d) => ({ id: d.id, data: d.data(), nic: d.data().nic, plate: d.data().plate })),
+    ...owners.docs.map((d) => ({ id: d.id, owner: true, data: d.data(), nic: d.data().idNumber, plate: d.data().plateNumber })),
+  ].filter((o) => o.id !== id);
+  for (const other of others) {
+    const who = `${other.id}${other.data.name ? ` - ${other.data.name}` : ""}`;
+    if (phoneKey(other.data.phone) === phoneKey(phone)) throw new RiderError(`Phone number already registered to ${who}.`);
+    if (nic && nicKey(other.nic) === nicKey(nic)) throw new RiderError(`NIC already registered to ${who}.`);
+    // A rider who goes off duty is not holding a lorry against anyone
+    if (plate && active && plateKey(other.plate) === plateKey(plate) && holdsPlate(other)) {
+      throw new RiderError(`Vehicle ${plate} is already assigned to ${who}.`);
+    }
+  }
+
+  const [registry, mirrors, owner] = await Promise.all([
+    plate ? findVehicleDocs("lorries_registry", plate) : Promise.resolve([]),
+    plate ? findVehicleDocs("lorries", plate) : Promise.resolve([]),
+    plate ? findOutsideOwnerByPlate(plate) : Promise.resolve(null),
+  ]);
+  if (owner || registry.some((v) => isOutsideRecord(v.data))) throw new RiderError(`Vehicle ${plate} belongs to an outside owner.`);
+  if (plate && registry.length === 0) throw new RiderError(`Vehicle ${plate} is not in Fleet Lorries. Add it there first.`);
+  if (plate && active) await freePlateFromInactive(plate, id, drivers.docs);
+
+  const newLocks = lockIds(phone, nic, active ? plate : "");
+  const oldLocks = lockIds(before.phone, before.nic, before.plate);
+  const keep = new Set(newLocks.map((l) => l.id));
+
+  await runTransaction(db, async (tx) => {
+    const held = await Promise.all(newLocks.map((l) => tx.get(doc(db, KEYS, l.id))));
+    const released = oldLocks.filter((l) => !keep.has(l.id));
+    const mine = await Promise.all(released.map((l) => tx.get(doc(db, KEYS, l.id))));
+    for (let i = 0; i < newLocks.length; i++) {
+      const holder = String(held[i].data()?.driverId || "");
+      if (holder && holder !== id && (await tx.get(doc(db, "drivers", holder))).exists()) {
+        throw new RiderError(`${newLocks[i].label} already registered to ${holder}.`);
+      }
+    }
+    const now = Date.now();
+    const lorryId = plate ? registry.find((v) => v.id.startsWith("lorry-"))?.id || lorryDocId(plate) : lorryDocId(id);
+    tx.set(
+      doc(db, "drivers", id),
+      {
+        driverId: id,
+        name,
+        phone,
+        nic,
+        plate,
+        vehicleType: plate ? String(registry[0]?.data.vehicleType || input.vehicleType || "").trim() || "Lorry Fleet" : "Lorry Fleet",
+        route: String(input.route || "").trim() || "Island-wide Fleet",
+        lorryId,
+        active,
+        updatedAt: now,
+      },
+      { merge: true }
+    );
+    // Locks that this rider no longer needs are released for others
+    mine.forEach((snap, i) => {
+      if (snap.exists() && String(snap.data()?.driverId || "") === id) tx.set(doc(db, KEYS, released[i].id), { driverId: "", releasedAt: now });
+    });
+    for (const l of newLocks) tx.set(doc(db, KEYS, l.id), { driverId: id, createdAt: now });
+
+    const link = { rider: name, driverName: name, driverId: id, driverPhone: phone, updatedAt: now };
+    for (const v of registry) tx.set(v.ref, link, { merge: true });
+    if (registry.length > 0) {
+      if (mirrors.length === 0) tx.set(doc(db, "lorries", lorryId), { id: lorryId, plate, status: "empty", ...link }, { merge: true });
+      for (const v of mirrors) tx.set(v.ref, link, { merge: true });
+    }
+  });
+
+  // The old lorry no longer names this rider
+  await unlinkVehicles(id, plate);
+  // Going off duty ends their sign-in, as the Set Inactive button does
+  if (!active && before.active !== false) {
+    await revokeSessions(id);
+    await takeDriverOffline(id).catch((e) => console.warn("Live records could not be cleared:", e));
+  }
+  return { driverId: id };
+}
+
 /** Clear this rider from every vehicle other than `keepPlate`. */
 async function unlinkVehicles(driverId: string, keepPlate = ""): Promise<void> {
   const snaps = await Promise.all(
@@ -249,7 +378,19 @@ export async function removeRider(rawId: string): Promise<void> {
 export async function setRiderActive(rawId: string, active: boolean): Promise<void> {
   const id = cleanDriverId(rawId);
   const ref = doc(db, "drivers", id);
-  if (!isValidId(id) || !(await getDoc(ref)).exists()) throw new RiderError("Rider not found.");
+  const snap = isValidId(id) ? await getDoc(ref) : null;
+  if (!snap || !snap.exists()) throw new RiderError("Rider not found.");
+  if (active && snap.data()?.active === false) {
+    const plate = String(snap.data()?.plate || "");
+    if (plate) {
+      const rivals = (await getDocs(collection(db, "drivers"))).docs.filter(
+        (d) => d.id !== id && d.data().active !== false && plateKey(d.data().plate) === plateKey(plate)
+      );
+      if (rivals.length > 0) {
+        throw new RiderError(`Vehicle ${plate} is now assigned to ${rivals[0].id} - ${rivals[0].data().name}. Edit this rider to choose another lorry first.`);
+      }
+    }
+  }
   await setDoc(ref, { active, updatedAt: Date.now() }, { merge: true });
   if (!active) await revokeSessions(id);
 }

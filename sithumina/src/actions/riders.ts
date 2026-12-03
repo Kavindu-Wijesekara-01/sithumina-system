@@ -2,7 +2,7 @@
 
 import { ActionResult } from "./types";
 import { authorize } from "@/lib/auth/server";
-import { RiderError, removeRider, saveRider, setRiderActive, type RiderInput } from "@/lib/riders";
+import { RiderError, removeRider, saveRider, setRiderActive, updateRider, type RiderInput } from "@/lib/riders";
 import { FleetError, removeFleetVehicle, saveFleetVehicle, type FleetVehicleInput } from "@/lib/fleet-vehicles";
 
 function failure(context: string, err: unknown): { success: false; error: string } {
@@ -20,6 +20,16 @@ export async function addRiderAction(input: RiderInput): Promise<ActionResult<{ 
     return { success: true, data: { driverId: saved.driverId } };
   } catch (err) {
     return failure("addRiderAction", err);
+  }
+}
+
+export async function updateRiderAction(driverId: string, input: RiderInput): Promise<ActionResult<{ driverId: string }>> {
+  const auth = await authorize("admin");
+  if (!auth.ok) return auth.denied;
+  try {
+    return { success: true, data: await updateRider(driverId, input) };
+  } catch (err) {
+    return failure("updateRiderAction", err);
   }
 }
 

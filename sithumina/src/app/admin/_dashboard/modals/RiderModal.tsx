@@ -5,6 +5,7 @@ import type { Admin } from "../state/useAdminDashboard";
 export default function RiderModal({ admin }: { admin: Admin }) {
   const {
     companyVehicles,
+    drivers,
     riderError,
     handleSaveRider,
     riderForm,
@@ -13,6 +14,16 @@ export default function RiderModal({ admin }: { admin: Admin }) {
     setShowRiderModal,
     showRiderModal,
   } = admin;
+
+  const editing = Boolean(riderForm.driverId);
+  // A lorry on duty with another rider cannot be given to this one
+  const holderOf = (plate: string) =>
+    drivers.find(
+      (d) =>
+        d.driverId !== riderForm.driverId &&
+        d.active !== false &&
+        String(d.plate || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase() === plate.replace(/[^A-Za-z0-9]/g, "").toUpperCase()
+    );
 
   return (
     <>
@@ -26,7 +37,7 @@ export default function RiderModal({ admin }: { admin: Admin }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-3 mb-4">
-              <h2 className="text-base font-semibold text-[#111827]">Register New Dispatch Rider</h2>
+              <h2 className="text-base font-semibold text-[#111827]">{editing ? "Edit Rider" : "Register New Dispatch Rider"}</h2>
               <button
                 type="button"
                 onClick={() => setShowRiderModal(false)}
@@ -41,7 +52,7 @@ export default function RiderModal({ admin }: { admin: Admin }) {
                 <input
                   type="text"
                   readOnly
-                  value="Assigned automatically when saved"
+                  value={editing ? riderForm.driverId : "Assigned automatically when saved"}
                   className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs font-mono font-bold text-[#111827]"
                 />
               </div>
@@ -79,14 +90,20 @@ export default function RiderModal({ admin }: { admin: Admin }) {
               <div>
                 <label className="block text-xs font-bold text-[#111827] mb-1">Assign Lorry Plate</label>
                 <select
+                  aria-label="Assigned default lorry"
                   value={riderForm.plate}
                   onChange={(e) => setRiderForm((p) => ({ ...p, plate: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
                 >
-                  <option value="">Unassigned</option>
-                  {companyVehicles.map((v) => (
-                    <option key={v.plate} value={v.plate}>{v.plate} ({v.vehicleType})</option>
-                  ))}
+                  <option value="">None / Unassigned</option>
+                  {companyVehicles.map((v) => {
+                    const holder = holderOf(v.plate);
+                    return (
+                      <option key={v.plate} value={v.plate} disabled={Boolean(holder)}>
+                        {holder ? `${v.plate} — Assigned to ${holder.name}` : `${v.plate} (${v.vehicleType})`}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div>
@@ -128,7 +145,7 @@ export default function RiderModal({ admin }: { admin: Admin }) {
                   disabled={riderSubmitting}
                   className="px-5 py-2 rounded-xl bg-[#111827] text-white hover:bg-[#FFC20E] hover:text-[#111827] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {riderSubmitting ? "Registering..." : "Register Rider"}
+                  {riderSubmitting ? (editing ? "Saving..." : "Registering...") : editing ? "Save Changes" : "Register Rider"}
                 </button>
               </div>
             </form>

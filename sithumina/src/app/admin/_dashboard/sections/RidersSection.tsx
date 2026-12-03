@@ -12,6 +12,7 @@ export default function RidersSection({ admin }: { admin: Admin }) {
     fleetVehicles,
     handleDeleteRider,
     handleOpenAddRider,
+    handleOpenEditRider,
     handleToggleRider,
     loadingDrivers,
     outsideEmployees,
@@ -107,6 +108,13 @@ export default function RidersSection({ admin }: { admin: Admin }) {
                             }`}
                         >
                           {d.active ? "Set Inactive" : "Set Active"}
+                        </button>
+                        <button
+                          onClick={() => handleOpenEditRider(d)}
+                          className="px-3 py-1.5 rounded-xl border border-gray-300 text-[#111827] hover:bg-gray-50 text-xs font-bold transition-colors cursor-pointer"
+                          aria-label={`Edit rider ${d.driverId}`}
+                        >
+                          Edit
                         </button>
                         <button
                           onClick={() => handleDeleteRider(d.driverId, d.name)}
