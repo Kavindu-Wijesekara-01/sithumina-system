@@ -1829,6 +1829,14 @@ export async function startRideAction(bookingId: string): Promise<ActionResult<S
   } catch (err: unknown) {
     if (err instanceof TripError) return { success: false, error: err.message };
     console.error("startRideAction error:", err);
+    const code = (err as { code?: unknown })?.code;
+    const msg = err instanceof Error ? err.message : String(err || "");
+    if (code === 8 || /resource_exhausted|quota exceeded/i.test(msg)) {
+      return { success: false, error: "Database daily quota reached. Please try again shortly." };
+    }
+    if (code === 14 || /unavailable|deadline|timeout/i.test(msg)) {
+      return { success: false, error: "Database temporarily unavailable. Please retry." };
+    }
     return { success: false, error: "Failed to start ride." };
   }
 }

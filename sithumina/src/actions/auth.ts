@@ -5,7 +5,6 @@ import {
   upsertCustomerInStore,
   deleteCustomerFromStore,
   archiveCustomerBookingsInStore,
-  getAllStoredCustomers,
   getAllStoredDrivers,
   StoredCustomer,
   StoredDriver,
@@ -218,7 +217,6 @@ export async function getCustomersAction(): Promise<ActionResult<StoredCustomer[
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    const localCustomers = await getAllStoredCustomers();
     const byKey = new Map<string, StoredCustomer>();
 
     const isGeneric = (val?: string) => {
@@ -256,8 +254,6 @@ export async function getCustomersAction(): Promise<ActionResult<StoredCustomer[
       });
     };
 
-    localCustomers.forEach(mergeEntry);
-
     try {
       const snap = await getDocs(query(collection(db, "users"), where("role", "==", "customer"), limit(1000)));
       snap.docs.forEach((d) => {
@@ -274,8 +270,8 @@ export async function getCustomersAction(): Promise<ActionResult<StoredCustomer[
           lastLoginAt: Number(data.lastLoginAt) || Number(data.createdAt) || 0,
         });
       });
-    } catch {
-      // Fallback to local store when Firestore is unavailable
+    } catch (err) {
+      console.warn("getCustomersAction Firestore read skipped:", err);
     }
 
     const merged = Array.from(byKey.values()).sort(

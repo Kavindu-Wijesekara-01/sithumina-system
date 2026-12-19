@@ -23,6 +23,7 @@ import {
 } from "@/lib/fs-server";
 import { deleteAccount, revokeSessions } from "@/lib/auth/accounts";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
+import { forgetLiveLorries, forgetPublicFleet } from "@/lib/public-fleet";
 import { takeDriverOffline } from "@/lib/vehicle-live";
 import { findVehicleDocs, isOutsideRecord, lorryDocId, plateKey } from "@/lib/vehicle-docs";
 
@@ -212,6 +213,8 @@ export async function saveRider(
     await deleteDoc(doc(db, "driver_devices", saved.driverId));
   }
   await unlinkVehicles(saved.driverId, plate);
+  forgetPublicFleet();
+  forgetLiveLorries();
   return saved;
 }
 
@@ -319,6 +322,8 @@ export async function updateRider(rawId: string, input: RiderInput): Promise<{ d
     await revokeSessions(id);
     await takeDriverOffline(id).catch((e) => console.warn("Live records could not be cleared:", e));
   }
+  forgetPublicFleet();
+  forgetLiveLorries();
   return { driverId: id };
 }
 
@@ -373,6 +378,8 @@ export async function removeRider(rawId: string): Promise<void> {
     });
   }
   await unlinkVehicles(id);
+  forgetPublicFleet();
+  forgetLiveLorries();
 }
 
 export async function setRiderActive(rawId: string, active: boolean): Promise<void> {
@@ -393,6 +400,8 @@ export async function setRiderActive(rawId: string, active: boolean): Promise<vo
   }
   await setDoc(ref, { active, updatedAt: Date.now() }, { merge: true });
   if (!active) await revokeSessions(id);
+  forgetPublicFleet();
+  forgetLiveLorries();
 }
 
 /**

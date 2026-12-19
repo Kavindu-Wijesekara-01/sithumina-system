@@ -13,7 +13,7 @@ import { emptyLabel, updatedAgo } from "@/lib/lorry-status";
 
 export default function FindEmptyLorryPage() {
   const { locale } = useLanguage();
-  const { lorries: liveLorries, loading } = useLiveLorries();
+  const { lorries: liveLorries, loading, error, refresh } = useLiveLorries();
   const [searchTerm, setSearchTerm] = useState("");
   const [openedLorry, setActiveModalLorry] = useState<Lorry | null>(null);
   const [chosenLorry, setBookingLorry] = useState<Lorry | null>(null);
@@ -72,6 +72,9 @@ export default function FindEmptyLorryPage() {
           <path d="M21 21l-5-5" strokeLinecap="round" />
         </svg>
         <input
+          id="find-live-lorry-search"
+          name="search"
+          aria-label={locale === "en" ? "Filter live lorries by city or plate" : "නගරය හෝ අංකය අනුව සජීවී ලොරි සොයන්න"}
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
@@ -99,6 +102,34 @@ export default function FindEmptyLorryPage() {
           {[...Array(3)].map((_, i) => (
             <div key={i} className="h-48 rounded-2xl bg-[var(--card)] border border-[var(--line)] animate-pulse" />
           ))}
+        </div>
+      ) : error && emptyLorries.length === 0 ? (
+        <div className="py-12 px-6 rounded-2xl bg-[var(--card)] border border-amber-300 text-center flex flex-col items-center justify-center gap-3">
+          <span className="font-extrabold text-base text-[var(--ink)]">
+            {locale === "en"
+              ? "Live lorries could not be loaded right now"
+              : "සජීවී ලොරි දත්ත දැනට ලබාගත නොහැක"}
+          </span>
+          <span className="text-xs text-[var(--mut)] max-w-md leading-relaxed">
+            {locale === "en"
+              ? "Please try refreshing in a moment, or reserve a registered vehicle in advance."
+              : "කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න, නැතහොත් ලියාපදිංචි වාහනයක් කල්තියා වෙන්කරන්න."}
+          </span>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={refresh}
+              className="px-4 py-2 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-black cursor-pointer hover:opacity-90 border-0 shadow-xs"
+            >
+              {locale === "en" ? "Retry" : "නැවත උත්සාහ කරන්න"}
+            </button>
+            <Link
+              href="/book-vehicle"
+              className="px-4 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-[var(--ink)] text-xs font-bold no-underline hover:border-[#FFC20E]"
+            >
+              {locale === "en" ? "Browse Fleet →" : "ලොරි රථ බලන්න →"}
+            </Link>
+          </div>
         </div>
       ) : filtered.length === 0 ? (
         <div className="py-14 px-6 rounded-2xl bg-[var(--card)] border border-[var(--line)] text-center flex flex-col items-center justify-center gap-3">

@@ -8,8 +8,8 @@ export async function GET(request: Request) {
     headers: {
       "Content-Type": photo.type,
       "X-Content-Type-Options": "nosniff",
-      // The address changes when the photo does
-      "Cache-Control": "public, max-age=86400, s-maxage=86400",
+      // URL includes a content version hash, so browsers and CDN can cache immutably
+      "Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable",
     },
   });
 }

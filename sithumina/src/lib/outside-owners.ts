@@ -23,6 +23,7 @@ import {
 } from "@/lib/fs-server";
 import { reserveDriverIdInTransaction, scanHighestDriverNumber } from "@/lib/driver-ids";
 import { commissionFor, formatRs, COMMISSION_PERCENT } from "@/lib/commission";
+import { forgetLiveLorries, forgetPublicFleet } from "@/lib/public-fleet";
 import type {
   StoredOutsideEmployee,
   StoredCommissionTransaction,
@@ -144,7 +145,7 @@ export async function createOutsideOwner(input: NewOwnerInput): Promise<StoredOu
 
   const highest = await scanHighestDriverNumber();
 
-  return runTransaction(db, async (tx) => {
+  const employee = await runTransaction(db, async (tx) => {
     // ---- reads ----
     for (const key of keys) {
       const lock = await tx.get(doc(db, UNIQUE_KEYS, key.id));
@@ -255,6 +256,9 @@ export async function createOutsideOwner(input: NewOwnerInput): Promise<StoredOu
     }
     return employee;
   });
+  forgetPublicFleet();
+  forgetLiveLorries();
+  return employee;
 }
 
 /**
@@ -463,6 +467,8 @@ export async function setOwnerAvailability(
       updateDoc(doc(db, "lorries", lorryId), patch),
     ]);
   }
+  forgetPublicFleet();
+  forgetLiveLorries();
   return { ...owner, isAvailable, updatedAt: now };
 }
 

@@ -113,29 +113,51 @@ function pollPublicLorries(
 ): () => void {
   let stopped = false;
   let shown = false;
+  let failCount = 0;
+  let lastSuccessAt = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const poll = async () => {
+  const scheduleNext = () => {
+    clearTimeout(timer);
+    if (stopped || everyMs <= 0) return;
+    const delay =
+      failCount > 0 ? Math.min(120_000, everyMs * Math.pow(2, Math.min(failCount, 3))) : everyMs;
+    timer = setTimeout(poll, delay);
+  };
+  const poll = async (force = false) => {
     clearTimeout(timer);
     if (stopped) return;
+    const isFleetRefreshOnly = type === "fleet" && everyMs > 60_000;
+    if (!force && shown && isFleetRefreshOnly && Date.now() - lastSuccessAt < everyMs) {
+      scheduleNext();
+      return;
+    }
     if (!shown || document.visibilityState !== "hidden") {
       const lorries = await fetchLorriesFromApi(type);
       if (stopped) return;
       if (lorries) {
         shown = true;
+        failCount = 0;
+        lastSuccessAt = Date.now();
         callback(lorries);
       } else {
-        onError?.(new Error("Could not load vehicles."));
-        if (!shown) callback([]);
+        failCount += 1;
+        if (onError) {
+          onError(new Error("Could not load vehicles."));
+        } else if (!shown) {
+          callback([]);
+        }
       }
     }
-    clearTimeout(timer);
-    timer = setTimeout(poll, everyMs);
+    scheduleNext();
   };
   const wake = () => {
-    if (document.visibilityState === "visible") void poll();
+    if (document.visibilityState === "visible") {
+      if (type === "fleet" && Date.now() - lastSuccessAt < 5 * 60_000) return;
+      void poll();
+    }
   };
   document.addEventListener("visibilitychange", wake);
-  void poll();
+  void poll(true);
   return () => {
     stopped = true;
     clearTimeout(timer);
@@ -146,9 +168,10 @@ function pollPublicLorries(
 /** Vehicles currently broadcasting their position. */
 export function subscribeLorries(
   callback: (lorries: Lorry[]) => void,
-  onError?: (error: Error) => void
+  onError?: (error: Error) => void,
+  everyMs = 25_000
 ): () => void {
-  return pollPublicLorries("live", 8000, callback, onError);
+  return pollPublicLorries("live", everyMs, callback, onError);
 }
 
 /** Registered vehicles for visitors and customers. */
@@ -156,7 +179,8 @@ export function subscribePublicFleet(
   callback: (lorries: Lorry[]) => void,
   onError?: (error: Error) => void
 ): () => void {
-  return pollPublicLorries("fleet", 60000, callback, onError);
+  // Static fleet catalog only needs an initial fetch and 5-minute background/focus refresh.
+  return pollPublicLorries("fleet", 5 * 60_000, callback, onError);
 }
 
 function stripSinhalaText(val: string): string {

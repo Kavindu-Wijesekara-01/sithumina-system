@@ -1452,7 +1452,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     };
     read();
     // The office can change this too
-    const timer = setInterval(read, 20000);
+    const timer = setInterval(read, 60000);
     return () => {
       current = false;
       clearInterval(timer);

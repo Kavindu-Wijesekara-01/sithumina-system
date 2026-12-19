@@ -135,12 +135,15 @@ export default function ContactPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="contact-name" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Your Name" : "ඔබගේ නම"} *
                 </label>
                 <input
+                  id="contact-name"
+                  name="name"
                   required
                   type="text"
+                  autoComplete="name"
                   value={inquiry.name}
                   onChange={(e) => setInquiry({ ...inquiry, name: e.target.value })}
                   className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
@@ -148,12 +151,15 @@ export default function ContactPage() {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="contact-phone" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Phone Number" : "දුරකථන අංකය"} *
                 </label>
                 <input
+                  id="contact-phone"
+                  name="phone"
                   required
                   type="tel"
+                  autoComplete="tel"
                   value={inquiry.phone}
                   onChange={(e) => setInquiry({ ...inquiry, phone: e.target.value })}
                   className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
@@ -161,10 +167,12 @@ export default function ContactPage() {
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="contact-type" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Inquiry Type" : "වර්ගය"}
                 </label>
                 <select
+                  id="contact-type"
+                  name="type"
                   value={inquiry.type}
                   onChange={(e) =>
                     setInquiry({
@@ -182,10 +190,12 @@ export default function ContactPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-bold text-[var(--ink)]">
+              <label htmlFor="contact-message" className="text-xs font-bold text-[var(--ink)]">
                 {locale === "en" ? "Message / Details" : "පණිවිඩය"} *
               </label>
               <textarea
+                id="contact-message"
+                name="message"
                 required
                 rows={3}
                 value={inquiry.message}

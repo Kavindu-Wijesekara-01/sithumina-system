@@ -3,6 +3,7 @@
  * names, NIC numbers, driver names, driver IDs and phone numbers never leave the
  * server, even if new fields are added to the stored records.
  */
+import { revalidateTag, unstable_cache } from "next/cache";
 import { db, collection, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
 import { isOutsideRecord, plateKey } from "@/lib/vehicle-docs";
 import { listActiveBookings } from "@/lib/trip-workflow";
@@ -39,11 +40,21 @@ const rawPhotos = (data: Data): string[] => {
   return list.filter((i: unknown): i is string => typeof i === "string" && Boolean(i) && !i.startsWith("/img"));
 };
 
+function photoVersion(dataUrl: string): string {
+  let h = 2166136261;
+  const step = Math.max(1, Math.floor(dataUrl.length / 64));
+  for (let i = 0; i < dataUrl.length; i += step) {
+    h ^= dataUrl.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${dataUrl.length.toString(36)}-${(h >>> 0).toString(36)}`;
+}
+
 /** Uploaded photos are linked rather than embedded, keeping the list small. */
 const photos = (id: string, data: Data) =>
   rawPhotos(data).map((image, n) =>
     image.startsWith("data:")
-      ? `/api/lorries/photo?id=${encodeURIComponent(id)}&n=${n}&v=${image.length}`
+      ? `/api/lorries/photo?id=${encodeURIComponent(id)}&n=${n}&v=${photoVersion(image)}`
       : image
   );
 
@@ -112,8 +123,18 @@ function toPublic(id: string, data: Data) {
 
 export type PublicLorry = ReturnType<typeof toPublic>;
 
-/** Every registered vehicle, one per plate. */
-export async function publicFleet(): Promise<PublicLorry[]> {
+const FLEET_TAG = "public-fleet";
+const LIVE_TAG = "live-lorries";
+
+function expireTag(tag: string) {
+  try {
+    revalidateTag(tag, { expire: 0 });
+  } catch {
+    // Outside a Next.js request context (e.g., CLI scripts)
+  }
+}
+
+async function readFleetFromFirestore(): Promise<PublicLorry[]> {
   const snap = await getDocs(collection(db, "lorries_registry"));
   const byPlate = new Map<string, PublicLorry>();
   for (const d of snap.docs) {
@@ -122,6 +143,31 @@ export async function publicFleet(): Promise<PublicLorry[]> {
     if (key && (!byPlate.has(key) || d.id.startsWith("lorry-"))) byPlate.set(key, lorry);
   }
   return Array.from(byPlate.values());
+}
+
+const cachedFleetQuery = unstable_cache(readFleetFromFirestore, ["public-fleet-v1"], {
+  revalidate: 300,
+  tags: [FLEET_TAG],
+});
+
+let fleetCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
+
+/** Every registered vehicle, one per plate (shared Vercel Data Cache + memory cache). */
+export function publicFleet(): Promise<PublicLorry[]> {
+  if (!fleetCache || Date.now() - fleetCache.at > 60_000) {
+    const value = cachedFleetQuery().catch(() => readFleetFromFirestore());
+    fleetCache = { at: Date.now(), value };
+    value.catch(() => {
+      if (fleetCache?.value === value) fleetCache = null;
+    });
+  }
+  return fleetCache.value;
+}
+
+export function forgetPublicFleet(): void {
+  fleetCache = null;
+  photoBytesCache.clear();
+  expireTag(FLEET_TAG);
 }
 
 let liveCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
@@ -190,9 +236,14 @@ const heartbeat = (v: unknown): number => millis(v);
  * A rider who is online says for themselves whether the lorry is Loaded or Empty.
  */
 async function readLive(): Promise<PublicLorry[]> {
-  const [live, mirror, trips, spaces] = await Promise.all([
+  const [live, mirror] = await Promise.all([
     getDocs(query(collection(db, "lorries_live"), where("isLive", "==", true))),
     getDocs(query(collection(db, "lorries"), where("isLive", "==", true))),
+  ]);
+  // Fast exit when no lorries are broadcasting — avoids scanning bookings & vehicle_space
+  if (live.empty && mirror.empty) return [];
+
+  const [trips, spaces] = await Promise.all([
     runningTrips().catch((e) => {
       // Trips that cannot be checked are not trusted
       console.warn("Running trips could not be read:", e);
@@ -246,23 +297,33 @@ async function readLive(): Promise<PublicLorry[]> {
   return Array.from(byPlate.values());
 }
 
+const cachedLiveQuery = unstable_cache(readLive, ["live-lorries-v1"], {
+  revalidate: 20,
+  tags: [LIVE_TAG],
+});
+
 /** Show a change on the next request instead of after the cache expires. */
 export function forgetLiveLorries(): void {
   liveCache = null;
+  expireTag(LIVE_TAG);
 }
 
-/** Vehicles broadcasting now. Shared by requests arriving within a few seconds. */
+/** Vehicles broadcasting now. Shared across serverless instances (20s) + in-memory (15s). */
 export function publicLiveLorries(): Promise<PublicLorry[]> {
-  if (!liveCache || Date.now() - liveCache.at > 4000) {
-    const value = readLive();
+  if (!liveCache || Date.now() - liveCache.at > 15_000) {
+    const value = cachedLiveQuery().catch(() => readLive());
     liveCache = { at: Date.now(), value };
-    value.catch(() => (liveCache = null));
+    value.catch(() => {
+      if (liveCache?.value === value) liveCache = null;
+    });
   }
   return liveCache.value;
 }
 
-/** One uploaded vehicle photo, decoded. Only raster images are served. */
-export async function publicPhoto(id: string, index: number): Promise<{ type: string; bytes: Buffer } | null> {
+const photoBytesCache = new Map<string, { type: string; bytes: Buffer }>();
+const MAX_PHOTO_CACHE_ITEMS = 60;
+
+async function readRawPhoto(id: string, index: number): Promise<{ type: string; base64: string } | null> {
   if (!id || id.includes("/") || !Number.isInteger(index) || index < 0 || index > 9) return null;
   const slug = id.replace(/^lorry-/i, "");
   for (const name of ["lorries_registry", "lorries"]) {
@@ -270,8 +331,35 @@ export async function publicPhoto(id: string, index: number): Promise<{ type: st
       const snap = await getDoc(doc(db, name, docId));
       if (!snap.exists()) continue;
       const match = rawPhotos(snap.data())[index]?.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/);
-      if (match) return { type: match[1], bytes: Buffer.from(match[2], "base64") };
+      if (match) return { type: match[1], base64: match[2] };
     }
   }
   return null;
+}
+
+const cachedRawPhoto = unstable_cache(readRawPhoto, ["public-lorry-photo-v1"], {
+  revalidate: 3600,
+  tags: [FLEET_TAG],
+});
+
+/** One uploaded vehicle photo, decoded. Cached in memory and Next.js Data Cache. */
+export async function publicPhoto(id: string, index: number): Promise<{ type: string; bytes: Buffer } | null> {
+  if (!id || id.includes("/") || !Number.isInteger(index) || index < 0 || index > 9) return null;
+  const memKey = `${id}:${index}`;
+  const hit = photoBytesCache.get(memKey);
+  if (hit) {
+    photoBytesCache.delete(memKey);
+    photoBytesCache.set(memKey, hit);
+    return hit;
+  }
+
+  const found = await cachedRawPhoto(id, index).catch(() => readRawPhoto(id, index));
+  if (!found) return null;
+  const decoded = { type: found.type, bytes: Buffer.from(found.base64, "base64") };
+  photoBytesCache.set(memKey, decoded);
+  if (photoBytesCache.size > MAX_PHOTO_CACHE_ITEMS) {
+    const oldest = photoBytesCache.keys().next().value;
+    if (oldest) photoBytesCache.delete(oldest);
+  }
+  return decoded;
 }

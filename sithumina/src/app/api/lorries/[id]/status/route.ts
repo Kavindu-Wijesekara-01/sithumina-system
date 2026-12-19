@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { updateLorryStatusInStore } from "@/lib/server-store";
 import { db } from "@/lib/fs-server";
 import { doc, setDoc } from "@/lib/fs-server";
+import { forgetLiveLorries } from "@/lib/public-fleet";
 
 export async function POST(
   request: Request,
@@ -50,6 +51,7 @@ export async function POST(
         { status: 404 }
       );
     }
+    forgetLiveLorries();
 
     return NextResponse.json({ success: true, lorry: updated || { id, status } });
   } catch (error: unknown) {

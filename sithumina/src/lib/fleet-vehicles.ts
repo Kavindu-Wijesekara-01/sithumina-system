@@ -5,6 +5,7 @@
 import { db, collection, doc, getDocs, query, where, writeBatch } from "@/lib/fs-server";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
 import { findVehicleDocs, isOutsideRecord, lorryDocId, plateKey } from "@/lib/vehicle-docs";
+import { forgetLiveLorries, forgetPublicFleet } from "@/lib/public-fleet";
 
 export class FleetError extends Error {}
 
@@ -118,6 +119,8 @@ export async function saveFleetVehicle(input: FleetVehicleInput, options: { isNe
     }
     if (count) await moved.commit();
   }
+  forgetPublicFleet();
+  forgetLiveLorries();
 }
 
 export async function removeFleetVehicle(identifier: string): Promise<void> {
@@ -143,4 +146,6 @@ export async function removeFleetVehicle(identifier: string): Promise<void> {
   }
   batch.delete(doc(db, "rider_keys", `plate_${plateKey(plate)}`));
   await batch.commit();
+  forgetPublicFleet();
+  forgetLiveLorries();
 }

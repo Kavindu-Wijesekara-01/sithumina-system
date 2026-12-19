@@ -68,6 +68,7 @@ interface FleetVehicleCardProps {
   lorry: Lorry;
   locale: string;
   distanceKm?: number | null;
+  priority?: boolean;
   onSelect: (lorry: Lorry) => void;
   onBook: (lorry: Lorry) => void;
 }
@@ -76,11 +77,22 @@ function FleetVehicleCard({
   lorry,
   locale,
   distanceKm,
+  priority = false,
   onSelect,
   onBook,
 }: FleetVehicleCardProps) {
   const images = getVehicleImages(lorry);
   const [activeIdx, setActiveIdx] = useState(0);
+
+  const preloadAll = () => {
+    if (typeof window === "undefined") return;
+    images.slice(1).forEach((src) => {
+      if (!src || src === PLACEHOLDER_VEHICLE_IMAGE) return;
+      const img = new window.Image();
+      img.decoding = "async";
+      img.src = src;
+    });
+  };
 
   const currentIdx = images.length > 0 ? activeIdx % images.length : 0;
   const currentImg = images[currentIdx] || PLACEHOLDER_VEHICLE_IMAGE;
@@ -102,6 +114,7 @@ function FleetVehicleCard({
 
   return (
     <div
+      onMouseEnter={preloadAll}
       className={`rounded-2xl bg-[var(--card)] border transition-all shadow-xs flex flex-col justify-between overflow-hidden group ${
         isAvailable ? "border-[var(--line)] hover:border-[#FFC20E]" : "border-neutral-300 opacity-80"
       }`}
@@ -120,6 +133,9 @@ function FleetVehicleCard({
           <img
             src={currentImg}
             alt={`${lorry.plate} - Photo ${currentIdx + 1}`}
+            loading={priority ? "eager" : "lazy"}
+            decoding="async"
+            fetchPriority={priority ? "high" : "auto"}
             className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
             onError={(e) => {
               (e.target as HTMLImageElement).src = PLACEHOLDER_VEHICLE_IMAGE;
@@ -333,6 +349,8 @@ function BookVehicleContent() {
   // Fleet state
   const [fleet, setFleet] = useState<Lorry[]>([]);
   const [fleetLoading, setFleetLoading] = useState(true);
+  const [fleetError, setFleetError] = useState(false);
+  const [fleetReloadTick, setFleetReloadTick] = useState(0);
   const [selectedVehicle, setSelectedVehicle] = useState<Lorry | null>(null);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
 
@@ -460,17 +478,36 @@ function BookVehicleContent() {
   // Registered vehicles (public details only)
   useEffect(() => {
     let mounted = true;
-    const unsubscribe = subscribePublicFleet((vehicles) => {
-      if (!mounted) return;
-      setFleet(vehicles);
-      setFleetLoading(false);
-    });
+    const unsubscribe = subscribePublicFleet(
+      (vehicles) => {
+        if (!mounted) return;
+        setFleet(vehicles);
+        setFleetError(false);
+        setFleetLoading(false);
+      },
+      () => {
+        if (!mounted) return;
+        setFleetError(true);
+        setFleetLoading(false);
+      }
+    );
 
     return () => {
       mounted = false;
       unsubscribe();
     };
-  }, []);
+  }, [fleetReloadTick]);
+
+  // Preload all detail gallery photos when a vehicle is opened
+  useEffect(() => {
+    if (view !== "detail" || !selectedVehicle || typeof window === "undefined") return;
+    getVehicleImages(selectedVehicle).forEach((src) => {
+      if (!src || src === PLACEHOLDER_VEHICLE_IMAGE) return;
+      const img = new window.Image();
+      img.decoding = "async";
+      img.src = src;
+    });
+  }, [view, selectedVehicle]);
 
   // Preselect vehicle if provided via URL searchParams
   useEffect(() => {
@@ -776,6 +813,8 @@ function BookVehicleContent() {
                   </svg>
                 </span>
                 <PlaceInput
+                  id="book-vehicle-search"
+                  name="searchLocation"
                   aria-label={locale === "en" ? "Find lorries near a place" : "ස්ථානයකට ආසන්න ලොරි සොයන්න"}
                   placeholder={
                     locale === "en"
@@ -867,6 +906,30 @@ function BookVehicleContent() {
                 <div key={i} className="h-48 rounded-2xl bg-[var(--card)] border border-[var(--line)] animate-pulse" />
               ))}
             </div>
+          ) : fleetError && filteredAndSortedFleet.length === 0 ? (
+            <div className="p-10 text-center bg-[var(--card)] rounded-2xl border border-amber-300 flex flex-col items-center gap-3">
+              <p className="text-sm font-bold text-[var(--ink)]">
+                {locale === "en"
+                  ? "Vehicles could not be loaded right now."
+                  : "වාහන ලැයිස්තුව දැනට ලබාගත නොහැක."}
+              </p>
+              <p className="text-xs text-[var(--mut)] max-w-md">
+                {locale === "en"
+                  ? "Please wait a moment and tap Retry, or call 0112 984 984 for immediate booking."
+                  : "කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න, නැතහොත් 0112 984 984 අමතන්න."}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setFleetLoading(true);
+                  setFleetError(false);
+                  setFleetReloadTick((t) => t + 1);
+                }}
+                className="px-4 py-2 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-black border-0 cursor-pointer hover:opacity-90 shadow-xs"
+              >
+                {locale === "en" ? "Retry" : "නැවත උත්සාහ කරන්න"}
+              </button>
+            </div>
           ) : filteredAndSortedFleet.length === 0 ? (
             <div className="p-12 text-center bg-[var(--card)] rounded-2xl border border-[var(--line)]">
               <p className="text-sm font-bold text-[var(--ink)]">
@@ -875,12 +938,13 @@ function BookVehicleContent() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {filteredAndSortedFleet.map(({ lorry, dist }) => (
+              {filteredAndSortedFleet.map(({ lorry, dist }, idx) => (
                 <FleetVehicleCard
                   key={lorry.id}
                   lorry={lorry}
                   locale={locale}
                   distanceKm={dist}
+                  priority={idx < 3}
                   onSelect={handleSelectVehicle}
                   onBook={handleStartBookingWithVehicle}
                 />
@@ -911,6 +975,8 @@ function BookVehicleContent() {
                 <img
                   src={activeImage}
                   alt={`${selectedVehicle.vehicleType} – Photo ${activePhotoIdx + 1}`}
+                  loading="eager"
+                  decoding="async"
                   className="w-full h-full object-cover transition-opacity duration-200"
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = PLACEHOLDER_VEHICLE_IMAGE;
@@ -974,6 +1040,8 @@ function BookVehicleContent() {
                       <img
                         src={imgUrl}
                         alt={`Photo ${idx + 1}`}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = PLACEHOLDER_VEHICLE_IMAGE;
@@ -1263,7 +1331,7 @@ function BookVehicleContent() {
             {/* Badu Ganna Thana (Pickup) with Live GPS button */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="book-pickup-place" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Pickup Location (Cargo Loading)" : "බඩු පටවන ස්ථානය (Pickup)"} *
                 </label>
                 <button
@@ -1284,6 +1352,8 @@ function BookVehicleContent() {
               </div>
 
               <PlaceInput
+                id="book-pickup-place"
+                name="pickup"
                 required
                 aria-label="Pickup location"
                 placeholder={locale === "en" ? "Village, junction, street or landmark" : "ගම, හන්දිය, පාර හෝ ස්ථානය"}
@@ -1320,10 +1390,12 @@ function BookVehicleContent() {
 
             {/* Badu Baana Thana (Destination) */}
             <div>
-              <label className="block text-xs font-bold text-[var(--ink)] mb-1.5">
+              <label htmlFor="book-destination-place" className="block text-xs font-bold text-[var(--ink)] mb-1.5">
                 {locale === "en" ? "Delivery Destination (Cargo Drop-off)" : "බඩු බාන ස්ථානය (Destination)"} *
               </label>
               <PlaceInput
+                id="book-destination-place"
+                name="destination"
                 required
                 aria-label="Delivery destination"
                 placeholder={locale === "en" ? "Village, junction, street or landmark" : "ගම, හන්දිය, පාර හෝ ස්ථානය"}
@@ -1426,11 +1498,13 @@ function BookVehicleContent() {
             {/* Mobile Phone, Customer Name & National ID Number (NIC) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-black text-[var(--ink)] mb-1">
+                <label htmlFor="book-phone" className="block text-xs font-black text-[var(--ink)] mb-1">
                   {locale === "en" ? "Mobile Phone Number *" : "ජංගම දුරකථන අංකය *"}
                   <span className="text-red-600 ml-1 font-bold">({locale === "en" ? "Mandatory" : "අනිවාර්යයි"})</span>
                 </label>
                 <input
+                  id="book-phone"
+                  name="phone"
                   type="tel"
                   required
                   value={form.phone}
@@ -1440,11 +1514,13 @@ function BookVehicleContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-black text-[var(--ink)] mb-1">
+                <label htmlFor="book-nic" className="block text-xs font-black text-[var(--ink)] mb-1">
                   {locale === "en" ? "National ID (NIC) *" : "ජාතික හැඳුනුම්පත් අංකය (NIC) *"}
                   <span className="text-red-600 ml-1 font-bold">({locale === "en" ? "Mandatory" : "අනිවාර්යයි"})</span>
                 </label>
                 <input
+                  id="book-nic"
+                  name="idNumber"
                   type="text"
                   required
                   placeholder={locale === "en" ? "e.g. 199012345678 or 901234567V" : "උදා: 199012345678 හෝ 901234567V"}
@@ -1455,10 +1531,12 @@ function BookVehicleContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                <label htmlFor="book-customer-name" className="block text-xs font-bold text-[var(--ink)] mb-1">
                   {locale === "en" ? "Customer Name *" : "ඔබගේ නම *"}
                 </label>
                 <input
+                  id="book-customer-name"
+                  name="customerName"
                   type="text"
                   required
                   autoComplete="name"
@@ -1472,10 +1550,12 @@ function BookVehicleContent() {
             {/* Nature of Cargo & Days Needed */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                <label htmlFor="book-cargo-nature" className="block text-xs font-bold text-[var(--ink)] mb-1">
                   {locale === "en" ? "Nature of Goods / Cargo *" : "ගෙන යන භාණ්ඩයේ ස්වභාවය *"}
                 </label>
                 <select
+                  id="book-cargo-nature"
+                  name="cargoNature"
                   value={form.cargoNature}
                   onChange={(e) => setForm({ ...form, cargoNature: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[#26231B]"
@@ -1505,10 +1585,12 @@ function BookVehicleContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                <label htmlFor="book-days-needed" className="block text-xs font-bold text-[var(--ink)] mb-1">
                   {locale === "en" ? "Duration / How Many Days Needed? *" : "දින කීයක් අවශ්‍යද? *"}
                 </label>
                 <select
+                  id="book-days-needed"
+                  name="daysNeeded"
                   value={form.daysNeeded}
                   onChange={(e) => setForm({ ...form, daysNeeded: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[#26231B]"
@@ -1526,10 +1608,12 @@ function BookVehicleContent() {
             {/* Estimated Cargo Weight & Helpers */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                <label htmlFor="book-cargo-weight" className="block text-xs font-bold text-[var(--ink)] mb-1">
                   {locale === "en" ? "Estimated Cargo Weight (Optional)" : "භාණ්ඩයේ ඇස්තමේන්තුගත බර (විකල්ප)"}
                 </label>
                 <input
+                  id="book-cargo-weight"
+                  name="cargoWeight"
                   type="text"
                   value={form.cargoWeight}
                   onChange={(e) => setForm({ ...form, cargoWeight: e.target.value })}
@@ -1538,10 +1622,12 @@ function BookVehicleContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+                <label htmlFor="book-helpers-count" className="block text-xs font-bold text-[var(--ink)] mb-1">
                   {locale === "en" ? "Helpers Needed for Loading" : "බඩු පැටවීමට සහ බෑමට සහායකයින්"}
                 </label>
                 <select
+                  id="book-helpers-count"
+                  name="helpersCount"
                   value={form.helpersCount}
                   onChange={(e) => setForm({ ...form, helpersCount: e.target.value })}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs sm:text-sm font-semibold text-[var(--ink)] focus:outline-none focus:border-[#26231B]"
@@ -1554,10 +1640,12 @@ function BookVehicleContent() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-[var(--ink)] mb-1">
+              <label htmlFor="book-notes" className="block text-xs font-bold text-[var(--ink)] mb-1">
                 {locale === "en" ? "Additional Notes / Package Instructions" : "අමතර විස්තර හෝ විශේෂ උපදෙස්"}
               </label>
               <textarea
+                id="book-notes"
+                name="notes"
                 rows={2}
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
@@ -1670,6 +1758,9 @@ function BookVehicleContent() {
         <div className="flex flex-col gap-5">
           <form onSubmit={handleTrack} className="flex gap-2">
             <input
+              id="book-track-query"
+              name="trackQuery"
+              aria-label={locale === "en" ? "Enter Tracking ID or Phone" : "ලුහුබැඳීමේ අංකය හෝ දුරකථන අංකය"}
               type="text"
               placeholder={locale === "en" ? "Enter Tracking ID or Phone..." : "ලුහුබැඳීමේ අංකය හෝ දුරකථන අංකය..."}
               value={trackQuery}

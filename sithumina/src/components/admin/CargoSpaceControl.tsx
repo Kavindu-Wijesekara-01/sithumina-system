@@ -6,7 +6,7 @@ import { setVehicleSpaceAction } from "@/actions/fleet";
 import { useLiveLorries } from "@/hooks/useLiveLorries";
 
 export default function CargoSpaceControl() {
-  const { lorries, loading } = useLiveLorries();
+  const { lorries, loading } = useLiveLorries({ pollingIntervalMs: 45000 });
   // What was just saved, until the live list catches up
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState("");

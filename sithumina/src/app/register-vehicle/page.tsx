@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { registerVehicleAction } from "@/actions";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
+import { compressImageFileToDataUrl } from "@/lib/image-compress";
 
 /** Applicants send their Police Clearance Certificate here for verification. */
 const WHATSAPP_DISPLAY = "075 598 4984";
@@ -83,13 +84,9 @@ export default function RegisterVehiclePage() {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        setter(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    compressImageFileToDataUrl(file).then((compressed) => {
+      if (compressed) setter(compressed);
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -260,12 +257,15 @@ export default function RegisterVehiclePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-owner-name" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Owner / Driver Full Name" : "හිමිකරුගේ / රියදුරුගේ නම"} *
                 </label>
                 <input
+                  id="reg-owner-name"
+                  name="ownerName"
                   required
                   type="text"
+                  autoComplete="name"
                   value={form.ownerName}
                   onChange={(e) => setForm({ ...form, ownerName: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -273,12 +273,15 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-phone" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Contact Mobile Phone" : "දුරකථන අංකය"} *
                 </label>
                 <input
+                  id="reg-phone"
+                  name="phone"
                   required
                   type="tel"
+                  autoComplete="tel"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   className="p-3 text-sm rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] focus:outline-none focus:border-[#FFC20E]"
@@ -286,10 +289,12 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
+                <label htmlFor="reg-nic" className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
                   <span>{locale === "en" ? "National ID Number (NIC)" : "හැඳුනුම්පත් අංකය (ID)"} *</span>
                 </label>
                 <input
+                  id="reg-nic"
+                  name="idNumber"
                   required
                   type="text"
                   value={form.idNumber}
@@ -315,10 +320,12 @@ export default function RegisterVehiclePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-plate" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Vehicle Number Plate" : "වාහන අංකය"} *
                 </label>
                 <input
+                  id="reg-plate"
+                  name="plateNumber"
                   required
                   type="text"
                   value={form.plateNumber}
@@ -328,10 +335,12 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-type" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Vehicle Type" : "වාහන වර්ගය"} *
                 </label>
                 <input
+                  id="reg-type"
+                  name="vehicleType"
                   required
                   type="text"
                   value={form.vehicleType}
@@ -341,11 +350,13 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
+                <label htmlFor="reg-base-city" className="text-xs font-bold text-[var(--ink)] flex items-center justify-between">
                   <span>{locale === "en" ? "Operation Base (City)" : "ප්‍රධාන නගරය (Base City)"} *</span>
                   <span className="text-[10px] text-[var(--mut)]">Outside Lorry Location</span>
                 </label>
                 <input
+                  id="reg-base-city"
+                  name="baseCity"
                   required
                   type="text"
                   list="sri-lanka-cities-list"
@@ -364,10 +375,12 @@ export default function RegisterVehiclePage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-max-weight" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Vehicle Max Gross Weight" : "වාහනයේ බර (Weight)"}
                 </label>
                 <input
+                  id="reg-max-weight"
+                  name="maxWeight"
                   type="text"
                   value={form.maxWeight}
                   onChange={(e) => setForm({ ...form, maxWeight: e.target.value })}
@@ -376,10 +389,12 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-capacity" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Max Payload / Capacity" : "උපරිම පැටවුම් ධාරිතාව (Payload)"}
                 </label>
                 <input
+                  id="reg-capacity"
+                  name="capacity"
                   type="text"
                   value={form.capacity}
                   onChange={(e) => setForm({ ...form, capacity: e.target.value })}
@@ -388,10 +403,12 @@ export default function RegisterVehiclePage() {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-bold text-[var(--ink)]">
+                <label htmlFor="reg-dimensions" className="text-xs font-bold text-[var(--ink)]">
                   {locale === "en" ? "Cargo Dimensions (L × W × H)" : "ලොරියේ මානයන් (Dimensions)"}
                 </label>
                 <input
+                  id="reg-dimensions"
+                  name="dimensions"
                   type="text"
                   value={form.dimensions}
                   onChange={(e) => setForm({ ...form, dimensions: e.target.value })}
@@ -443,6 +460,8 @@ export default function RegisterVehiclePage() {
                     </span>
                     <span className="text-[10px] text-[var(--mut)]">PNG / JPG</span>
                     <input
+                      id="reg-photo-front"
+                      name="photoFront"
                       type="file"
                       accept="image/*"
                       className="hidden"
@@ -475,6 +494,8 @@ export default function RegisterVehiclePage() {
                     </span>
                     <span className="text-[10px] text-[var(--mut)]">PNG / JPG</span>
                     <input
+                      id="reg-photo-side"
+                      name="photoSide"
                       type="file"
                       accept="image/*"
                       className="hidden"
@@ -507,6 +528,8 @@ export default function RegisterVehiclePage() {
                     </span>
                     <span className="text-[10px] text-[var(--mut)]">PNG / JPG</span>
                     <input
+                      id="reg-photo-back"
+                      name="photoBack"
                       type="file"
                       accept="image/*"
                       className="hidden"

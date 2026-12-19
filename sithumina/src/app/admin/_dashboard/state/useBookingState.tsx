@@ -678,12 +678,6 @@ export function useStage1() {
     setLoadingRegistrations(true);
     setLoadingInquiries(true);
     setLoadingUsers(true);
-    getCustomersAction().then((res) => {
-      if (res.success && Array.isArray(res.data)) {
-        setRegisteredUsers((prev) => mergeRegisteredCustomerList(res.data || [], prev));
-      }
-      setLoadingUsers(false);
-    }).catch(() => setLoadingUsers(false));
     const unsubUsers = onSnapshot(
       query(collection(db, "users"), where("role", "==", "customer"), limit(1000)),
       (snap) => {
@@ -707,7 +701,15 @@ export function useStage1() {
         setLoadingUsers(false);
       },
       () => {
-        setLoadingUsers(false);
+        // Only fall back to the server action if the live listener fails
+        getCustomersAction()
+          .then((res) => {
+            if (res.success && Array.isArray(res.data)) {
+              setRegisteredUsers((prev) => mergeRegisteredCustomerList(res.data || [], prev));
+            }
+          })
+          .catch(() => {})
+          .finally(() => setLoadingUsers(false));
       }
     );
     const unsubFleet = subscribeFleetVehicles((vehicles) => {

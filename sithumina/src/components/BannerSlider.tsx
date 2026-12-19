@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
-import { subscribeBanners } from "@/lib/db-services";
 
 export interface BannerItem {
   id: string;
@@ -46,9 +45,12 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    const unsub = subscribeBanners((dbBanners) => {
-      if (dbBanners && dbBanners.length > 0) {
-        const mapped: BannerItem[] = dbBanners.map((b) => ({
+    let active = true;
+    fetch("/api/banners")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !Array.isArray(data?.banners) || data.banners.length === 0) return;
+        const mapped: BannerItem[] = data.banners.map((b: { id: string; title?: string; desktopImage?: string; mobileImage?: string }) => ({
           id: b.id,
           image: b.desktopImage || "/banner-desktop.jpg",
           mobileImage: b.mobileImage || b.desktopImage || "/banner-mobile-2.jpg",
@@ -56,9 +58,11 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
           href: "tel:0112984984",
         }));
         setActiveBanners(mapped);
-      }
-    });
-    return () => unsub();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const slideCount = activeBanners.length;

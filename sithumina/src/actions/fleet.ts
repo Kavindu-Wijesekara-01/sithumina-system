@@ -51,6 +51,7 @@ export async function updateLorryStatusAction(
     if (!updatedLocal && !firestoreOk) {
       return { success: false, error: "Lorry not found in fleet." };
     }
+    forgetLiveLorries();
 
     try {
       revalidatePath("/");
@@ -141,6 +142,7 @@ export async function updateLorryLocationAction(
         await setDoc(doc(db, "lorries_live", liveKey), fsPayload, { merge: true });
       }
     } catch {}
+    forgetLiveLorries();
 
     return {
       success: true,

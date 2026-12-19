@@ -2,17 +2,21 @@ import { authorize, deniedResponse, driverOwnsBooking, driverOwnsVehicle, getSes
 import { NextResponse } from "next/server";
 import { upsertLorryTripInStore } from "@/lib/server-store";
 import { db, doc, setDoc } from "@/lib/fs-server";
-import { publicFleet, publicLiveLorries } from "@/lib/public-fleet";
+import { forgetLiveLorries, forgetPublicFleet, publicFleet, publicLiveLorries } from "@/lib/public-fleet";
 import { FleetError, removeFleetVehicle } from "@/lib/fleet-vehicles";
 
 export async function GET(request: Request) {
   const type = new URL(request.url).searchParams.get("type");
+  const isFleet = type === "fleet" || type === "all";
   try {
-    const lorries = type === "fleet" || type === "all" ? await publicFleet() : await publicLiveLorries();
-    // Briefly cached at the edge so many visitors share one database read
+    const lorries = isFleet ? await publicFleet() : await publicLiveLorries();
+    // Cached at the edge so visitors share reads instead of querying Firestore per poll
+    const cacheControl = isFleet
+      ? "public, max-age=30, s-maxage=300, stale-while-revalidate=600"
+      : "public, max-age=10, s-maxage=20, stale-while-revalidate=40";
     return NextResponse.json(
       { success: true, lorries },
-      { headers: { "Cache-Control": "public, max-age=0, s-maxage=5, stale-while-revalidate=10" } }
+      { headers: { "Cache-Control": cacheControl } }
     );
   } catch (err) {
     console.error("Public lorry list failed:", err);
@@ -113,6 +117,8 @@ export async function POST(request: Request) {
     } catch (e) {
       console.warn("Firestore sync notice for lorry POST:", e);
     }
+    forgetPublicFleet();
+    forgetLiveLorries();
 
     return NextResponse.json({ success: true, lorry });
   } catch (error: unknown) {
@@ -136,6 +142,8 @@ export async function DELETE(request: Request) {
       } catch {}
     }
     await removeFleetVehicle(id || "");
+    forgetPublicFleet();
+    forgetLiveLorries();
     return NextResponse.json({ success: true, deleted: true });
   } catch (error: unknown) {
     const known = error instanceof FleetError;

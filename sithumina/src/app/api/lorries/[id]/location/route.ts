@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { updateLorryGpsInStore } from "@/lib/server-store";
 import { db } from "@/lib/fs-server";
 import { doc, setDoc } from "@/lib/fs-server";
+import { forgetLiveLorries } from "@/lib/public-fleet";
 
 export async function POST(
   request: Request,
@@ -56,6 +57,7 @@ export async function POST(
     } catch (e) {
       console.warn("Firestore sync notice for lorry location POST:", e);
     }
+    forgetLiveLorries();
 
     return NextResponse.json({ success: true, lorry: updated });
   } catch (error: unknown) {

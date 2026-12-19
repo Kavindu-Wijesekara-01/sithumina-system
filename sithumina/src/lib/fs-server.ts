@@ -60,6 +60,19 @@ const row = (s: QueryDocumentSnapshot) => ({
 
 const target = (ref: Ref) => adminDb().doc(ref.path);
 
+/** Recursively removes `undefined` values so Firestore Admin writes never reject nested fields. */
+function stripUndefined(val: unknown): unknown {
+  if (val === undefined) return undefined;
+  if (val === null || typeof val !== "object" || val instanceof Date) return val;
+  if (Array.isArray(val)) return val.map(stripUndefined).filter((v) => v !== undefined);
+  const out: Data = {};
+  for (const [k, v] of Object.entries(val as Data)) {
+    const cleaned = stripUndefined(v);
+    if (cleaned !== undefined) out[k] = cleaned;
+  }
+  return out;
+}
+
 export const getDoc = async (ref: Ref) => snapshot(await target(ref).get());
 
 export async function getDocs(source: QueryRef) {
@@ -69,11 +82,11 @@ export async function getDocs(source: QueryRef) {
 }
 
 export async function setDoc(ref: Ref, data: object, options?: { merge?: boolean }): Promise<void> {
-  await target(ref).set(data as Data, options || {});
+  await target(ref).set(stripUndefined(data) as Data, options || {});
 }
 
 export async function updateDoc(ref: Ref, data: object): Promise<void> {
-  await target(ref).update(data as Data);
+  await target(ref).update(stripUndefined(data) as Data);
 }
 
 export async function deleteDoc(ref: Ref): Promise<void> {
@@ -84,7 +97,8 @@ export async function deleteDoc(ref: Ref): Promise<void> {
 export function writeBatch(_db: unknown) {
   const batch = adminDb().batch();
   return {
-    set: (ref: Ref, data: object, options?: { merge?: boolean }) => void batch.set(target(ref), data as Data, options || {}),
+    set: (ref: Ref, data: object, options?: { merge?: boolean }) =>
+      void batch.set(target(ref), stripUndefined(data) as Data, options || {}),
     delete: (ref: Ref) => void batch.delete(target(ref)),
     commit: async () => void (await batch.commit()),
   };
@@ -100,8 +114,8 @@ export function runTransaction<T>(_db: unknown, work: (tx: Transaction) => Promi
   return adminDb().runTransaction((tx: AdminTransaction) =>
     work({
       get: async (ref) => snapshot(await tx.get(target(ref))),
-      set: (ref, data, options) => void tx.set(target(ref), data as Data, options || {}),
-      update: (ref, data) => void tx.update(target(ref), data as Data),
+      set: (ref, data, options) => void tx.set(target(ref), stripUndefined(data) as Data, options || {}),
+      update: (ref, data) => void tx.update(target(ref), stripUndefined(data) as Data),
     })
   );
 }

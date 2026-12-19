@@ -14,6 +14,7 @@ export interface UseLiveLorriesReturn {
   nearbyLorries: Lorry[];
   loading: boolean;
   error: Error | null;
+  refresh: () => void;
   isLive: boolean;
   activeCount: number;
   emptyCount: number;
@@ -27,17 +28,24 @@ export interface UseLiveLorriesReturn {
 
 /**
  * Every lorry broadcasting its position now, on a booking trip or not,
- * refreshed every few seconds from the sanitised vehicle API.
+ * refreshed from the sanitised vehicle API.
  */
 export function useLiveLorries({
-  pollingIntervalMs = 4000,
+  pollingIntervalMs = 25000,
   simulateMovement = false,
 }: UseLiveLorriesOptions = {}): UseLiveLorriesReturn {
   const [lorries, setLorries] = useState<Lorry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<Error | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
   const [selectedLorryId, setSelectedLorryId] = useState<string | null>(null);
   const [filterStatus, setFilterStatus] = useState<LorryStatus | "all">("all");
+
+  const refresh = useCallback(() => {
+    setLoading(true);
+    setError(null);
+    setReloadTick((n) => n + 1);
+  }, []);
 
   // Keep the vehicle list fresh
   useEffect(() => {
@@ -47,20 +55,22 @@ export function useLiveLorries({
       (firestoreLorries) => {
         if (!isSubscribed) return;
         setLorries(firestoreLorries);
+        setError(null);
         setLoading(false);
       },
       (err) => {
         if (!isSubscribed) return;
         setError(err);
         setLoading(false);
-      }
+      },
+      pollingIntervalMs
     );
 
     return () => {
       isSubscribed = false;
       unsubscribe();
     };
-  }, []);
+  }, [pollingIntervalMs, reloadTick]);
 
   // Simulate subtle real-time movement for vehicles currently "on_trip"
   useEffect(() => {
@@ -138,6 +148,7 @@ export function useLiveLorries({
     nearbyLorries,
     loading,
     error,
+    refresh,
     isLive: true,
     activeCount,
     emptyCount,

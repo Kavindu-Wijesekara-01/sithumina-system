@@ -18,6 +18,7 @@ import { fetchBookingsForPeriod } from "@/lib/booking-feed";
 import type { Stage1 } from "./useBookingState";
 import { BOOKING_STAGES, BookingStatus, CARGO_NATURE_OPTIONS, VEHICLE_TYPE_OPTIONS, formatBookingDateTime, getSriLankaDateStr } from "../shared";
 import { helperFields } from "@/lib/helpers-needed";
+import { compressImageFileToDataUrl } from "@/lib/image-compress";
 
 /** Dashboard state and actions, part 2 of 3. */
 export function useStage2(previous: Stage1) {
@@ -1219,16 +1220,7 @@ export function useStage2(previous: Stage1) {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     const fileList = Array.from(files).slice(0, 3);
-    const readers = fileList.map((file) => {
-      return new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          resolve((event.target?.result as string) || "");
-        };
-        reader.readAsDataURL(file);
-      });
-    });
-    Promise.all(readers).then((newImages) => {
+    Promise.all(fileList.map((file) => compressImageFileToDataUrl(file))).then((newImages) => {
       const validImages = newImages.filter(Boolean);
       setLorryForm((p) => ({
         ...p,
