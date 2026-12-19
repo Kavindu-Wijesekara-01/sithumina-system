@@ -1,9 +1,10 @@
-import { authorize, deniedResponse, driverOwnsBooking, driverOwnsVehicle, driverVehiclePayload, getSession, FORBIDDEN } from "@/lib/auth/server";
+import { authorize, deniedResponse, driverVehiclePayload, FORBIDDEN } from "@/lib/auth/server";
 import { NextResponse } from "next/server";
 import { updateLorryGpsInStore } from "@/lib/server-store";
 import { db } from "@/lib/fs-server";
 import { doc, setDoc } from "@/lib/fs-server";
 import { forgetLiveLorries } from "@/lib/public-fleet";
+import { canDriverOperateVehicle } from "@/lib/vehicle-live";
 
 export async function POST(
   request: Request,
@@ -11,11 +12,17 @@ export async function POST(
 ) {
   const auth = await authorize("admin", "driver");
   if (!auth.ok) return deniedResponse(auth.denied);
-  if (auth.session.role === "driver" && !(await driverOwnsVehicle(auth.session, (await params).id))) {
-    return deniedResponse(FORBIDDEN);
+  const { id } = await params;
+  if (auth.session.role === "driver") {
+    const check = await canDriverOperateVehicle(auth.session.driverId, id);
+    if (!check.allowed) {
+      return NextResponse.json(
+        { success: false, error: check.reason },
+        { status: check.conflict ? 409 : 403 }
+      );
+    }
   }
   try {
-    const { id } = await params;
     const raw = await request.json();
     const body = await driverVehiclePayload(auth.session, raw);
     if (!body) return deniedResponse(FORBIDDEN);

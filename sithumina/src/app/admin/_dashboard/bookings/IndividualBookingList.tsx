@@ -1,7 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
-import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
+import { companyRiders } from "@/components/admin/UsualLorryHint";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
@@ -691,15 +691,6 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                                               driverId: drv?.driverId || "",
                                               driverName: drv?.name || e.target.value,
                                               driverPhone: drv?.phone || "",
-                                              // Only a suggestion, and only while no lorry is chosen
-                                              ...(!draft.plate && drv?.plate
-                                                ? {
-                                                    plate: drv.plate,
-                                                    lorryId:
-                                                      fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(drv.plate))?.id ||
-                                                      `lorry-${normalizePlate(drv.plate).toLowerCase()}`,
-                                                  }
-                                                : {}),
                                             });
                                           }}
                                           className="w-full px-3 py-2.5 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
@@ -711,20 +702,6 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
                                             </option>
                                           ))}
                                         </select>
-                                        <UsualLorryHint
-                                          drivers={drivers}
-                                          driverId={draft.driverId}
-                                          driverName={draft.driverName}
-                                          plate={draft.plate || b.assignedPlate}
-                                          onUse={(plate) =>
-                                            updateScheduleDraft(b, {
-                                              plate,
-                                              lorryId:
-                                                fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.id ||
-                                                `lorry-${normalizePlate(plate).toLowerCase()}`,
-                                            })
-                                          }
-                                        />
                                       </div>
                                     )}
                                   </div>

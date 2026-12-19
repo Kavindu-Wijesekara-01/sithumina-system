@@ -1,7 +1,7 @@
 "use client";
 
 import { TripDirectionBadge } from "@/components/TripDirection";
-import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
+import { companyRiders } from "@/components/admin/UsualLorryHint";
 import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
@@ -302,16 +302,15 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                           const drv = drivers.find((d) => d.name === e.target.value);
                           setAssignModal((p) => {
                             if (!p) return null;
-                            const preservedPlate = p.plate || drv?.plate || "";
-                            const derivedLorryId = preservedPlate
-                              ? `lorry-${normalizePlate(preservedPlate).toLowerCase()}`
+                            const derivedLorryId = p.plate
+                              ? `lorry-${normalizePlate(p.plate).toLowerCase()}`
                               : p.lorryId;
                             return {
                               ...p,
                               driverId: drv?.driverId || "",
                               driverName: drv?.name || e.target.value,
                               driverPhone: drv?.phone || p.driverPhone,
-                              plate: preservedPlate,
+                              plate: p.plate,
                               lorryId: derivedLorryId,
                             };
                           });
@@ -329,25 +328,6 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                           );
                         })}
                       </select>
-                      <UsualLorryHint
-                        drivers={drivers}
-                        driverId={assignModal.driverId}
-                        driverName={assignModal.driverName}
-                        plate={assignModal.plate}
-                        onUse={(plate) =>
-                          setAssignModal((p) =>
-                            p
-                              ? {
-                                  ...p,
-                                  plate,
-                                  lorryId:
-                                    fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.id ||
-                                    `lorry-${normalizePlate(plate).toLowerCase()}`,
-                                }
-                              : null
-                          )
-                        }
-                      />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-[#111827] mb-1">

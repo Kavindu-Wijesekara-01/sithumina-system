@@ -4,8 +4,6 @@ import type { Admin } from "../state/useAdminDashboard";
 
 export default function RiderModal({ admin }: { admin: Admin }) {
   const {
-    companyVehicles,
-    drivers,
     riderError,
     handleSaveRider,
     riderForm,
@@ -16,14 +14,6 @@ export default function RiderModal({ admin }: { admin: Admin }) {
   } = admin;
 
   const editing = Boolean(riderForm.driverId);
-  // A lorry on duty with another rider cannot be given to this one
-  const holderOf = (plate: string) =>
-    drivers.find(
-      (d) =>
-        d.driverId !== riderForm.driverId &&
-        d.active !== false &&
-        String(d.plate || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase() === plate.replace(/[^A-Za-z0-9]/g, "").toUpperCase()
-    );
 
   return (
     <>
@@ -86,25 +76,6 @@ export default function RiderModal({ admin }: { admin: Admin }) {
                     className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#111827] mb-1">Assign Lorry Plate</label>
-                <select
-                  aria-label="Assigned default lorry"
-                  value={riderForm.plate}
-                  onChange={(e) => setRiderForm((p) => ({ ...p, plate: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
-                >
-                  <option value="">None / Unassigned</option>
-                  {companyVehicles.map((v) => {
-                    const holder = holderOf(v.plate);
-                    return (
-                      <option key={v.plate} value={v.plate} disabled={Boolean(holder)}>
-                        {holder ? `${v.plate} — Assigned to ${holder.name}` : `${v.plate} (${v.vehicleType})`}
-                      </option>
-                    );
-                  })}
-                </select>
               </div>
               <div>
                 <label className="block text-xs font-bold text-[#111827] mb-1">Primary Route</label>

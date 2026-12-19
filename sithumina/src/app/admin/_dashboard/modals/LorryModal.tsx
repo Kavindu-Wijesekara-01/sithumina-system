@@ -4,7 +4,6 @@ import type { Admin } from "../state/useAdminDashboard";
 
 export default function LorryModal({ admin }: { admin: Admin }) {
   const {
-    companyDrivers,
     lorryError,
     editingLorryPlate,
     handleLorryImageUpload,
@@ -83,32 +82,17 @@ export default function LorryModal({ admin }: { admin: Admin }) {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-[#111827] mb-1 flex items-center justify-between">
-                    <span>Base Terminal / City</span>
-                    <span className="text-xs font-normal text-[#6B7280]">(Optional)</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={lorryForm.baseCity}
-                    onChange={(e) => setLorryForm((p) => ({ ...p, baseCity: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[#111827] mb-1">Assign Rider</label>
-                  <select
-                    value={lorryForm.rider}
-                    onChange={(e) => setLorryForm((p) => ({ ...p, rider: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
-                  >
-                    <option value="Unassigned">Unassigned</option>
-                    {companyDrivers.map((d) => (
-                      <option key={d.driverId} value={d.name}>{d.name} ({d.driverId})</option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-[#111827] mb-1 flex items-center justify-between">
+                  <span>Base Terminal / City</span>
+                  <span className="text-xs font-normal text-[#6B7280]">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={lorryForm.baseCity}
+                  onChange={(e) => setLorryForm((p) => ({ ...p, baseCity: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs text-[#111827]"
+                />
               </div>
               {/* Photos Upload Section (3 photos) */}
               <div>

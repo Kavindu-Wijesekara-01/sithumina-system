@@ -15,8 +15,8 @@ export async function addRiderAction(input: RiderInput): Promise<ActionResult<{ 
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    // New riders always receive the next ID from the counter
-    const saved = await saveRider({ ...input, driverId: undefined }, { requireFleetVehicle: true });
+    // New riders always receive the next ID from the counter with no permanent lorry assigned
+    const saved = await saveRider({ ...input, driverId: undefined, plate: "" });
     return { success: true, data: { driverId: saved.driverId } };
   } catch (err) {
     return failure("addRiderAction", err);

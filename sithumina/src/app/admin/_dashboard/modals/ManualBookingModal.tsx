@@ -1,14 +1,13 @@
 "use client";
 
 import { normalizePlate } from "@/lib/phone-utils";
-import { UsualLorryHint, companyRiders } from "@/components/admin/UsualLorryHint";
+import { companyRiders } from "@/components/admin/UsualLorryHint";
 import { addDaysToYYYYMMDD, assumedEndTime, findBookingScheduleConflict, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 import { CARGO_NATURE_OPTIONS } from "../shared";
 import { TripDirectionSelect } from "@/components/TripDirection";
 import HelpersField from "./HelpersField";
-import LocationPicker from "@/components/LocationPicker";
 
 export default function ManualBookingModal({ admin }: { admin: Admin }) {
   const {
@@ -44,7 +43,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
           pending ? assumedEndTime(manualForm.startTime, manualForm.endTime) : manualForm.endTime,
           manualDates
         );
-        const manualResolvedPlate = manualForm.plate || fleetVehicles[0]?.plate || "";
+        const manualResolvedPlate = manualForm.plate || "";
         const manualMatchedVehicle = fleetVehicles.find((v) => v.plate === manualResolvedPlate);
         const manualConflict =
           manualTimeCheck.valid && manualForm.date
@@ -206,13 +205,6 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                       onChange={(e) => setManualForm((p) => ({ ...p, pickupCity: e.target.value, pickupPoint: null }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
                     />
-                    <LocationPicker
-                      label="Pickup location"
-                      address={manualForm.pickupCity}
-                      pin={manualForm.pickupPoint ?? null}
-                      showStatus={false}
-                      onChange={(pin) => setManualForm((p) => ({ ...p, pickupPoint: pin ? { ...pin, exact: true } : null }))}
-                    />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-800 mb-1">Delivery Destination *</label>
@@ -224,13 +216,6 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                       value={manualForm.deliveryCity}
                       onChange={(e) => setManualForm((p) => ({ ...p, deliveryCity: e.target.value, deliveryPoint: null }))}
                       className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
-                    />
-                    <LocationPicker
-                      label="Delivery destination"
-                      address={manualForm.deliveryCity}
-                      pin={manualForm.deliveryPoint ?? null}
-                      showStatus={false}
-                      onChange={(pin) => setManualForm((p) => ({ ...p, deliveryPoint: pin ? { ...pin, exact: true } : null }))}
                     />
                   </div>
                   <div>
@@ -281,11 +266,33 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                       {fleetVehicles.length === 0 ? (
                         <option value="">No fleet vehicles registered</option>
                       ) : (
-                        fleetVehicles.map((v) => (
-                          <option key={v.id || v.plate} value={v.plate}>
-                            {v.plate} — {v.vehicleType}
-                          </option>
-                        ))
+                        <>
+                          <option value="">Select Lorry</option>
+                          {fleetVehicles.map((v) => {
+                            const lorryBusy =
+                              manualTimeCheck.valid && manualForm.date
+                                ? findBookingScheduleConflict(
+                                    {
+                                      date: manualTimeCheck.startDate,
+                                      dates: manualTimeCheck.dates,
+                                      startTime: manualTimeCheck.startTime,
+                                      endTime: manualTimeCheck.endTime,
+                                      assignedPlate: v.plate,
+                                      assignedLorryId:
+                                        v.id || `lorry-${normalizePlate(v.plate).toLowerCase()}`,
+                                      bookingType: "individual_vehicle",
+                                    },
+                                    bookings
+                                  )
+                                : null;
+                            return (
+                              <option key={v.id || v.plate} value={v.plate}>
+                                {v.plate} — {v.vehicleType}
+                                {lorryBusy?.hasConflict ? " (Overlaps at this time)" : ""}
+                              </option>
+                            );
+                          })}
+                        </>
                       )}
                     </select>
                   </div>
@@ -342,27 +349,31 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
                         className="w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm font-medium text-gray-900 focus:border-gray-900 focus:outline-none"
                       >
                         <option value="">Select Rider</option>
-                        {companyRiders(drivers, manualForm.driverName).map((d) => (
-                          <option key={d.driverId} value={d.name}>
-                            {d.name} ({d.driverId}) - {d.phone}
-                          </option>
-                        ))}
+                        {companyRiders(drivers, manualForm.driverName).map((d) => {
+                          const riderBusy =
+                            manualTimeCheck.valid && manualForm.date
+                              ? findBookingScheduleConflict(
+                                  {
+                                    date: manualTimeCheck.startDate,
+                                    dates: manualTimeCheck.dates,
+                                    startTime: manualTimeCheck.startTime,
+                                    endTime: manualTimeCheck.endTime,
+                                    assignedDriverId: d.driverId,
+                                    assignedDriverName: d.name,
+                                    assignedDriverPhone: d.phone,
+                                    bookingType: "individual_vehicle",
+                                  },
+                                  bookings
+                                )
+                              : null;
+                          return (
+                            <option key={d.driverId} value={d.name}>
+                              {d.name} ({d.driverId}) - {d.phone}
+                              {riderBusy?.hasConflict ? " (Overlaps at this time)" : ""}
+                            </option>
+                          );
+                        })}
                       </select>
-                      <UsualLorryHint
-                        drivers={drivers}
-                        driverId={manualForm.driverId}
-                        driverName={manualForm.driverName}
-                        plate={manualResolvedPlate}
-                        onUse={(plate) =>
-                          setManualForm((p) => ({
-                            ...p,
-                            plate,
-                            vehicleType:
-                              fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(plate))?.vehicleType ||
-                              p.vehicleType,
-                          }))
-                        }
-                      />
                     </div>
                   )}
                 </div>

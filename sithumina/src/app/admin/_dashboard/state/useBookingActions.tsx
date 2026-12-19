@@ -955,7 +955,7 @@ export function useStage2(previous: Stage1) {
       showToast("Please select a booking date.", "error");
       return;
     }
-    const resolvedPlate = manualForm.plate || fleetVehicles[0]?.plate || "";
+    const resolvedPlate = manualForm.plate || "";
     const matchedVehicle = fleetVehicles.find((v) => v.plate === resolvedPlate);
     const resolvedType = matchedVehicle?.vehicleType || manualForm.vehicleType || "Lorry";
     const resolvedLorryId =
@@ -1192,7 +1192,7 @@ export function useStage2(previous: Stage1) {
       maxWeight: "3.5 Tons (3,500 kg)",
       baseCity: "",
       description: "Dedicated fleet lorry available for individual bookings across Sri Lanka.",
-      rider: drivers[0]?.name || "Unassigned",
+      rider: "Unassigned",
       images: [],
     });
     setLorryError("");
@@ -1235,7 +1235,6 @@ export function useStage2(previous: Stage1) {
       setLorryError("Lorry Plate Number is required.");
       return;
     }
-    const rider = drivers.find((d) => !d.isOutsideDriver && d.name === lorryForm.rider);
     setLorryError("");
     setLorrySubmitting(true);
     try {
@@ -1247,7 +1246,7 @@ export function useStage2(previous: Stage1) {
           maxWeight: lorryForm.maxWeight,
           baseCity: lorryForm.baseCity,
           description: lorryForm.description,
-          driverId: rider?.driverId || "",
+          driverId: "",
           images: lorryForm.images,
         },
         !editingLorryPlate
@@ -1317,14 +1316,13 @@ export function useStage2(previous: Stage1) {
     setRiderError("");
     setRiderSubmitting(true);
     try {
-      const vehicle = fleetVehicles.find((v) => v.plate === riderForm.plate);
       if (riderForm.driverId) {
         const res = await updateRiderAction(riderForm.driverId, {
           name: riderForm.name,
           phone: riderForm.phone,
           nic: riderForm.nic,
-          plate: riderForm.plate,
-          vehicleType: vehicle?.vehicleType || riderForm.vehicleType,
+          plate: "",
+          vehicleType: "Lorry Fleet",
           route: riderForm.route,
           active: riderForm.active,
         });
@@ -1336,7 +1334,7 @@ export function useStage2(previous: Stage1) {
         setDrivers((prev) =>
           prev.map((d) =>
             d.driverId === riderForm.driverId
-              ? { ...d, name: riderForm.name, phone: riderForm.phone, nic: riderForm.nic, plate: riderForm.plate, route: riderForm.route, active: riderForm.active }
+              ? { ...d, name: riderForm.name, phone: riderForm.phone, nic: riderForm.nic, plate: "", route: riderForm.route, active: riderForm.active }
               : d
           )
         );
@@ -1348,8 +1346,8 @@ export function useStage2(previous: Stage1) {
         name: riderForm.name,
         phone: riderForm.phone,
         nic: riderForm.nic,
-        plate: riderForm.plate,
-        vehicleType: vehicle?.vehicleType || riderForm.vehicleType,
+        plate: "",
+        vehicleType: "Lorry Fleet",
         route: riderForm.route,
         active: riderForm.active,
       });

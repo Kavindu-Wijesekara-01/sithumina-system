@@ -9,7 +9,7 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase-admin";
 import { collection, db, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
-import { findVehicleDocs } from "@/lib/vehicle-docs";
+import { canDriverOperateVehicle } from "@/lib/vehicle-live";
 import type { Role } from "./identity";
 
 export const SESSION_COOKIE = "__session";
@@ -114,7 +114,9 @@ export async function driverOwnsVehicle(session: Session, vehicle: string): Prom
   if (!key) return false;
   const driver = (await getDoc(doc(db, "drivers", session.driverId))).data();
   if (driver && [driver.plate, driver.lorryId, session.driverId].some((own) => vehicleKey(own) === key)) return true;
-  return (await vehiclesOnOpenJobs(session.driverId)).has(key);
+  if ((await vehiclesOnOpenJobs(session.driverId)).has(key)) return true;
+  const check = await canDriverOperateVehicle(session.driverId, vehicle);
+  return check.allowed;
 }
 
 /**
@@ -127,12 +129,9 @@ export async function driverVehiclePayload<T extends Record<string, any>>(
 ): Promise<(T & { driverId?: string }) | null> {
   if (session.role !== "driver") return body;
   for (const claimed of [body.plate, body.lorryId, body.id]) {
-    if (!claimed || (await driverOwnsVehicle(session, String(claimed)))) continue;
-    const records = await findVehicleDocs("lorries_registry", String(claimed).replace(/^lorry-/i, ""));
-    const taken = records.some(
-      (v) => v.data.driverId && String(v.data.driverId) !== session.driverId
-    );
-    if (taken) return null;
+    if (claimed && !(await driverOwnsVehicle(session, String(claimed)))) {
+      return null;
+    }
   }
   return { ...body, driverId: session.driverId };
 }

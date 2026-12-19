@@ -16,10 +16,12 @@ import {
 import * as Location from "expo-location";
 import {
   DriverRecord,
+  VehicleOption,
+  fetchDriverVehicleOptions,
+  claimLiveVehicle,
   updateLorryGpsLocation,
   updateLorryTripStatus,
   updateLorryLiveTripDetails,
-  updateDriverInDb,
   stopLorryLiveBroadcasting,
   updateBookingDispatch,
   getCargoSpace,
@@ -143,16 +145,58 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       ? driver.plate
       : "";
   const [enteredVehiclePlate, setEnteredVehiclePlate] = useState(initialPlate);
-  // Vehicles the office has given this driver
+  // Outside-owner plates owned by this account; company riders choose from all company fleet vehicles.
   const [officePlate, setOfficePlate] = useState(initialPlate);
   const [ownedPlates, setOwnedPlates] = useState<string[]>([]);
-  const vehicleOptions = Array.from(
-    new Map(
-      [officePlate, ...ownedPlates]
-        .filter(isRealPlate)
-        .map((p) => [p.replace(/[^A-Z0-9]/gi, "").toUpperCase(), p.trim().toUpperCase()])
-    ).values()
+  const [fleetVehicleOptions, setFleetVehicleOptions] = useState<VehicleOption[]>([]);
+  const [loadingVehicleOptions, setLoadingVehicleOptions] = useState(true);
+
+  const refreshVehicleOptions = useCallback(async () => {
+    setLoadingVehicleOptions(true);
+    try {
+      const res = await fetchDriverVehicleOptions();
+      if (res.success) {
+        setFleetVehicleOptions(res.vehicles);
+      }
+    } finally {
+      setLoadingVehicleOptions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshVehicleOptions();
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") void refreshVehicleOptions();
+    });
+    return () => sub.remove();
+  }, [refreshVehicleOptions]);
+
+  const combinedVehicleOptions: VehicleOption[] = (() => {
+    const byKey = new Map<string, VehicleOption>();
+    for (const v of fleetVehicleOptions) {
+      const k = v.plate.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+      if (k) byKey.set(k, v);
+    }
+    for (const raw of [officePlate, ...ownedPlates].filter(isRealPlate)) {
+      const plate = raw.trim().toUpperCase();
+      const k = plate.replace(/[^A-Z0-9]/gi, "").toUpperCase();
+      if (k && !byKey.has(k)) {
+        byKey.set(k, {
+          id: `lorry-${k.toLowerCase()}`,
+          plate,
+          vehicleType: driver.vehicleType || "Lorry Fleet",
+          isOutsideLorry: ownedPlates.some((p) => p.replace(/[^A-Z0-9]/gi, "").toUpperCase() === k),
+          inUseByOther: false,
+          myActive: false,
+        });
+      }
+    }
+    return Array.from(byKey.values());
+  })();
+  const isOutsideFixed = Boolean(
+    combinedVehicleOptions.length === 1 && combinedVehicleOptions[0]?.isOutsideLorry
   );
+  const vehicleOptions = combinedVehicleOptions.map((v) => v.plate);
   const vehicleOptionsKey = vehicleOptions.join("|");
 
   const plateStorageKey = `@sithumina_driver_real_plate_${(driver.driverId || driver.id || "default").toUpperCase()}`;
@@ -862,7 +906,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         curDrv.plate ||
         driver.plate ||
         "";
-      const effectivePlate = realPlate || "WP LK-0000";
+      if (!realPlate) return;
+      const effectivePlate = realPlate;
       const safeLorryId = resolveSafeLorryDocId(
         curTrip?.lorryId || curDrv.lorryId || driver.lorryId,
         realPlate,
@@ -1080,6 +1125,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
 
   // Open the Trip Details Modal to start or edit live broadcasting
   const handleOpenLiveModal = () => {
+    void refreshVehicleOptions();
     // Going online afresh starts with space available; an edit keeps the current answer
     setFormHasSpace(activeTrip ? spaceOpen : true);
     if (activeTrip) {
@@ -1170,21 +1216,44 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     const chosenPlate = enteredVehiclePlate.trim().toUpperCase();
     if (!chosenPlate) {
       Alert.alert(
-        "Vehicle Number Required (වාහන අංකය ඇතුළත් කරන්න)",
-        "Please enter your real lorry number (e.g. WP LB-4521 or SP LK-8902) to start broadcasting."
+        "Select a Lorry (ලොරිය තෝරන්න)",
+        "Please select a fleet lorry before going live."
       );
+      return;
+    }
+
+    const pickedOption = combinedVehicleOptions.find(
+      (v) => normalizePlateKey(v.plate) === normalizePlateKey(chosenPlate)
+    );
+    if (pickedOption?.inUseByOther) {
+      Alert.alert(
+        "Lorry Unavailable",
+        `Lorry ${chosenPlate} is currently live with ${pickedOption.activeDriverName || "another rider"}. Choose a different lorry.`
+      );
+      void refreshVehicleOptions();
       return;
     }
 
     setSyncingNow(true);
 
+    const claim = await claimLiveVehicle(chosenPlate, "gps");
+    if (!claim.success) {
+      setSyncingNow(false);
+      Alert.alert(
+        "Lorry Unavailable",
+        claim.error || `Lorry ${chosenPlate} cannot go live right now. Choose another lorry.`
+      );
+      void refreshVehicleOptions();
+      return;
+    }
+
     const resolvedLorryId = resolveSafeLorryDocId(
-      driverRef.current.lorryId || driver.lorryId,
+      claim.lorryId || driverRef.current.lorryId || driver.lorryId,
       chosenPlate,
       driver.driverId
     );
 
-    // Save real vehicle number & guaranteed valid lorryId per driver
+    // Remember the selected lorry for this live session only (never permanently assign it in drivers collection)
     try {
       await AsyncStorage.setItem(plateStorageKey, chosenPlate);
       const healedDriver: DriverRecord = {
@@ -1198,10 +1267,6 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
         "sithumina_driver_app_session",
         JSON.stringify({ role: "driver", driver: healedDriver })
       ).catch(() => {});
-      updateDriverInDb(driver.driverId, {
-        plate: chosenPlate,
-        lorryId: resolvedLorryId,
-      });
     } catch {}
 
     // Ensure we have exact real hardware GPS coordinate before publishing
@@ -1331,6 +1396,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       await stopLorryLiveBroadcasting(activeLorryId, activePlate, driver.driverId);
     } catch (err) {
       console.warn("Failed to stop broadcasting:", err);
+    } finally {
+      void refreshVehicleOptions();
     }
   };
 
@@ -1390,6 +1457,9 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     autoTrackingRef.current = true;
     (async () => {
       const plate = resolvePlateForDispatch(activeJob);
+      if (plate) {
+        await claimLiveVehicle(plate, "trip").catch(() => {});
+      }
       // The lorry for this booking replaces the usual one while the trip lasts: a
       // broadcast under another lorry is taken off the map
       const previous = activeTripRef.current;
@@ -1476,10 +1546,21 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     const loaded = typeof asLoaded === "boolean" ? asLoaded : isLoaded;
     const plate = enteredVehiclePlate.trim().toUpperCase();
     if (!plate) {
+      Alert.alert("Select a Lorry", "Choose a fleet lorry below before going online.");
       handleOpenLiveModal();
       return;
     }
     setSwitching(true);
+    const claim = await claimLiveVehicle(plate, "gps");
+    if (!claim.success) {
+      setSwitching(false);
+      Alert.alert(
+        "Lorry Unavailable",
+        claim.error || `Lorry ${plate} is currently live with another rider.`
+      );
+      void refreshVehicleOptions();
+      return;
+    }
     setListingMode("gps");
     // Stops the job watcher from starting a second broadcast meanwhile
     resumingRef.current = true;
@@ -1487,10 +1568,12 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     // A running booking trip is already shown; the setting takes over after it
     if (!(activeJob && isTrackingRef.current) && !(await publishAvailable(plate, loaded))) {
       await rememberOnline(null);
+      await stopLorryLiveBroadcasting(claim.lorryId || "", plate, driver.driverId).catch(() => {});
       Alert.alert("Location Required", "Turn on GPS and allow location access, then switch Online on again.");
     }
     resumingRef.current = false;
     setSwitching(false);
+    void refreshVehicleOptions();
   };
 
   /** Changes a lorry that is already online between Loaded and Empty, with nothing else touched. */
@@ -1550,8 +1633,19 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
       return;
     }
     setSwitching(true);
+    const claim = await claimLiveVehicle(plate, "standby");
+    if (!claim.success) {
+      setSwitching(false);
+      Alert.alert(
+        "Lorry Unavailable",
+        claim.error || `Lorry ${plate} is currently live with another rider.`
+      );
+      void refreshVehicleOptions();
+      return;
+    }
     const point = await locatePlace(place);
     if (!point) {
+      await stopLorryLiveBroadcasting(claim.lorryId || "", plate, driver.driverId).catch(() => {});
       setSwitching(false);
       Alert.alert("Place Not Found", "Choose one of the suggested places.");
       return;
@@ -1572,6 +1666,7 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     });
     await updateLorryLiveTripDetails(trip);
     setSwitching(false);
+    void refreshVehicleOptions();
   };
 
   const goOffline = async () => {
@@ -1601,12 +1696,27 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
           ? "Shown for your booking trip. Switch on to stay online after it."
           : "Offline. Customers cannot see you.";
 
-  // A driver with one vehicle is set to it; with several, one of them is chosen
+  // Outside-owner lorries stay fixed to their owner; company riders keep whichever free lorry they chose or had active.
   useEffect(() => {
-    if (isTracking || vehicleOptions.length === 0) return;
+    if (isTracking || combinedVehicleOptions.length === 0) return;
+    if (isOutsideFixed) {
+      const own = combinedVehicleOptions[0].plate;
+      if (normalizePlateKey(enteredVehiclePlate) !== normalizePlateKey(own)) {
+        setEnteredVehiclePlate(own);
+      }
+      return;
+    }
+    const activeOwn = combinedVehicleOptions.find((v) => v.myActive);
+    if (activeOwn && normalizePlateKey(enteredVehiclePlate) !== normalizePlateKey(activeOwn.plate)) {
+      setEnteredVehiclePlate(activeOwn.plate);
+      return;
+    }
     const key = normalizePlateKey(enteredVehiclePlate);
-    if (!vehicleOptions.some((p) => normalizePlateKey(p) === key)) setEnteredVehiclePlate(vehicleOptions[0]);
-  }, [vehicleOptionsKey, isTracking]);
+    const currentOpt = combinedVehicleOptions.find((v) => normalizePlateKey(v.plate) === key);
+    if (currentOpt?.inUseByOther) {
+      setEnteredVehiclePlate("");
+    }
+  }, [vehicleOptionsKey, isTracking, isOutsideFixed]);
 
   // Safe Logout: Stop broadcasting and remove from live map before logging out
   const handleLogout = async () => {
@@ -1704,6 +1814,87 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
     },
   ];
 
+  const renderVehicleSelector = (canSwitch: boolean, busy: boolean, allowManualFallback: boolean) => (
+    <View style={{ marginTop: 4, marginBottom: allowManualFallback ? 14 : 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+        <Text style={allowManualFallback ? styles.inputLabel : styles.statusHeading}>
+          {allowManualFallback ? "Select Lorry (ලොරිය තෝරන්න) *" : "Select Lorry (ලොරිය තෝරන්න)"}
+        </Text>
+        <TouchableOpacity onPress={refreshVehicleOptions} disabled={loadingVehicleOptions || busy}>
+          <Text style={{ fontSize: 11.5, fontWeight: "800", color: "#1A56A8" }}>
+            {loadingVehicleOptions ? "Refreshing..." : "Refresh"}
+          </Text>
+        </TouchableOpacity>
+      </View>
+      {isOutsideFixed ? (
+        <View style={styles.lockedVehicle}>
+          <Text style={styles.lockedVehiclePlate}>{combinedVehicleOptions[0].plate}</Text>
+          <Text style={styles.spaceHint}>Your registered lorry</Text>
+        </View>
+      ) : combinedVehicleOptions.length > 0 ? (
+        <View style={styles.pillSelectionRow}>
+          {combinedVehicleOptions.map((opt) => {
+            const chosen = normalizePlateKey(opt.plate) === normalizePlateKey(enteredVehiclePlate);
+            const blockedByOther = opt.inUseByOther && !chosen;
+            const lockedWhileLive = !canSwitch && !chosen;
+            return (
+              <TouchableOpacity
+                key={opt.plate}
+                style={[
+                  styles.spacePill,
+                  chosen && styles.spacePillActive,
+                  blockedByOther && { backgroundColor: "#FDECEC", borderColor: "#E57373" },
+                  lockedWhileLive && !blockedByOther && { opacity: 0.55 },
+                ]}
+                disabled={busy}
+                onPress={() => {
+                  if (opt.inUseByOther) {
+                    Alert.alert(
+                      "Lorry Unavailable",
+                      `Lorry ${opt.plate} is currently live with ${opt.activeDriverName || "another rider"}. Choose another lorry.`
+                    );
+                    return;
+                  }
+                  if (!canSwitch && !chosen) {
+                    Alert.alert("Go Offline First", "Turn off Go Online before switching to a different lorry.");
+                    return;
+                  }
+                  setEnteredVehiclePlate(opt.plate);
+                }}
+              >
+                <Text
+                  style={[
+                    styles.spacePillText,
+                    chosen && styles.spacePillTextActive,
+                    blockedByOther && { color: "#B71C1C" },
+                  ]}
+                >
+                  {opt.plate}
+                </Text>
+                <Text style={[styles.statusHint, blockedByOther && { color: "#B71C1C", fontWeight: "700" }]}>
+                  {opt.inUseByOther ? `Live: ${opt.activeDriverName || "Another rider"}` : opt.vehicleType}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      ) : allowManualFallback ? (
+        <TextInput
+          style={[styles.formInput, { borderColor: "#FFC20E", borderWidth: 1.5, fontWeight: "800" }]}
+          value={enteredVehiclePlate}
+          onChangeText={setEnteredVehiclePlate}
+          editable={canSwitch}
+          autoCapitalize="characters"
+          placeholder="e.g. WP LB-4521"
+        />
+      ) : (
+        <Text style={styles.spaceHint}>
+          {loadingVehicleOptions ? "Loading fleet lorries..." : "No fleet lorries found. Ask Head Office to add vehicles."}
+        </Text>
+      )}
+    </View>
+  );
+
   return (
     <View style={styles.container}>
       {/* 1. Header Bar - Vehicle number NOT shown as requested */}
@@ -1760,6 +1951,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
               </View>
             )}
           </TouchableOpacity>
+
+          {renderVehicleSelector(!switchedOn, switching, false)}
 
           <Text style={styles.statusHeading}>What is your lorry doing?</Text>
           <View style={styles.pillSelectionRow} accessibilityRole="radiogroup">
@@ -2355,39 +2548,8 @@ export const DriverInterface: React.FC<DriverInterfaceProps> = ({
               contentContainerStyle={styles.modalScroll}
               keyboardShouldPersistTaps="always"
             >
-              {/* VEHICLE: fixed when the office gave one, chosen when there are several */}
-              <View style={{ marginBottom: 14 }}>
-                <Text style={styles.inputLabel}>Vehicle Number (වාහන අංකය) *</Text>
-                {vehicleOptions.length === 1 ? (
-                  <View style={styles.lockedVehicle}>
-                    <Text style={styles.lockedVehiclePlate}>{vehicleOptions[0]}</Text>
-                    <Text style={styles.spaceHint}>Assigned to you by the office</Text>
-                  </View>
-                ) : vehicleOptions.length > 1 ? (
-                  <View style={styles.pillSelectionRow}>
-                    {vehicleOptions.map((plate) => {
-                      const chosen = normalizePlateKey(plate) === normalizePlateKey(enteredVehiclePlate);
-                      return (
-                        <TouchableOpacity
-                          key={plate}
-                          style={[styles.spacePill, chosen && styles.spacePillActive]}
-                          onPress={() => setEnteredVehiclePlate(plate)}
-                        >
-                          <Text style={[styles.spacePillText, chosen && styles.spacePillTextActive]}>{plate}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                ) : (
-                  <TextInput
-                    style={[styles.formInput, { borderColor: "#FFC20E", borderWidth: 1.5, fontWeight: "800" }]}
-                    value={enteredVehiclePlate}
-                    onChangeText={setEnteredVehiclePlate}
-                    autoCapitalize="characters"
-                    placeholder="e.g. WP LB-4521"
-                  />
-                )}
-              </View>
+              {/* VEHICLE: outside owners stay on their own lorry; company riders choose any free fleet lorry */}
+              {renderVehicleSelector(!switchedOn, syncingNow, true)}
 
               {/* Trip Type Selector: Loaded vs Empty */}
               <Text style={styles.inputSectionLabel}>Select Trip Status:</Text>

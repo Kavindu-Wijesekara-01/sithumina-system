@@ -544,28 +544,20 @@ export function useStage1() {
     [isRealCustomerName]
   );
   const handleOpenManualModal = () => {
-    const defaultVehicle = fleetVehicles[0] || null;
-    const defaultPlate = defaultVehicle?.plate || "";
-    const defaultDriver =
-      drivers.find(
-        (d) =>
-          (defaultPlate && normalizePlate(d.plate) === normalizePlate(defaultPlate)) ||
-          (defaultVehicle?.driverId && d.driverId === defaultVehicle.driverId)
-      ) ||
-      drivers[0] ||
-      null;
     manualAutoFilledNameRef.current = "";
     setManualForm({
-      plate: defaultPlate,
-      vehicleType: defaultVehicle?.vehicleType || "Lorry",
-      driverId: defaultDriver?.driverId || "",
-      driverName: defaultDriver?.name || "",
-      driverPhone: defaultDriver?.phone || "",
+      plate: "",
+      vehicleType: "Lorry",
+      driverId: "",
+      driverName: "",
+      driverPhone: "",
       customerName: "",
       customerPhone: "",
       customerIdNumber: "",
       pickupCity: "",
       deliveryCity: "",
+      pickupPoint: null,
+      deliveryPoint: null,
       distanceKm: "",
       tripDirection: "one_way",
       date: todayYmd(),

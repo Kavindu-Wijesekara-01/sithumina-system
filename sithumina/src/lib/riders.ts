@@ -93,7 +93,8 @@ export async function saveRider(
   const name = String(input.name || "").trim();
   const phone = String(input.phone || "").trim();
   const nic = String(input.nic || "").trim().toUpperCase();
-  const plate = String(input.plate || "").trim().toUpperCase();
+  // Company riders are never permanently assigned to a specific lorry.
+  const plate = "";
   const requested = cleanDriverId(input.driverId);
 
   if (name.length < 2) throw new RiderError("Enter the rider's full name.");
@@ -228,7 +229,8 @@ export async function updateRider(rawId: string, input: RiderInput): Promise<{ d
   const name = String(input.name || "").trim();
   const phone = String(input.phone || "").trim();
   const nic = String(input.nic || "").trim().toUpperCase();
-  const plate = String(input.plate || "").trim().toUpperCase();
+  // Company riders are never permanently assigned to a specific lorry.
+  const plate = "";
 
   if (name.length < 2) throw new RiderError("Enter the rider's full name.");
   if (phone.replace(/\D/g, "").length < 9) throw new RiderError("Enter a valid mobile number.");

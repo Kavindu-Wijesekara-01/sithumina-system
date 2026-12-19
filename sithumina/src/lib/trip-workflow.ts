@@ -332,7 +332,8 @@ export async function performTripAction(
     if (action === "accept" || action === "complete") {
       const ids = active.map((b) => b.id);
       if (holdsLock) ids.push(bookingId);
-      for (const key of keys) tx.set(doc(db, LOCKS, key), { bookingIds: ids, updatedAt: now });
+      const holderId = holdsLock ? driverId : String(active.find((b) => b.id !== bookingId)?.assignedDriverId || "");
+      for (const key of keys) tx.set(doc(db, LOCKS, key), { bookingIds: ids, driverId: holderId, updatedAt: now });
     }
 
     return {

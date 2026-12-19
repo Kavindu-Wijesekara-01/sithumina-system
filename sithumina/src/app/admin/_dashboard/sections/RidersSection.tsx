@@ -90,10 +90,6 @@ export default function RidersSection({ admin }: { admin: Admin }) {
                             </div>
                           )}
                           <div>
-                            <span>Assigned Lorry: </span>
-                            <b className="font-mono text-[#111827]">{d.plate || "Unassigned"}</b>
-                          </div>
-                          <div>
                             <span>Service Route: </span>
                             <b className="text-[#111827]">{d.route || "Island-wide"}</b>
                           </div>

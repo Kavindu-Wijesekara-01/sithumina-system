@@ -110,10 +110,6 @@ export default function FleetSection({ admin }: { admin: Admin }) {
                             <span>Max Payload: </span>
                             <b className="text-[#111827]">{(v as any).maxWeight || "3.5 Tons"}</b>
                           </div>
-                          <div className="text-xs text-[#4B5563]">
-                            <span>Assigned Rider: </span>
-                            <b className="text-[#111827]">{v.driverName || "Unassigned"}</b>
-                          </div>
                         </div>
                         {/* Action Buttons */}
                         <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]">

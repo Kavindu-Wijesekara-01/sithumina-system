@@ -724,6 +724,56 @@ export interface LiveTripDetails {
   updatedAt: number;
 }
 
+export interface VehicleOption {
+  id: string;
+  plate: string;
+  vehicleType: string;
+  baseCity?: string;
+  isOutsideLorry?: boolean;
+  inUseByOther: boolean;
+  myActive: boolean;
+  activeDriverName?: string;
+}
+
+/**
+ * Fetches lorries the signed-in rider may drive, annotated with whether another rider
+ * is currently live or on a trip with each lorry.
+ */
+export async function fetchDriverVehicleOptions(): Promise<{
+  success: boolean;
+  vehicles: VehicleOption[];
+  error?: string;
+}> {
+  const res = await apiFetch<{ vehicles: VehicleOption[] }>("/api/lorries/options", {
+    method: "GET",
+  });
+  return {
+    success: res.success,
+    vehicles: Array.isArray(res.data?.vehicles) ? res.data.vehicles : [],
+    error: res.error,
+  };
+}
+
+/**
+ * Atomically locks a lorry to this rider before going live so two riders cannot
+ * go live with the same lorry at the same time.
+ */
+export async function claimLiveVehicle(
+  plate: string,
+  mode: "gps" | "standby" | "trip" = "gps"
+): Promise<{ success: boolean; plate?: string; lorryId?: string; error?: string }> {
+  const res = await apiFetch<{ plate: string; lorryId: string }>("/api/lorries/claim", {
+    method: "POST",
+    body: JSON.stringify({ plate, mode }),
+  });
+  return {
+    success: res.success,
+    plate: res.data?.plate,
+    lorryId: res.data?.lorryId,
+    error: res.error,
+  };
+}
+
 /**
  * Whether customers may add loads to this lorry. Null when nobody has said,
  * undefined when the server could not be asked.
