@@ -24,7 +24,6 @@ import {
 import { deleteAccount, revokeSessions } from "@/lib/auth/accounts";
 import { findOutsideOwnerByPlate } from "@/lib/outside-owners";
 import { forgetLiveLorries, forgetPublicFleet } from "@/lib/public-fleet";
-import { takeDriverOffline } from "@/lib/vehicle-live";
 import { findVehicleDocs, isOutsideRecord, lorryDocId, plateKey } from "@/lib/vehicle-docs";
 
 export class RiderError extends Error {}
@@ -322,7 +321,6 @@ export async function updateRider(rawId: string, input: RiderInput): Promise<{ d
   // Going off duty ends their sign-in, as the Set Inactive button does
   if (!active && before.active !== false) {
     await revokeSessions(id);
-    await takeDriverOffline(id).catch((e) => console.warn("Live records could not be cleared:", e));
   }
   forgetPublicFleet();
   forgetLiveLorries();
@@ -361,7 +359,6 @@ export async function removeRider(rawId: string): Promise<void> {
   }
 
   await deleteAccount(id);
-  await takeDriverOffline(id).catch((e) => console.warn("Live records could not be cleared:", e));
 
   const held = await getDocs(query(collection(db, KEYS), where("driverId", "==", id)));
   const batch = writeBatch(db);

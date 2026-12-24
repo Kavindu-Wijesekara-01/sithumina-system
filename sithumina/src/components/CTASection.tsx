@@ -107,8 +107,8 @@ export const CTASection: React.FC<CTASectionProps> = ({ className = "" }) => {
 
   return (
     <section ref={containerRef} className={`w-full select-none ${className}`}>
-      {/* DESKTOP CTA (≥1024px): Prominent Light Theme Number Board on left + 2 Action buttons on right */}
-      <div className="hidden lg:grid grid-cols-[1fr_auto] gap-6 items-center p-[14px_24px] rounded-[16px] bg-[#FFFFFF] border-2 border-[#EADB9F] shadow-xs">
+      {/* DESKTOP CTA (≥1024px): Modern Bento Stats Ribbon + Rental Action */}
+      <div className="hidden lg:grid grid-cols-[1fr_auto] gap-6 items-center p-[14px_24px] rounded-[20px] bg-white/95 border border-[#EAE4D3] shadow-[0_6px_24px_rgba(38,35,27,0.05)]">
         {/* Left Stats Ribbon with 3 metrics and dividers */}
         <div className="grid grid-cols-3 items-center max-w-[560px]">
           {/* 1. Districts */}
@@ -122,7 +122,7 @@ export const CTASection: React.FC<CTASectionProps> = ({ className = "" }) => {
           </div>
 
           {/* 2. Trips */}
-          <div className="flex flex-col items-center justify-center text-center px-3 border-x-2 border-[#EADB9F] transition-transform duration-200 hover:scale-[1.03]">
+          <div className="flex flex-col items-center justify-center text-center px-3 border-x border-[#EAE4D3] transition-transform duration-200 hover:scale-[1.03]">
             <span className="text-[26px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums">
               {statsData.trips.value}
               <span className="text-[#D49B00] text-[22px] font-extrabold">+</span>
@@ -144,78 +144,55 @@ export const CTASection: React.FC<CTASectionProps> = ({ className = "" }) => {
           </div>
         </div>
 
-        {/* Right Action buttons */}
+        {/* Right Action button */}
         <div className="flex items-center gap-[12px] flex-none">
           <Link
-            href="/find-empty-lorry"
-            className="border-0 font-bold text-[14px] py-[11px] px-[22px] rounded-[12px] bg-[var(--y)] text-[#26231B] hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer no-underline shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
-          >
-            {t.buttons.findEmpty}
-          </Link>
-          <Link
             href="/book-vehicle"
-            className="font-bold text-[14px] py-[11px] px-[22px] rounded-[12px] bg-[var(--card)] text-[var(--ink)] border-2 border-[var(--y)] hover:bg-[var(--y3)] active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer no-underline shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
+            className="border-0 font-extrabold text-[14px] py-[11px] px-[22px] rounded-xl bg-[var(--y)] text-[#26231B] hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap cursor-pointer no-underline shadow-[0_4px_14px_rgba(255,194,14,0.35)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
           >
             {t.buttons.bookVehicle}
           </Link>
         </div>
       </div>
 
-      {/* MOBILE CTA (<1024px): Prominent Number Board + 2 Action buttons underneath */}
-      <div className="lg:hidden flex flex-col gap-2.5">
-        {/* Stat Counter Card */}
+      {/* MOBILE CTA (<1024px): Compact App-Native Bento Stat Strip */}
+      <div className="lg:hidden flex flex-col gap-2">
         <div
-          className="grid grid-cols-3 items-center py-3 px-2 rounded-[14px] bg-[#FFFFFF] border-2 border-[#EADB9F] shadow-xs"
+          className="grid grid-cols-3 items-center py-2.5 px-2 rounded-2xl bg-white/95 border border-[#EAE4D3] shadow-[0_4px_16px_rgba(38,35,27,0.05)]"
           role="region"
           aria-label="Service Statistics"
         >
           {/* 1. Districts */}
           <div className="flex flex-col items-center justify-center text-center px-1">
-            <span className="text-[23px] sm:text-[25px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums">
+            <span className="text-[20px] sm:text-[23px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums">
               {statsData.districts.value}
             </span>
-            <span className="text-[11px] sm:text-[12px] font-medium text-[#5A5445] mt-1.5 leading-tight">
+            <span className="text-[10.5px] sm:text-[11.5px] font-semibold text-[#5A5445] mt-1 leading-tight">
               {statsData.districts.label}
             </span>
           </div>
 
           {/* 2. Trips */}
-          <div className="flex flex-col items-center justify-center text-center px-1 border-x-2 border-[#EADB9F]">
-            <span className="text-[23px] sm:text-[25px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums">
+          <div className="flex flex-col items-center justify-center text-center px-1 border-x border-[#EAE4D3]">
+            <span className="text-[20px] sm:text-[23px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums">
               {statsData.trips.value}
-              <span className="text-[#D49B00] text-[21px] font-extrabold">+</span>
+              <span className="text-[#D49B00] text-[18px] font-extrabold">+</span>
             </span>
-            <span className="text-[11px] sm:text-[12px] font-medium text-[#5A5445] mt-1.5 leading-tight">
+            <span className="text-[10.5px] sm:text-[11.5px] font-semibold text-[#5A5445] mt-1 leading-tight">
               {statsData.trips.label}
             </span>
           </div>
 
           {/* 3. Customer rating */}
           <div className="flex flex-col items-center justify-center text-center px-1">
-            <span className="text-[23px] sm:text-[25px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums inline-flex items-center justify-center gap-0.5">
+            <span className="text-[20px] sm:text-[23px] font-black text-[#D49B00] tracking-tight leading-none tabular-nums inline-flex items-center justify-center gap-0.5">
               {statsData.rating.value}
-              <span className="text-[#D49B00] text-[19px] sm:text-[21px] leading-none select-none">★</span>
+              <span className="text-[#D49B00] text-[17px] leading-none select-none">★</span>
             </span>
-            <span className="text-[11px] sm:text-[12px] font-medium text-[#5A5445] mt-1.5 leading-tight">
+            <span className="text-[10.5px] sm:text-[11.5px] font-semibold text-[#5A5445] mt-1 leading-tight">
               {statsData.rating.label}
             </span>
           </div>
-        </div>
-
-        {/* Action buttons matching Image 2 */}
-        <div className="grid grid-cols-2 gap-2">
-          <Link
-            href="/find-empty-lorry"
-            className="text-center font-bold text-[12px] py-[10.5px] px-[6px] rounded-[10px] bg-[var(--y)] text-[#26231B] hover:opacity-90 active:scale-[0.98] transition-all whitespace-nowrap truncate no-underline shadow-xs border-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
-          >
-            {t.buttons.findEmpty}
-          </Link>
-          <Link
-            href="/book-vehicle"
-            className="text-center font-bold text-[12px] py-[10.5px] px-[6px] rounded-[10px] bg-[var(--card)] text-[var(--ink)] border-[1.5px] border-[var(--y)] hover:bg-[var(--y3)] active:scale-[0.98] transition-all whitespace-nowrap truncate no-underline shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
-          >
-            {t.buttons.bookVehicle}
-          </Link>
         </div>
       </div>
     </section>

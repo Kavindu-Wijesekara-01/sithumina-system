@@ -25,11 +25,6 @@ export interface SiteConfig {
   phoneNumbers: PhoneContact[];
   socialLinks: SocialLink[];
   footerSocialLinks: SocialLink[];
-  appLinks: {
-    googlePlayUrl: string;
-    appStoreUrl: string;
-    isPublished: boolean;
-  };
   legalLinks: {
     privacyPolicy: string;
     termsOfService: string;
@@ -37,7 +32,6 @@ export interface SiteConfig {
   routes: {
     home: string;
     about: string;
-    findEmptyLorry: string;
     bookVehicle: string;
     registerVehicle: string;
     faq: string;
@@ -51,8 +45,8 @@ export interface SiteConfig {
 
 export const siteConfig: SiteConfig = {
   companyName: "Sithumina Transport",
-  tagline: "Track every Sithumina lorry live on the map of Sri Lanka.",
-  shortDescription: "Live lorry tracking and reliable goods transport across Sri Lanka.",
+  tagline: "Reliable goods transport across Sri Lanka.",
+  shortDescription: "Reliable goods transport and lorry booking across Sri Lanka.",
   email: "info@sithuminatransport.lk",
   address: "No. 142/A, Kandy Road, Peliyagoda, Western Province, Sri Lanka",
   officeMapUrl: "https://maps.google.com/?q=6.9744,79.8895+(Sithumina+Transport+Peliyagoda+Logistics+Hub)",
@@ -120,11 +114,6 @@ export const siteConfig: SiteConfig = {
       url: "https://youtube.com/@sithuminatransport",
     },
   ],
-  appLinks: {
-    googlePlayUrl: "#",
-    appStoreUrl: "#",
-    isPublished: false, // React Native driver app is coming soon
-  },
   legalLinks: {
     privacyPolicy: "/privacy",
     termsOfService: "/terms",
@@ -132,7 +121,6 @@ export const siteConfig: SiteConfig = {
   routes: {
     home: "/",
     about: "/about",
-    findEmptyLorry: "/find-empty-lorry",
     bookVehicle: "/book-vehicle",
     registerVehicle: "/register-vehicle",
     faq: "/faq",

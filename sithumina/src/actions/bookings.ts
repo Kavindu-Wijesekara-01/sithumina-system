@@ -29,8 +29,6 @@ import { isActiveTrip, normalizeVehicleKey, statusAfterUpdate, tripFields, OPEN_
 import { SHARED_LOAD } from "@/lib/shared-load";
 import { readVehicleSpace } from "@/lib/vehicle-space";
 import { bookingVehicle, vehicleFieldsFor } from "@/lib/booking-vehicle";
-import { publicLiveLorries } from "@/lib/public-fleet";
-import { sendDispatchPush } from "@/lib/push";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
 import { outstandingAmount, todayYmd } from "@/lib/ledger";
@@ -420,13 +418,10 @@ async function dispatchPlaces(booking: StoredBooking, cloud: object) {
   return { pickup: pickup || newPickup, dropoff: dropoff || newDropoff };
 }
 
-/** A lorry is open to bookings unless its driver or the office marked it full. */
+/** A lorry is open to bookings unless the office marked it full. */
 async function lorryHasSpace(plate: string): Promise<boolean> {
   const space = await readVehicleSpace(plate);
-  if (space) return space.hasAvailableSpace;
-  const key = normalizeVehicleKey(plate);
-  const live = (await publicLiveLorries()).find((l) => normalizeVehicleKey(l.plate) === key);
-  return live ? live.hasAvailableSpace : true;
+  return space ? space.hasAvailableSpace : true;
 }
 
 /** The booking a shared load joined belongs to another customer, so its number is left out. */
@@ -1725,65 +1720,6 @@ async function findClash(booking: StoredBooking): Promise<string> {
 }
 
 /**
- * Server Action: ring the assigned driver's phone for an approved booking.
- */
-export async function ringDriverAction(
-  bookingId: string
-): Promise<ActionResult<{ phoneAlerted: boolean; driverId: string }>> {
-  const auth = await authorize("admin");
-  if (!auth.ok) return auth.denied;
-  try {
-    const cleanId = (bookingId || "").trim();
-    const raw = cleanId ? await getStoredBooking(cleanId) : null;
-    if (!raw) return { success: false, error: "Booking not found." };
-    if (!["accepted", "assigned", "booked"].includes(raw.status) || isActiveTrip(raw)) {
-      return { success: false, error: "Only an approved booking that has not started can be rung." };
-    }
-    const job = await resolveJob({ ...raw, ...mapFirestoreBooking(cleanId, raw) });
-    if ("error" in job) return { success: false, error: job.error };
-    const { booking, driverId, plate } = job;
-
-    const owner = await findOutsideOwnerByPlate(plate);
-    if (owner && owner.isAvailable === false) {
-      return { success: false, error: `Vehicle ${plate} is marked Unavailable by the owner.` };
-    }
-    // Ringing offers the job to this rider again, so their time must be free
-    const clash = await findClash({ ...booking, driverTripStatus: undefined });
-    if (clash) return { success: false, error: clash };
-    // A driver on the road can only be rung for a return load
-    const plan = await planTrip(booking);
-
-    await syncBookingDispatchDoc(booking, booking.status, { driverId, plate }, { ring: true });
-    let phoneAlerted = false;
-    try {
-      phoneAlerted =
-        (await sendDispatchPush({
-          id: `dispatch-${cleanId}`,
-          driverId,
-          assignedPlate: plate,
-          pickupCity: booking.pickupCity,
-          deliveryCity: booking.deliveryCity,
-          tripRole: plan.role,
-          tripDirection: booking.tripDirection,
-        })) > 0;
-    } catch (e) {
-      console.warn("Dispatch push notification failed:", e);
-    }
-
-    try {
-      revalidatePath("/admin");
-      revalidatePath("/login");
-    } catch { }
-
-    return { success: true, data: { phoneAlerted, driverId } };
-  } catch (err: unknown) {
-    if (err instanceof TripError) return { success: false, error: err.message };
-    console.error("ringDriverAction error:", err);
-    return { success: false, error: "Could not ring the driver. Please try again." };
-  }
-}
-
-/**
  * Server Action: Start Ride manually.
  * The office accepts the job on the driver's behalf through the same workflow as
  * the Driver App, so the booking, dispatch, trip locks and live map agree.
@@ -1998,149 +1934,6 @@ export async function driverUpdateTripRouteAction(
 }
 
 /**
- * Server Action: Driver streams live GPS location.
- * Automatically marks ride as in_transit and ongoing!
- */
-export async function driverShareLiveGpsAction(
-  bookingId: string,
-  lorryId: string,
-  lat: number,
-  lng: number,
-  heading: number = 0,
-  speedKmH: number = 0
-): Promise<ActionResult<StoredBooking>> {
-  const auth = await authorize("admin", "driver");
-  if (!auth.ok) return auth.denied;
-  if (auth.session.role === "driver" && !(await driverOwnsBooking(auth.session, bookingId))) return FORBIDDEN;
-  try {
-    const cleanId = (bookingId || "").trim();
-    const now = Date.now();
-
-    // 1. Update lorry live GPS
-    if (lorryId) {
-      await updateLorryGpsInStore(lorryId, lat, lng, heading, speedKmH);
-    }
-
-    // 2. Automatically make ride Ongoing if not already ongoing
-    const current = await loadBooking(cleanId);
-    let needStart = Boolean(
-      current &&
-      current.status !== "in_transit" &&
-      current.status !== "delivered" &&
-      current.status !== "completed");
-    if (needStart && current) {
-      needStart = await planTrip(current).then(() => true, () => false);
-    }
-
-    const partialUpdates: Partial<StoredBooking> = {};
-    if (needStart) {
-      partialUpdates.status = "in_transit";
-      partialUpdates.rideStartedAt = now;
-      partialUpdates.driverTripStatus = "in_transit";
-    }
-
-    const updated = await updateBookingInStore(cleanId, partialUpdates);
-
-    // 3. Sync to Firestore
-    try {
-      const fsPayload: Record<string, any> = {
-        driverLat: lat,
-        driverLng: lng,
-        updatedAt: now,
-      };
-      if (needStart) {
-        fsPayload.status = "in_transit";
-        fsPayload.rideStartedAt = now;
-        fsPayload.driverTripStatus = "in_transit";
-      }
-      await updateDoc(doc(db, "bookings", cleanId), fsPayload);
-      if (needStart) await refreshTripsSafely(current?.assignedPlate);
-
-      // Also update lorry live record
-      if (lorryId) {
-        const rawLiveKey = (updated?.assignedPlate || lorryId)
-          .replace(/^lorry-/i, "")
-          .toLowerCase()
-          .replace(/[^a-z0-9]/g, "");
-        if (rawLiveKey) {
-          await setDoc(
-            doc(db, "lorries_live", rawLiveKey),
-            { lat, lng, heading, speedKmH, updatedAt: now },
-            { merge: true }
-          );
-        }
-      }
-    } catch (e) {
-      console.warn("Firestore driverShareLiveGpsAction notice:", e);
-    }
-
-    try {
-      revalidatePath("/admin");
-      revalidatePath("/login");
-      revalidatePath("/manage");
-    } catch { }
-
-    return { success: true, data: updated || ({} as StoredBooking) };
-  } catch (err: unknown) {
-    return { success: false, error: "Failed to stream live GPS location." };
-  }
-}
-
-/**
- * Server Action: Driver toggles Empty Return mode after delivery.
- * Sets lorry status to empty so it appears on /find-empty-lorry.
- */
-export async function driverToggleEmptyReturnAction(
-  bookingId: string,
-  lorryId: string,
-  startEmptyReturn: boolean,
-  returnDistanceKm?: number,
-  returnRoute?: string
-): Promise<ActionResult<StoredBooking>> {
-  const auth = await authorize("admin", "driver");
-  if (!auth.ok) return auth.denied;
-  if (auth.session.role === "driver" && !(await driverOwnsBooking(auth.session, bookingId))) return FORBIDDEN;
-  try {
-    const cleanId = (bookingId || "").trim();
-    const now = Date.now();
-
-    const updated = await updateBookingInStore(cleanId, {
-      isEmptyReturnActive: startEmptyReturn,
-      emptyReturnDistanceKm: returnDistanceKm,
-      emptyReturnRoute: returnRoute,
-      emptyReturnStartedAt: startEmptyReturn ? now : undefined,
-    });
-
-    if (lorryId) {
-      await updateLorryStatusInStore(lorryId, startEmptyReturn ? "empty" : "on_trip");
-    }
-
-    try {
-      await updateDoc(doc(db, "bookings", cleanId), {
-        isEmptyReturnActive: startEmptyReturn,
-        emptyReturnDistanceKm: returnDistanceKm,
-        emptyReturnRoute: returnRoute,
-        emptyReturnStartedAt: startEmptyReturn ? now : undefined,
-        updatedAt: now,
-      });
-    } catch (e) {
-      console.warn("Firestore driverToggleEmptyReturnAction notice:", e);
-    }
-
-    try {
-      revalidatePath("/admin");
-      revalidatePath("/login");
-      revalidatePath("/manage");
-      revalidatePath("/find-empty-lorry");
-    } catch { }
-
-    return { success: true, data: updated || ({} as StoredBooking) };
-  } catch (err: unknown) {
-    return { success: false, error: "Failed to toggle empty return mode." };
-  }
-}
-
-/**
  * Server Action: Fetch bookings assigned to a driver by driverId, phone, or plate.
  */
 export async function getDriverAssignedBookingsAction(
@@ -2248,7 +2041,6 @@ export async function deleteBookingAction(
       revalidatePath("/admin");
       revalidatePath("/login");
       revalidatePath("/book-vehicle");
-      revalidatePath("/find-empty-lorry");
       revalidatePath("/manage");
     } catch {
       // Ignored

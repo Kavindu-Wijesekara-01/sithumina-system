@@ -9,7 +9,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { useLiveLorries } from "@/hooks/useLiveLorries";
 import { StoredBooking, PaymentSlipStatus } from "@/lib/server-store";
 import { phonesMatch, normalizePlate, normalizePhoneNumber } from "@/lib/phone-utils";
 import { formatTimeDurationLabel } from "@/lib/booking-schedule";
@@ -39,7 +38,6 @@ function isRealDriverName(val: unknown): string {
 export default function CustomerPortalPage() {
   const { locale } = useLanguage();
   const { profile, logout } = useAuth();
-  const { lorries } = useLiveLorries();
 
   const [fleetVehicles, setFleetVehicles] = useState<Lorry[]>([]);
   const [driversList, setDriversList] = useState<AdminDriverRecord[]>([]);
@@ -1338,11 +1336,6 @@ export default function CustomerPortalPage() {
                       (idLower && (v.id || "").toLowerCase() === idLower) ||
                       (plateNorm && normalizePlate(v.plate) === plateNorm)
                   );
-                  const assignedLiveLorry = lorries.find(
-                    (l) =>
-                      (idLower && (l.id || "").toLowerCase() === idLower) ||
-                      (plateNorm && normalizePlate(l.plate) === plateNorm)
-                  );
                   const matchedDriver = driversList.find(
                     (d) =>
                       (matchedFleetVehicle?.driverId && d.driverId === matchedFleetVehicle.driverId) ||
@@ -1377,17 +1370,15 @@ export default function CustomerPortalPage() {
                     return t && t !== "Driver" && t !== "Unassigned" ? t : "";
                   };
                   const resolvedPlate =
-                    b.assignedPlate || matchedFleetVehicle?.plate || assignedLiveLorry?.plate || "";
+                    b.assignedPlate || matchedFleetVehicle?.plate || "";
                   const resolvedDriverName = isDriverVisible
                     ? cleanRealDriver(b.assignedDriverName) ||
-                    cleanRealDriver(assignedLiveLorry?.driverName) ||
                     cleanRealDriver(matchedFleetVehicle?.driverName) ||
                     cleanRealDriver(matchedDriver?.name) ||
                     ""
                     : "";
                   const resolvedDriverPhone = isDriverVisible && customerPayment(b).phoneUnlocked
                     ? String(b.assignedDriverPhone || "").trim() ||
-                    String(assignedLiveLorry?.driverPhone || "").trim() ||
                     String(matchedFleetVehicle?.driverPhone || "").trim() ||
                     String(matchedDriver?.phone || "").trim() ||
                     ""
@@ -2022,18 +2013,6 @@ export default function CustomerPortalPage() {
                                       </svg>
                                       {locale === "en" ? "Call Rider" : "රයිඩර්ට ඇමතීම"}
                                     </a>
-                                  )}
-
-                                  {b.bookingType !== "individual_vehicle" && assignedLiveLorry && (
-                                    <Link
-                                      href="/#live-map"
-                                      className="min-h-[40px] px-4 py-2 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-semibold no-underline hover:opacity-90 flex items-center justify-center gap-1.5 flex-shrink-0"
-                                    >
-                                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                        <circle cx="12" cy="12" r="10" /><polygon points="10,8 16,12 10,16" />
-                                      </svg>
-                                      {locale === "en" ? "Track Live" : "සිතියමෙන් බලන්න"}
-                                    </Link>
                                   )}
                                 </div>
                               </div>

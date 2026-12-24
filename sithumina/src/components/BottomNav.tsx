@@ -19,7 +19,7 @@ export const BottomNav: React.FC = () => {
 
   return (
     <nav
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FFFFFF] rounded-t-[24px] border-t border-[#EAE6D8] shadow-[0_-4px_22px_rgba(0,0,0,0.08)] select-none"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/92 backdrop-blur-xl rounded-t-[24px] border-t border-[#EAE4D3] shadow-[0_-10px_32px_rgba(38,35,27,0.10)] select-none"
       style={{
         paddingBottom: "max(10px, env(safe-area-inset-bottom))",
       }}

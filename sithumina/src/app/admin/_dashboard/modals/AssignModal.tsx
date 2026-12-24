@@ -359,9 +359,6 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                       : `${modalTimeCheck.startDate} · ${formatTimeDurationLabel(modalTimeCheck.startTime, modalTimeCheck.endTime)}`}
                   </div>
                 )}
-                <p className="text-xs text-[#111827] bg-emerald-50 px-3 py-2 rounded-xl border border-emerald-200 font-semibold">
-                  Saving adds this to the rider&apos;s Upcoming Trips. The phone rings only when you choose to ring.
-                </p>
                 <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#E5E7EB] mt-2">
                   <button
                     type="button"
@@ -369,14 +366,6 @@ export default function AssignModal({ admin }: { admin: Admin }) {
                     className="px-4 py-2 rounded-xl border border-[#E5E7EB] text-xs font-bold cursor-pointer"
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={Boolean(modalConflict?.hasConflict)}
-                    onClick={() => void confirmAssign(true)}
-                    className="px-4 py-2 rounded-xl border border-amber-500 bg-amber-50 text-amber-950 hover:bg-amber-100 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    Save &amp; Ring Driver
                   </button>
                   <button
                     type="button"

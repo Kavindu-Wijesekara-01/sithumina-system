@@ -12,8 +12,6 @@ import {
   getDriverAssignedBookingsAction,
   driverAcceptBookingAction,
   driverUpdateTripRouteAction,
-  driverShareLiveGpsAction,
-  driverToggleEmptyReturnAction,
   updateBookingStatusAction,
 } from "@/actions";
 import { formatRs } from "@/lib/commission";
@@ -67,8 +65,8 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
   // Duty toggle state
   const [dutyLoading, setDutyLoading] = useState(false);
 
-  // Driver App & Trip Dispatch state
-  const [activeMainTab, setActiveMainTab] = useState<"driver_app" | "wallet">("driver_app");
+  // Trip Dispatch state
+  const [activeMainTab, setActiveMainTab] = useState<"trips" | "wallet">("trips");
   const [driverBookings, setDriverBookings] = useState<StoredBooking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(false);
   const [activeTrip, setActiveTrip] = useState<StoredBooking | null>(null);
@@ -77,13 +75,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
   const [calculatedKm, setCalculatedKm] = useState<number | null>(null);
   const [calcLoading, setCalcLoading] = useState(false);
   const [savingRoute, setSavingRoute] = useState(false);
-  const [isSharingGps, setIsSharingGps] = useState(false);
-  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number; speed: number } | null>(null);
-  const [emptyReturnActive, setEmptyReturnActive] = useState(false);
-  const [emptyReturnKm, setEmptyReturnKm] = useState(0);
-  const [emptyReturnDestination, setEmptyReturnDestination] = useState("Kiribathgoda");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
-  const watchIdRef = React.useRef<number | null>(null);
 
   // Topup state
   const [topupAmount, setTopupAmount] = useState("5000");
@@ -147,8 +139,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
           (b) =>
             b.status === "in_transit" ||
             b.status === "goods_collected" ||
-            b.driverTripStatus === "accepted" ||
-            b.isEmptyReturnActive
+            b.driverTripStatus === "accepted"
         );
         if (currentActive) {
           setActiveTrip(currentActive);
@@ -157,10 +148,6 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
           }
           if (currentActive.actualDistanceKm) {
             setCalculatedKm(currentActive.actualDistanceKm);
-          }
-          if (currentActive.isEmptyReturnActive) {
-            setEmptyReturnActive(true);
-            setEmptyReturnKm(currentActive.emptyReturnDistanceKm || 0);
           }
         }
       }
@@ -201,8 +188,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
             (b) =>
               b.status === "in_transit" ||
               b.status === "goods_collected" ||
-              b.driverTripStatus === "accepted" ||
-              b.isEmptyReturnActive
+              b.driverTripStatus === "accepted"
           );
           if (currentActive && !activeTrip) {
             setActiveTrip(currentActive);
@@ -322,84 +308,6 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
       alert("Error saving route.");
     } finally {
       setSavingRoute(false);
-    }
-  };
-
-  const handleToggleGpsSharing = () => {
-    if (!activeTrip || !employee) return;
-    if (isSharingGps) {
-      if (watchIdRef.current !== null && typeof window !== "undefined" && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-        watchIdRef.current = null;
-      }
-      setIsSharingGps(false);
-    } else {
-      setIsSharingGps(true);
-      if (typeof window !== "undefined" && "geolocation" in navigator) {
-        const id = navigator.geolocation.watchPosition(
-          async (pos) => {
-            const lat = pos.coords.latitude;
-            const lng = pos.coords.longitude;
-            const speed = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 40;
-            const heading = pos.coords.heading || 0;
-            setGpsCoords({ lat, lng, speed });
-            await driverShareLiveGpsAction(
-              activeTrip.id,
-              employee.plateNumber || employee.id,
-              lat,
-              lng,
-              heading,
-              speed
-            );
-          },
-          (err) => {
-            console.warn("GPS watch position error:", err);
-          },
-          { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
-        );
-        watchIdRef.current = id;
-      }
-      const pickedUpAt = bookingPoint(activeTrip, "pickup");
-      const startCoord: [number, number] = pickedUpAt
-        ? [pickedUpAt.lat, pickedUpAt.lng]
-        : resolveLocationCoordinates(activeTrip.pickupCity) || [6.9271, 79.8612];
-      setGpsCoords({ lat: startCoord[0], lng: startCoord[1], speed: 45 });
-      void driverShareLiveGpsAction(
-        activeTrip.id,
-        employee.plateNumber || employee.id,
-        startCoord[0],
-        startCoord[1],
-        0,
-        45
-      );
-    }
-  };
-
-  const handleToggleEmptyReturn = async () => {
-    if (!activeTrip || !employee) return;
-    const willStart = !emptyReturnActive;
-    setActionLoadingId("empty_return");
-    try {
-      const returnRouteStr = `${activeTrip.deliveryCity} → ${emptyReturnDestination}`;
-      const res = await driverToggleEmptyReturnAction(
-        activeTrip.id,
-        employee.plateNumber || employee.id,
-        willStart,
-        emptyReturnKm,
-        returnRouteStr
-      );
-      if (res.success) {
-        setEmptyReturnActive(willStart);
-        alert(
-          willStart
-            ? "Empty Return ආරම්භ කරන ලදී! ලොරිය දැන් Available Empty Lorry ලෙස පාරිභෝගික සිතියමේ දිස්වේ."
-            : "✓ Empty Return ගමන අවසන් කරන ලදී."
-        );
-      }
-    } catch {
-      alert("Error toggling empty return mode.");
-    } finally {
-      setActionLoadingId(null);
     }
   };
 
@@ -557,13 +465,8 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
               </div>
               <div className="mt-1 flex items-center gap-2 flex-wrap">
                 <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 font-bold text-xs flex items-center gap-1.5 shadow-2xs">
-                  <span>Driver App Login:</span>
+                  <span>Owner ID:</span>
                   <strong className="font-mono text-xs font-semibold text-emerald-900">{employee.driverId || employee.id}</strong>
-                </span>
-                <span className="text-xs text-[var(--mut)]">
-                  {locale === "en"
-                    ? "Use this ID to log in to the Driver App"
-                    : "Driver App එකට Log වීමට මෙම අංකය භාවිතා කරන්න"}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-xs text-[var(--mut)] mt-1.5 flex-wrap">
@@ -631,18 +534,18 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
         </div>
       </div>
 
-      {/* Main Tab Navigation: Driver App vs Wallet */}
+      {/* Main Tab Navigation: Trips vs Wallet */}
       <div className="flex items-center gap-2 border-b border-[var(--line)] pb-3">
         <button
           type="button"
-          onClick={() => setActiveMainTab("driver_app")}
+          onClick={() => setActiveMainTab("trips")}
           className={`px-5 py-3 rounded-xl font-semibold text-xs flex items-center gap-2.5 cursor-pointer transition-all ${
-            activeMainTab === "driver_app"
+            activeMainTab === "trips"
               ? "bg-[#26231B] text-[#FFC20E] scale-[1.02]"
               : "bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--y3)] border border-[var(--line)]"
           }`}
         >
-          <span>{locale === "en" ? "Driver App & Trips" : "ඩ්‍රයිවර් ඇප් සහ ගමන්වාර"}</span>
+          <span>{locale === "en" ? "Trips & Dispatches" : "ගමන්වාර"}</span>
           {driverBookings.filter(isRinging).length > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-red-600 text-white font-mono text-xs font-semibold">
               {
@@ -672,9 +575,9 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
       </div>
 
       {/* ============================================================
-       * TAB 1: DRIVER APP CONSOLE & TRIP DISPATCH
+       * TAB 1: TRIP DISPATCH
        * ============================================================ */}
-      {activeMainTab === "driver_app" && (
+      {activeMainTab === "trips" && (
         <div className="flex flex-col gap-6">
           {driverBookings.some(isUpcomingTrip) && (
             <div className="p-6 rounded-xl bg-[var(--card)] border border-[var(--line)] flex flex-col gap-3">
@@ -883,9 +786,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                       </span>
                     </div>
                     <p className="text-xs text-[var(--mut)]">
-                      {isSharingGps
-                        ? "Live GPS broadcast active! Trip status set to Ongoing."
-                        : "Set intermediate waypoints and start live location broadcast."}
+                      Set intermediate waypoints for this trip.
                     </p>
                   </div>
                 </div>
@@ -1054,57 +955,7 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                 </div>
               </div>
 
-              {/* 3. Live Location Sharing (Location Share කිරීමෙන් ඔටෝ Ongoing වීම) */}
-              <div className="p-5 rounded-xl bg-gradient-to-r from-emerald-950 to-[#26231B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-bold text-sm text-white">
-                        {locale === "en" ? "Live Location Sharing" : "සජීවී GPS ස්ථානය බෙදාගැනීම (Live GPS)"}
-                      </h4>
-                      {isSharingGps ? (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-black text-xs font-semibold">
-                          Live Active
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold">
-                          Idle
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-300 mt-0.5 leading-relaxed">
-                      {isSharingGps
-                        ? "GPS broadcast is active! Admin Dashboard receives ongoing status in real time."
-                        : "Click button to share live location. The booking will automatically transition to 'Ongoing' on Admin Dashboard."}
-                    </p>
-                    {gpsCoords && (
-                      <div className="text-xs font-mono text-emerald-300 mt-1 flex items-center gap-2">
-                        <span>Speed: {gpsCoords.speed} km/h</span>
-                        <span>•</span>
-                        <span>Lat: {gpsCoords.lat.toFixed(4)}, Lng: {gpsCoords.lng.toFixed(4)}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleToggleGpsSharing}
-                  className={`px-5 py-3 rounded-xl font-semibold text-xs cursor-pointer shadow-lg transition-all shrink-0 flex items-center justify-center gap-2 ${
-                    isSharingGps
-                      ? "bg-rose-600 hover:bg-rose-700 text-white"
-                      : "bg-[#FFC20E] hover:bg-amber-400 text-black"
-                  }`}
-                >
-                  <span>
-                    {isSharingGps
-                      ? "Stop Sharing GPS"
-                      : "Share Live GPS (Live Location Share කර ගමන ආරම්භ කරන්න)"}
-                  </span>
-                </button>
-              </div>
-
-              {/* 4. Delivery Conclude Button */}
+              {/* 3. Delivery Conclude Button */}
               <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs">
                 <div>
                   <span className="font-bold text-[var(--ink)] block">Conclude Cargo Delivery</span>
@@ -1124,78 +975,6 @@ export default function EmployeePortal({ locale }: EmployeePortalProps) {
                 >
                   <span>Mark Goods Delivered (බඩු බා අවසන්)</span>
                 </button>
-              </div>
-
-              {/* 5. Empty Return Journey (ආපසු හිස්ව එන ගමන ට්‍රැක් කිරීම) */}
-              <div className="p-5 rounded-xl bg-purple-50/80 border-2 border-purple-300 text-purple-950 flex flex-col gap-4 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-purple-200">
-                  <div className="flex items-center gap-2">
-                    <div>
-                      <h4 className="font-bold text-sm text-purple-950">
-                        Empty Return Journey · ආපසු හිස්ව පැමිණීම (Empty Lorry Tracking)
-                      </h4>
-                      <p className="text-xs text-purple-800">
-                        When returning empty after cargo delivery, mark Empty Return so customers can view and book your lorry on the Find Empty Lorry map.
-                      </p>
-                    </div>
-                  </div>
-
-                  <span className={`px-2.5 py-0.5 rounded-full font-bold text-xs ${
-                    emptyReturnActive
-                      ? "bg-purple-700 text-white"
-                      : "bg-purple-200 text-purple-900"
-                  }`}>
-                    {emptyReturnActive ? "Empty Return In Transit" : "Return Idle"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-purple-900 mb-1">
-                      Return Destination (ආපසු එන නගරය)
-                    </label>
-                    <PlaceInput
-                      aria-label="Return destination"
-                      value={emptyReturnDestination}
-                      onChange={setEmptyReturnDestination}
-                      locale={locale}
-                      className="w-full px-3 py-2 rounded-xl border border-purple-300 bg-white text-xs font-semibold text-purple-950 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-purple-900 mb-1">
-                      Empty Return Distance (ආපසු එන KM ගණන)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={emptyReturnKm}
-                      onChange={(e) => setEmptyReturnKm(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl border border-purple-300 bg-white font-mono text-xs font-bold text-purple-950 focus:outline-none"
-                      placeholder="e.g. 85"
-                    />
-                  </div>
-
-                  <div className="flex items-end">
-                    <button
-                      type="button"
-                      disabled={actionLoadingId === "empty_return"}
-                      onClick={handleToggleEmptyReturn}
-                      className={`w-full py-2.5 rounded-xl font-bold text-xs cursor-pointer transition-all flex items-center justify-center gap-1.5 ${
-                        emptyReturnActive
-                          ? "bg-purple-800 hover:bg-purple-900 text-white"
-                          : "bg-purple-600 hover:bg-purple-700 text-white"
-                      }`}
-                    >
-                      <span>
-                        {emptyReturnActive
-                          ? "Conclude Empty Return"
-                          : "Start Empty Return (ආපසු හිස්ව පැමිණීම)"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
               </div>
             </div>
           )}

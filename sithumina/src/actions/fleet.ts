@@ -42,10 +42,6 @@ export async function updateLorryStatusAction(
         await setDoc(doc(db, "lorries", cleanId), payload, { merge: true });
         firestoreOk = true;
       }
-      if (liveKey && !liveKey.includes("/")) {
-        await setDoc(doc(db, "lorries_live", liveKey), payload, { merge: true });
-        firestoreOk = true;
-      }
     } catch {}
 
     if (!updatedLocal && !firestoreOk) {
@@ -55,7 +51,6 @@ export async function updateLorryStatusAction(
 
     try {
       revalidatePath("/");
-      revalidatePath("/find-empty-lorry");
       revalidatePath("/manage");
     } catch {
       // Ignored
@@ -137,9 +132,6 @@ export async function updateLorryLocationAction(
         : { updatedAt: Date.now() };
       if (updated.id && !updated.id.includes("/")) {
         await setDoc(doc(db, "lorries", updated.id), fsPayload, { merge: true });
-      }
-      if (liveKey && !liveKey.includes("/")) {
-        await setDoc(doc(db, "lorries_live", liveKey), fsPayload, { merge: true });
       }
     } catch {}
     forgetLiveLorries();

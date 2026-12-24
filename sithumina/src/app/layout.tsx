@@ -20,21 +20,19 @@ const notoSinhala = Noto_Sans_Sinhala({
 });
 
 export const metadata: Metadata = {
-  title: "Sithumina Transport – Sri Lanka Live Lorry Tracking & Logistics",
+  title: "Sithumina Transport – Sri Lanka Lorry Transport & Logistics",
   description:
-    "Track every Sithumina lorry live on the map of Sri Lanka. Find empty lorries near you or book an individual vehicle for your cargo load.",
+    "Reliable island-wide goods transport and lorry booking across Sri Lanka.",
   keywords: [
     "Sithumina Transport",
     "Sri Lanka lorry transport",
-    "live lorry tracking",
-    "empty lorries",
     "book lorry Sri Lanka",
     "logistics Sri Lanka",
   ],
   authors: [{ name: "Sithumina Transport" }],
   openGraph: {
-    title: "Sithumina Transport – Sri Lanka Live Lorry Tracking",
-    description: "Track lorries live island-wide, find empty lorries and book transport.",
+    title: "Sithumina Transport – Sri Lanka Lorry Transport & Logistics",
+    description: "Reliable island-wide goods transport and lorry booking across Sri Lanka.",
     type: "website",
     locale: "si_LK",
   },

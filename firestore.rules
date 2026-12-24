@@ -44,31 +44,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // A driver may broadcast only documents carrying their own Driver ID
-    function driverBroadcast() {
-      return isDriver()
-        && request.resource.data.get('driverId', '') == driverId()
-        // An unassigned record (empty ID) may be taken over by its new driver
-        && (resource == null || resource.data.get('driverId', '') in ['', driverId()]);
-    }
     match /lorries/{id} {
       allow read: if isAdmin() || ownVehicle();
-      allow create, update: if isAdmin() || driverBroadcast();
-      allow delete: if isAdmin();
-    }
-    match /lorries_live/{id} {
-      allow read: if isAdmin() || ownVehicle();
-      allow create, update: if isAdmin() || driverBroadcast();
-      allow delete: if isAdmin() || (isDriver() && resource.data.get('driverId', '') == driverId());
+      allow write: if isAdmin();
     }
 
     // ----------------------------------------------------------------- Drivers
     match /drivers/{id} {
       allow read: if isAdmin() || isSelf(id);
-      allow create, delete: if isAdmin();
-      // Identity and vehicle can be changed only by the office
-      allow update: if isAdmin()
-        || (isSelf(id) && changesOnly(['expoPushToken', 'pushUpdatedAt', 'lorryId', 'updatedAt']));
+      allow create, update, delete: if isAdmin();
     }
 
     // ---------------------------------------------------------------- Bookings

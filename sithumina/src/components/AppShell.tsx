@@ -15,7 +15,6 @@ interface AppShellProps {
 }
 
 const SECTION_TITLES: Record<string, { en: string; si: string }> = {
-  "/find-empty-lorry": { en: "Find Empty Lorry", si: "හිස් ලොරි සොයන්න" },
   "/book-vehicle": { en: "Book Individual Vehicle", si: "වාහන වෙන්කරන්න" },
   "/register-vehicle": { en: "Register Vehicle", si: "වාහන ලියාපදිංචිය" },
   "/contact": { en: "Contact Details", si: "සම්බන්ධතා විස්තර" },
@@ -89,11 +88,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
       {/* Mobile Sticky Small Back Button Bar (<1024px) */}
       {(isSubpage || isScrolled) && (
-        <div className="lg:hidden sticky top-[54px] sm:top-[58px] z-30 bg-[#FFFFFF]/95 backdrop-blur-md border-b border-[#E7E2D0] px-3 py-1.5 flex items-center justify-between text-xs shadow-xs select-none animate-in fade-in duration-150">
+        <div className="lg:hidden sticky top-[50px] sm:top-[54px] z-30 bg-[#FAF8F2]/92 backdrop-blur-md border-b border-[#EAE4D3] px-3 py-1.5 flex items-center justify-between text-xs shadow-xs select-none animate-in fade-in duration-150">
           <button
             type="button"
             onClick={handleBack}
-            className="flex items-center gap-1.5 text-[#26231B] font-extrabold py-1 px-2.5 rounded-lg bg-[#FFC20E] hover:bg-[#e6ad00] active:scale-95 transition-all border border-[#D9A300] shadow-2xs cursor-pointer"
+            className="flex items-center gap-1.5 text-[#26231B] font-extrabold py-1 px-3 rounded-full bg-[#FFC20E] hover:bg-[#e6ad00] active:scale-95 transition-all border border-[#D9A300]/70 shadow-2xs cursor-pointer"
             aria-label={isSubpage ? "Go Back" : "Back to Top"}
           >
             <svg

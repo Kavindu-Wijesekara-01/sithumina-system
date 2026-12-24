@@ -25,16 +25,6 @@ export const NAV_ITEMS: NavItemConfig[] = [
     ),
   },
   {
-    key: "find",
-    href: "/find-empty-lorry",
-    iconPath: (
-      <>
-        <circle cx="11" cy="11" r="7" />
-        <path d="M21 21l-5-5" />
-      </>
-    ),
-  },
-  {
     key: "book",
     href: "/book-vehicle",
     iconPath: (

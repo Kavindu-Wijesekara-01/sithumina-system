@@ -21,6 +21,12 @@ import type { TripDirection } from "@/lib/trip-direction";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import { findNearestSriLankanCity, getDistanceFromLatLonInKm } from "@/lib/geo-utils";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
+import {
+  getLorryBaseCity,
+  getVehicleImages,
+  ModernVehicleCard,
+  PLACEHOLDER_VEHICLE_IMAGE,
+} from "@/components/ModernVehicleCard";
 
 function resolveCityCoords(cityName?: string): [number, number] | null {
   if (!cityName) return null;
@@ -33,308 +39,7 @@ function resolveCityCoords(cityName?: string): [number, number] | null {
   return null;
 }
 
-function getLorryBaseCity(lorry: Lorry): string {
-  const isOutside = (lorry as any).isOutsideLorry || (lorry as any).ownershipType === "outside";
-  if (isOutside) {
-    return (lorry as any).baseCity || (lorry as any).baseLocation || lorry.route || "Registered Base";
-  }
-  return "Kiribathgoda";
-}
-
 type ViewState = "fleet" | "detail" | "booking-form" | "booking-success" | "track";
-
-const PLACEHOLDER_VEHICLE_IMAGE =
-  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 250' fill='%23F4F2EA'><rect width='400' height='250' fill='%23F4F2EA'/><circle cx='200' cy='125' r='40' fill='%23E5E0D0'/><text x='50%' y='68%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='13' fill='%238C877A'>Verified Fleet Lorry</text></svg>";
-
-function getVehicleImages(lorry: Lorry): string[] {
-  const list: string[] = [];
-  if (Array.isArray((lorry as any).images) && (lorry as any).images.length > 0) {
-    list.push(
-      ...(lorry as any).images.filter(
-        (img: string) => img && typeof img === "string" && !img.startsWith("/img")
-      )
-    );
-  } else if (
-    (lorry as any).imageUrl &&
-    typeof (lorry as any).imageUrl === "string" &&
-    !(lorry as any).imageUrl.startsWith("/img")
-  ) {
-    list.push((lorry as any).imageUrl);
-  }
-  return list;
-}
-
-interface FleetVehicleCardProps {
-  lorry: Lorry;
-  locale: string;
-  distanceKm?: number | null;
-  priority?: boolean;
-  onSelect: (lorry: Lorry) => void;
-  onBook: (lorry: Lorry) => void;
-}
-
-function FleetVehicleCard({
-  lorry,
-  locale,
-  distanceKm,
-  priority = false,
-  onSelect,
-  onBook,
-}: FleetVehicleCardProps) {
-  const images = getVehicleImages(lorry);
-  const [activeIdx, setActiveIdx] = useState(0);
-
-  const preloadAll = () => {
-    if (typeof window === "undefined") return;
-    images.slice(1).forEach((src) => {
-      if (!src || src === PLACEHOLDER_VEHICLE_IMAGE) return;
-      const img = new window.Image();
-      img.decoding = "async";
-      img.src = src;
-    });
-  };
-
-  const currentIdx = images.length > 0 ? activeIdx % images.length : 0;
-  const currentImg = images[currentIdx] || PLACEHOLDER_VEHICLE_IMAGE;
-
-  const baseCity = getLorryBaseCity(lorry);
-  const isAvailable = (lorry as any).isAvailable !== false;
-
-  const handlePrev = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (images.length <= 1) return;
-    setActiveIdx((prev) => (prev > 0 ? prev - 1 : images.length - 1));
-  };
-
-  const handleNext = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (images.length <= 1) return;
-    setActiveIdx((prev) => (prev < images.length - 1 ? prev + 1 : 0));
-  };
-
-  return (
-    <div
-      onMouseEnter={preloadAll}
-      className={`rounded-2xl bg-[var(--card)] border transition-all shadow-xs flex flex-col justify-between overflow-hidden group ${
-        isAvailable ? "border-[var(--line)] hover:border-[#FFC20E]" : "border-neutral-300 opacity-80"
-      }`}
-    >
-      <div className="flex flex-col">
-        {/* Interactive Image Container with Direct On-Card Photo Switching (Zero outer padding) */}
-        <div
-          onClick={() => onSelect(lorry)}
-          className="relative aspect-[16/10] overflow-hidden bg-[var(--bg)] border-b border-[var(--line)] cursor-pointer select-none group/img"
-          title={
-            locale === "en"
-              ? "Click to view full photo gallery and specifications"
-              : "ඡායාරූප එකතුව සහ සම්පූර්ණ විස්තර බැලීමට ඔබන්න"
-          }
-        >
-          <img
-            src={currentImg}
-            alt={`${lorry.plate} - Photo ${currentIdx + 1}`}
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={priority ? "high" : "auto"}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover/img:scale-105"
-            onError={(e) => {
-              (e.target as HTMLImageElement).src = PLACEHOLDER_VEHICLE_IMAGE;
-            }}
-          />
-
-          {/* Vehicle Plate Badge */}
-          <div className="absolute top-2 left-2 flex items-center gap-1.5 z-10 flex-wrap">
-            <span className="px-2 py-0.5 rounded-md bg-black/85 text-white font-mono text-[11px] font-black backdrop-blur-xs shadow-xs">
-              {lorry.plate}
-            </span>
-          </div>
-
-          {/* Photo Counter Pill (e.g. 1/3 Photos) */}
-          <div className="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-bold z-10 backdrop-blur-xs flex items-center gap-1 shadow-xs">
-            <svg
-              width="11"
-              height="11"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <polyline points="21 15 16 10 5 21" />
-            </svg>
-            <span>
-              {images.length > 1
-                ? `${currentIdx + 1}/${images.length}`
-                : images.length === 1
-                ? "1 Photo"
-                : "Verified"}
-            </span>
-          </div>
-
-          {/* Previous / Next Arrow Controls for Multiple Photos */}
-          {images.length > 1 && (
-            <>
-              <button
-                type="button"
-                aria-label={locale === "en" ? "Previous photo" : "පෙර ඡායාරූපය"}
-                onClick={handlePrev}
-                className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/65 hover:bg-black/90 active:scale-90 text-white flex items-center justify-center transition-all backdrop-blur-xs shadow-md z-20 cursor-pointer border border-white/20"
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="15 18 9 12 15 6" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                aria-label={locale === "en" ? "Next photo" : "ඊළඟ ඡායාරූපය"}
-                onClick={handleNext}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/65 hover:bg-black/90 active:scale-90 text-white flex items-center justify-center transition-all backdrop-blur-xs shadow-md z-20 cursor-pointer border border-white/20"
-              >
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-
-              {/* Indicator Dots at bottom-center of the photo */}
-              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-xs z-20 shadow-xs">
-                {images.map((_, dotIdx) => (
-                  <button
-                    key={dotIdx}
-                    type="button"
-                    aria-label={`Switch to photo ${dotIdx + 1}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setActiveIdx(dotIdx);
-                    }}
-                    className={`transition-all rounded-full cursor-pointer border-0 p-0 ${
-                      currentIdx === dotIdx
-                        ? "w-4 h-1.5 bg-[#FFC20E]"
-                        : "w-1.5 h-1.5 bg-white/60 hover:bg-white"
-                    }`}
-                  />
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="p-3.5 pb-2.5 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-[var(--ink)] truncate">
-              {lorry.vehicleType || "Lorry Fleet"}
-            </h3>
-            <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-[var(--y3)] text-[#5B4300] border border-[var(--y2)] shrink-0">
-              {lorry.plate}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--mut)]">
-            {lorry.capacity && (
-              <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
-                <span className="text-[10px] text-[var(--mut)] font-normal">
-                  {locale === "en" ? "Size:" : "ප්‍රමාණය:"}
-                </span>
-                {lorry.capacity}
-              </span>
-            )}
-            {lorry.maxWeight && (
-              <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink)]">
-                <span className="text-[10px] text-[var(--mut)] font-normal">
-                  {locale === "en" ? "Max:" : "උපරිම බර:"}
-                </span>
-                {lorry.maxWeight}
-              </span>
-            )}
-          </div>
-
-          {/* Base Location & Distance */}
-          <div className="flex items-center justify-between gap-1 text-[11px] pt-1.5 border-t border-[var(--line)]">
-            <span className="text-[var(--mut)] flex items-center gap-1 truncate">
-              <span className="font-normal">{locale === "en" ? "Base:" : "මූලස්ථානය:"}</span>
-              <strong className="text-[var(--ink)] font-bold">{baseCity}</strong>
-            </span>
-            {typeof distanceKm === "number" ? (
-              <span className="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] shrink-0">
-                ~{Math.round(distanceKm)} km
-              </span>
-            ) : null}
-          </div>
-
-          {/* Driver & Availability status */}
-          <div className="flex items-center justify-between text-[11px] pt-0.5">
-            {lorry.driverName ? (
-              <span className="text-[var(--mut)] text-[11px] truncate">
-                {locale === "en" ? "Driver: " : "රියදුරු: "}<strong className="text-[var(--ink)] font-semibold">{lorry.driverName}</strong>
-              </span>
-            ) : <span />}
-
-            {isAvailable ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-bold text-[10px] shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                {locale === "en" ? "Available" : "සේවයට සූදානම්"}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-rose-600 font-bold text-[10px] shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                {locale === "en" ? "Unavailable" : "දැනට සේවයේ නැත"}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 p-3.5 pt-0">
-        <button
-          type="button"
-          onClick={() => onSelect(lorry)}
-          className="flex-1 py-2 rounded-xl bg-[var(--bg)] border border-[var(--line)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--y3)] transition-all cursor-pointer"
-        >
-          {locale === "en" ? "Specs" : "විස්තර"}
-        </button>
-        {isAvailable ? (
-          <button
-            type="button"
-            onClick={() => onBook(lorry)}
-            className="flex-1 py-2 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-black border-0 cursor-pointer hover:opacity-90 transition-all shadow-xs"
-          >
-            {locale === "en" ? "Book Vehicle" : "වෙන්කරන්න"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="flex-1 py-2 rounded-xl bg-neutral-200 text-neutral-500 text-xs font-bold border-0 cursor-not-allowed opacity-75"
-            title={locale === "en" ? "This lorry is currently set to unavailable by owner" : "මෙම ලොරිය දැනට සේවයේ නොමැත"}
-          >
-            {locale === "en" ? "Unavailable" : "සේවයේ නැත"}
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
 
 function BookVehicleContent() {
   const { locale } = useLanguage();
@@ -343,6 +48,7 @@ function BookVehicleContent() {
 
   const queryPlate = searchParams.get("plate");
   const queryLorryId = searchParams.get("lorryId");
+  const queryMode = searchParams.get("mode");
 
   const [view, setView] = useState<ViewState>("fleet");
 
@@ -519,10 +225,11 @@ function BookVehicleContent() {
       );
       if (match) {
         setSelectedVehicle(match);
-        setView("booking-form");
+        setActivePhotoIdx(0);
+        setView(queryMode === "detail" ? "detail" : "booking-form");
       }
     }
-  }, [fleet, queryPlate, queryLorryId]);
+  }, [fleet, queryPlate, queryLorryId, queryMode]);
 
   // Customer Live Location (GPS) capture
   const handleCaptureLiveLocation = () => {
@@ -745,7 +452,7 @@ function BookVehicleContent() {
   };
 
   return (
-    <main className="p-4 lg:p-[24px_32px] flex flex-col gap-6 max-w-4xl mx-auto w-full select-none">
+    <main className="p-3 sm:p-4 lg:p-[24px_32px] flex flex-col gap-5 sm:gap-6 max-w-6xl mx-auto w-full select-none">
       {/* Top Navigation Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-4">
         <div>
@@ -937,14 +644,14 @@ function BookVehicleContent() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5 pt-1">
               {filteredAndSortedFleet.map(({ lorry, dist }, idx) => (
-                <FleetVehicleCard
+                <ModernVehicleCard
                   key={lorry.id}
                   lorry={lorry}
                   locale={locale}
                   distanceKm={dist}
-                  priority={idx < 3}
+                  priority={idx < 4}
                   onSelect={handleSelectVehicle}
                   onBook={handleStartBookingWithVehicle}
                 />

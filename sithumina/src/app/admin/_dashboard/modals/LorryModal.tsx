@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import type { Admin } from "../state/useAdminDashboard";
+import { removeLightBackgroundFromDataUrl } from "@/lib/image-compress";
 
 export default function LorryModal({ admin }: { admin: Admin }) {
   const {
@@ -14,6 +16,22 @@ export default function LorryModal({ admin }: { admin: Admin }) {
     setShowLorryModal,
     showLorryModal,
   } = admin;
+  const [removingBgIdx, setRemovingBgIdx] = useState<number | null>(null);
+
+  const handleStripBackground = async (idx: number) => {
+    const targetImg = lorryForm.images[idx];
+    if (!targetImg) return;
+    setRemovingBgIdx(idx);
+    try {
+      const cutout = await removeLightBackgroundFromDataUrl(targetImg);
+      setLorryForm((p) => ({
+        ...p,
+        images: p.images.map((item, i) => (i === idx ? cutout : item)),
+      }));
+    } finally {
+      setRemovingBgIdx(null);
+    }
+  };
 
   return (
     <>
@@ -97,7 +115,7 @@ export default function LorryModal({ admin }: { admin: Admin }) {
               {/* Photos Upload Section (3 photos) */}
               <div>
                 <label className="block text-xs font-bold text-[#111827] mb-1">
-                  Upload Lorry Photos (Up to 3 Photos)
+                  Upload Lorry Photos (Up to 3 Photos · Transparent PNG supported)
                 </label>
                 <input
                   type="file"
@@ -109,8 +127,17 @@ export default function LorryModal({ admin }: { admin: Admin }) {
                 {lorryForm.images.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mt-2">
                     {lorryForm.images.map((img, idx) => (
-                      <div key={idx} className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[#E5E7EB]">
-                        <img src={img} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                      <div key={idx} className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[#E5E7EB] bg-[#F8F7F2]">
+                        <img src={img} alt={`Preview ${idx + 1}`} className="w-full h-full object-contain p-0.5" />
+                        <button
+                          type="button"
+                          onClick={() => handleStripBackground(idx)}
+                          disabled={removingBgIdx === idx}
+                          title="Remove white/light studio background"
+                          className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-black/75 hover:bg-black text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {removingBgIdx === idx ? "..." : "Remove BG"}
+                        </button>
                         <button
                           type="button"
                           onClick={() => setLorryForm((p) => ({ ...p, images: p.images.filter((_, i) => i !== idx) }))}

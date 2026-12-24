@@ -43,7 +43,6 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
     setQuoteInputs,
     showToast,
     toggleDashboardBookingCard,
-    handleRingDriver,
     openAssignModal,
     updateBooking,
     updateScheduleDraft,
@@ -237,33 +236,16 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {isAwaitingStart(b) && (
-                <>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAssignModal(b);
-                    }}
-                    className="px-3 py-1.5 rounded-lg border border-blue-300 bg-white hover:bg-blue-100 text-blue-950 font-bold cursor-pointer text-xs"
-                  >
-                    Change rider / lorry
-                  </button>
-                  <button
-                    type="button"
-                    disabled={actionLoading === b.id || !(b.assignedDriverId || b.assignedDriverName) || !b.assignedPlate}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleRingDriver(b);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-gray-950 font-bold cursor-pointer text-xs disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
-                    </svg>
-                    <span>{b.driverTripStatus === "pending_acceptance" ? "Ring Again" : "Ring Driver"}</span>
-                  </button>
-                </>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openAssignModal(b);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-blue-300 bg-white hover:bg-blue-100 text-blue-950 font-bold cursor-pointer text-xs"
+                >
+                  Change rider / lorry
+                </button>
               )}
               {isAwaitingStart(b) && <button
                 type="button"

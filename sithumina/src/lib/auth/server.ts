@@ -9,7 +9,6 @@ import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { adminAuth } from "@/lib/firebase-admin";
 import { collection, db, doc, getDoc, getDocs, query, where } from "@/lib/fs-server";
-import { canDriverOperateVehicle } from "@/lib/vehicle-live";
 import type { Role } from "./identity";
 
 export const SESSION_COOKIE = "__session";
@@ -115,8 +114,7 @@ export async function driverOwnsVehicle(session: Session, vehicle: string): Prom
   const driver = (await getDoc(doc(db, "drivers", session.driverId))).data();
   if (driver && [driver.plate, driver.lorryId, session.driverId].some((own) => vehicleKey(own) === key)) return true;
   if ((await vehiclesOnOpenJobs(session.driverId)).has(key)) return true;
-  const check = await canDriverOperateVehicle(session.driverId, vehicle);
-  return check.allowed;
+  return false;
 }
 
 /**

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sithumina Admin setup</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<style>
+  body { font-family: Segoe UI, system-ui, sans-serif; background: #f7f5ee; color: #26231b; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+  main { background: #fff; border: 1px solid #e7e2d0; border-radius: 16px; padding: 32px; width: 460px; }
+  h1 { font-size: 20px; margin: 0 0 8px; }
+  p { font-size: 14px; line-height: 1.5; color: #4b4638; margin: 8px 0; }
+  button { font-size: 14px; font-weight: 600; border-radius: 10px; padding: 10px 18px; cursor: pointer; border: 1px solid #26231b; background: #fff; }
+  button.primary { background: #ffc20e; border-color: #ffc20e; }
+  .row { display: flex; gap: 10px; margin-top: 18px; }
+  #error { color: #b42318; font-size: 13px; min-height: 18px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect to the Sithumina database</h1>
+  <p>Choose the Firebase service account key file (a .json file) from the Firebase console. It is kept encrypted on this computer only and is never sent anywhere except to Firebase.</p>
+  <div class="row">
+    <button class="primary" id="choose">Choose key file</button>
+    <button id="quit">Quit</button>
+  </div>
+  <div id="error" role="alert"></div>
+</main>
+<script>
+  document.getElementById("choose").onclick = async () => {
+    const result = await window.setup.chooseKey();
+    document.getElementById("error").textContent = result && result.error ? result.error : "";
+  };
+  document.getElementById("quit").onclick = () => window.setup.quit();
+</script>
+</body>
+</html>

@@ -12,7 +12,6 @@ interface QuickLinkItem {
 const QUICK_LINKS: QuickLinkItem[] = [
   { key: "home", href: "/" },
   { key: "about", href: "/about" },
-  { key: "find", href: "/find-empty-lorry" },
   { key: "book", href: "/book-vehicle" },
   { key: "reg", href: "/register-vehicle" },
   { key: "qa", href: "/faq" },

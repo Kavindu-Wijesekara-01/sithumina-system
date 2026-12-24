@@ -1,0 +1,31 @@
+{
+  "name": "sithumina-admin-desktop",
+  "version": "1.0.0",
+  "description": "Sithumina Transport Admin, as a Windows desktop app",
+  "private": true,
+  "main": "main.cjs",
+  "author": "Sithumina Transport",
+  "scripts": {
+    "build:app": "node scripts/build-app.mjs",
+    "start": "electron .",
+    "pack": "npm run build:app && electron-builder --win --dir",
+    "dist": "npm run build:app && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "lk.sithuminatransport.admin",
+    "productName": "Sithumina Admin",
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "setup.html", "package.json"],
+    "extraResources": [{ "from": "server", "to": "server", "filter": ["**/*", ".next/**"] }],
+    "afterPack": "scripts/after-pack.cjs",
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "signAndEditExecutable": false
+    },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "perMachine": false }
+  }
+}

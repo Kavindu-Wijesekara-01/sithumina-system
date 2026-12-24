@@ -112,6 +112,14 @@ select:focus-visible {
   background: var(--mut);
 }
 
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Leaflet Custom Styling to seamlessly blend with brand */
 .leaflet-container {
   width: 100%;

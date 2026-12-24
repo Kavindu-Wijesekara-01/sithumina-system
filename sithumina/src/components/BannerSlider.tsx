@@ -106,7 +106,7 @@ export const BannerSlider: React.FC<BannerSliderProps> = ({
         onTouchEnd={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
         onBlur={() => setIsPaused(false)}
-        className="group relative w-full aspect-[3200/1312] lg:aspect-[1024/168] rounded-[14px] lg:rounded-[18px] overflow-hidden flex-none select-none shadow-sm border border-[#E7E2D0] bg-[#0c2444] transition-all"
+        className="group relative w-full aspect-[3200/1312] lg:aspect-[1024/168] rounded-[18px] lg:rounded-[22px] overflow-hidden flex-none select-none shadow-[0_10px_28px_-10px_rgba(38,35,27,0.18)] border border-[#EAE4D3] bg-[#0c2444] transition-all"
       >
         {activeBanners.map((banner, index) => {
           const isActive = index === currentSlide;

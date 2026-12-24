@@ -92,10 +92,9 @@ export async function removeFleetVehicle(identifier: string): Promise<void> {
   const raw = String(identifier || "").trim();
   const plate = raw.replace(/^lorry-/i, "").toUpperCase();
   if (!plateKey(plate)) throw new FleetError("Vehicle number is required.");
-  const [registry, mirrors, live, owner, drivers] = await Promise.all([
+  const [registry, mirrors, owner, drivers] = await Promise.all([
     findVehicleDocs("lorries_registry", plate),
     findVehicleDocs("lorries", plate),
-    findVehicleDocs("lorries_live", plate),
     findOutsideOwnerByPlate(plate),
     getDocs(collection(db, "drivers")),
   ]);
@@ -103,7 +102,7 @@ export async function removeFleetVehicle(identifier: string): Promise<void> {
     throw new FleetError("Outside vehicles are managed under Outside Employees.");
   }
   const batch = writeBatch(db);
-  for (const v of [...registry, ...mirrors, ...live]) batch.delete(v.ref);
+  for (const v of [...registry, ...mirrors]) batch.delete(v.ref);
   for (const d of drivers.docs) {
     if (plateKey(d.data().plate) === plateKey(plate)) {
       batch.set(doc(db, "drivers", d.id), { plate: "", updatedAt: Date.now() }, { merge: true });

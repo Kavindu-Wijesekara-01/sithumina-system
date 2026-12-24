@@ -1,6 +1,5 @@
 "use client";
 
-import DeclineAlerts from "@/components/admin/DeclineAlerts";
 import RevenuePanel from "@/components/admin/RevenuePanel";
 import type { Admin } from "../state/useAdminDashboard";
 import TripBookingsSection from "../sections/TripBookingsSection";
@@ -93,7 +92,6 @@ export default function ContentView({ admin }: { admin: Admin }) {
           {/* ========================================================= */}
           {/* TAB 1: DASHBOARD OVERVIEW                                 */}
           {/* ========================================================= */}
-          <DeclineAlerts bookings={bookings} onReassign={(b) => openAssignModal(b)} />
           <OverviewSection admin={admin} />
           {/* ========================================================= */}
           {/* TAB: ALL BOOKINGS (ONGOING, PENDING PAYMENT & COMPLETED)  */}
