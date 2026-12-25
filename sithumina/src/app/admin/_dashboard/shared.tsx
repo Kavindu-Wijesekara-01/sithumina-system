@@ -25,6 +25,7 @@ export type NavSection =
  | "topup_slips"
  | "contact_submissions"
  | "fleet"
+ | "maintenance"
  | "riders"
  | "settings";
 export interface CustomerMetric {

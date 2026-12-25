@@ -125,6 +125,7 @@ service cloud.firestore {
 
     // ------------------------------------------------------------- Office only
     match /vehicle_registrations/{id} { allow read, write: if isAdmin(); }
+    match /vehicle_maintenance/{id}   { allow read, write: if isAdmin(); }
     match /inquiries/{id}             { allow read, write: if isAdmin(); }
     match /users/{id}                 { allow read, write: if isAdmin(); }
     // Audit records are permanent

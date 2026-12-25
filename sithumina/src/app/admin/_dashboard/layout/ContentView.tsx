@@ -7,6 +7,7 @@ import ComplaintsSection from "../sections/ComplaintsSection";
 import InquiriesSection from "../sections/InquiriesSection";
 import CustomersSection from "../sections/CustomersSection";
 import FleetSection from "../sections/FleetSection";
+import VehicleMaintenanceSection from "../sections/VehicleMaintenanceSection";
 import IndividualBookingsSection from "../sections/IndividualBookingsSection";
 import OnlineBookingsSection from "../sections/OnlineBookingsSection";
 import ExternalOwnersSection from "../sections/ExternalOwnersSection";
@@ -115,6 +116,10 @@ export default function ContentView({ admin }: { admin: Admin }) {
           {/* TAB 4: FLEET LORRIES MANAGEMENT (Add Lorry)               */}
           {/* ========================================================= */}
           <FleetSection admin={admin} />
+          {/* ========================================================= */}
+          {/* TAB: VEHICLE MAINTENANCE & SPARE PARTS                    */}
+          {/* ========================================================= */}
+          <VehicleMaintenanceSection admin={admin} />
           {/* ========================================================= */}
           {/* TAB 5: RIDERS & DRIVERS REGISTRY                          */}
           {/* ========================================================= */}

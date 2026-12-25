@@ -124,7 +124,20 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 
 ---
 
-## 7. Data-Model Fields Added for ERP
+## 7. Vehicle Maintenance & Spare Parts Management (ERP Module)
+
+- Supports all company fleet vehicles (16+ lorries) individually in `VehicleMaintenanceSection.tsx`.
+- Replaces manual paper maintenance books by logging Date, Vehicle Plate, Part/Service Type (Full Service, Brake Drums, Oil Change, Tires, Clutch Plate, Battery, etc., plus custom part entry), Meter Reading (KM), optional Cost, Garage, and Notes.
+- **Firestore Sync:** Persisted in the `vehicle_maintenance` collection (`sithumina/src/actions/maintenance.ts` + real-time `onSnapshot`).
+- **Auto Kilometer Calculation & Fault Alerts (`sithumina/src/lib/maintenance.ts`):**
+  - Automatically calculates `distanceRunKm = currentMeterReading - previousMeterReading` for the same Vehicle + Part Type.
+  - Compares each new replacement interval against the previous interval and historical average.
+  - Flags a **Low Mileage / Fault Alert** (red warning) whenever a part lasts < 65% of its previous or average lifespan (e.g., 100 km -> 200 km -> 40 km), highlighting possible vehicle misuse or mechanical issues.
+- **Visualization & Print:** Displays a zero-dependency SVG **Bar Chart** (`src/components/admin/BarChart.tsx`) with an average KM reference line, color-coded bars, detailed history table, and Print support.
+
+---
+
+## 8. Data-Model Fields Added for ERP
 
 On `StoredBooking` (`sithumina/src/lib/server-store.ts`):
 - `estimatedHours?: number` — Planned/agreed trip hours
