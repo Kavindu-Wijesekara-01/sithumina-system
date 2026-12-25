@@ -61,11 +61,10 @@ const pin = (k, s = 1) => {
   return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="13" ry="5" fill="#26231B" opacity=".3"/><path d="M0 0C-8-16-21-25-21-41a21 21 0 1 1 42 0C21-25 8-16 0 0Z" fill="url(#pin)"/><circle cy="-41" r="9" fill="#fff"/></g>`;
 };
 const depth = Array.from({ length: 16 }, (_, i) => `<path d="${land}" transform="translate(0 ${16 - i})" fill="${i ? "#D99A00" : "#B87F00"}"/>`).join("");
-const isl = `<svg xmlns="http://www.w3.org/2000/svg" width="730" height="800" viewBox="0 0 730 800">
+const isl = `<svg xmlns="http://www.w3.org/2000/svg" width="700" height="800" viewBox="0 0 700 800">
 <defs>
  <linearGradient id="top" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#FFDB5C"/><stop offset="1" stop-color="#FFC20E"/></linearGradient>
  <linearGradient id="pin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EE3A32"/><stop offset="1" stop-color="#B51313"/></linearGradient>
- <linearGradient id="pole"><stop offset="0" stop-color="#57534A"/><stop offset=".4" stop-color="#8C877B"/><stop offset="1" stop-color="#2B2820"/></linearGradient>
  <filter id="s" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#26231B" flood-opacity=".3"/></filter>
  <filter id="b" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="9"/></filter>
 </defs>
@@ -74,16 +73,13 @@ ${route("colombo", "anu", -0.1)}${route("anu", "jaffna", 0.12)}${route("anu", "t
 ${pin("jaffna")}${pin("trinco")}${pin("anu", 0.8)}${pin("kandy", 0.8)}${pin("batti")}${pin("colombo", 1.15)}${pin("galle")}${pin("hamb", 0.8)}
 <image href="${lorry}" x="6" y="318" width="190" height="131"/>
 <image href="${freezer}" x="206" y="508" width="196" height="135"/>
-<g transform="translate(372 214)">
- <ellipse cx="180" cy="531" rx="100" ry="13" fill="#26231B" opacity=".3" filter="url(#b)"/>
- <rect x="305.500" y="-70" width="9" height="596" rx="4" fill="url(#pole)"/>
- <ellipse cx="310" cy="527" rx="27" ry="7" fill="#1D1B16"/>
- <g transform="translate(310 -52) scale(2.1)"><path d="M0 0C-8-16-21-25-21-41a21 21 0 1 1 42 0C21-25 8-16 0 0Z" fill="url(#pin)"/><circle cy="-41" r="9.500" fill="#fff"/></g>
- <image href="${staff}" width="338" height="561"/>
+<g transform="translate(416 206)">
+ <ellipse cx="162" cy="562" rx="92" ry="13" fill="#26231B" opacity=".32" filter="url(#b)"/>
+ <image href="${staff}" width="250" height="572"/>
 </g></svg>`;
 
 const b = await chromium.launch({ channel: "msedge" });
-for (const [name, svg, w, h] of [["fast-delivery", fast, 1040, 700], ["island-wide", isl, 730, 800]]) {
+for (const [name, svg, w, h] of [["fast-delivery", fast, 1040, 700], ["island-wide", isl, 700, 800]]) {
   const p = await b.newPage({ viewport: { width: w, height: h } });
   await p.setContent(`<style>*{margin:0}svg{display:block}</style>${svg}`);
   await p.waitForTimeout(500);
