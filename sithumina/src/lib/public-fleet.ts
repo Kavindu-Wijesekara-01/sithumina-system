@@ -58,6 +58,19 @@ const photos = (id: string, data: Data) =>
       : image
   );
 
+/**
+ * Vehicles registered under the wrong type. Only the wrong name is replaced, so a
+ * type chosen later in the admin app always shows as it was entered.
+ */
+const TYPE_FIXES: Record<string, { wrong: string; right: string }> = {
+  DAG5750: { wrong: "14.5ft Demountable Box Lorry", right: "Maximo" },
+};
+
+function vehicleTypeOf(plate: string, stored: string): string {
+  const fix = TYPE_FIXES[plateKey(plate).toUpperCase()];
+  return fix && fix.wrong === stored ? fix.right : stored;
+}
+
 function toPublic(id: string, data: Data) {
   const plate = String(data.plate || data.vehiclePlate || data.vehicleNumber || id.replace(/^lorry-/i, ""))
     .trim()
@@ -69,7 +82,7 @@ function toPublic(id: string, data: Data) {
     id: id.startsWith("lorry-") ? id : `lorry-${plateKey(plate).toLowerCase()}`,
     plate,
     route: text(data.route),
-    vehicleType: text(data.vehicleType || data.type),
+    vehicleType: vehicleTypeOf(plate, text(data.vehicleType || data.type)),
     capacity: text(data.capacity || data.availableCapacityKg || data.availableSpace),
     maxWeight: text(data.maxWeight),
     imageUrl: images[0] || "",
@@ -162,7 +175,7 @@ async function readFleetFromFirestore(): Promise<PublicLorry[]> {
   return Array.from(byPlate.values());
 }
 
-const cachedFleetQuery = unstable_cache(readFleetFromFirestore, ["public-fleet-v1"], {
+const cachedFleetQuery = unstable_cache(readFleetFromFirestore, ["public-fleet-v2"], {
   revalidate: 300,
   tags: [FLEET_TAG],
 });

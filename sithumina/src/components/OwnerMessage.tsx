@@ -8,7 +8,7 @@ import { Reveal } from "./Reveal";
 const TEXT = {
   en: {
     title: "A word from our owner",
-    lead: "I started this years ago with a single vehicle. Sithumina is my son's name.",
+    lead: "I started this years ago with a single vehicle. ",
     body: [
       "Today our lorries carry homes, offices, shop goods, chilled food and large loads to every district of Sri Lanka, day and night. The work has grown, but the aim is the same as on the first day: to give every customer a quality service.",
       "Every customer needs something different. So we listen first, send the lorry that suits the load, and let you know the price before you pay. We look after your goods as if they were our own, and we want them to arrive quickly and safely.",
