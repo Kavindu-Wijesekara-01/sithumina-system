@@ -5,7 +5,7 @@ import lettering from "./lettering.json";
 
 const { width, height, strokes } = lettering;
 const LIFT = 90; // how far the brush travels in the air between two strokes
-const WRITE = 6200; // ms to write the words, then to rest, fade and pause before starting again
+const WRITE = 6800; // ms to write the words, then to rest, fade and pause before starting again
 const REST = 2400;
 const FADE = 600;
 const PAUSE = 350;
@@ -68,7 +68,7 @@ export function BrushLettering({ className }: { className?: string }) {
       {strokes.map((stroke, i) => (
         <g key={i}>
           <mask id={`brush-${i}`} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height={height}>
-            <path data-line d={stroke.line} fill="none" stroke="#fff" strokeWidth="56" strokeLinejoin="round" strokeDasharray={`${stroke.length} ${stroke.length + 60}`} />
+            <path data-line d={stroke.line} fill="none" stroke="#fff" strokeWidth="80" strokeLinejoin="round" strokeDasharray={`${stroke.length} ${stroke.length + 60}`} />
           </mask>
           <path data-shape d={stroke.shape} fill="#1D1B16" stroke="#1D1B16" strokeWidth="2" mask={`url(#brush-${i})`} />
         </g>
