@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { Lorry } from "@/lib/mock-lorries";
-import { tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
+import { busFeatures, busSeats, isBus, tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
 import { getCutoutImageForLorry } from "./ModernVehicleCard";
 
 interface HomeVehicleCardProps {
@@ -28,6 +28,8 @@ export function HomeVehicleCard({ lorry, locale, onSelect, onBook }: HomeVehicle
   const isAvailable = lorry.isAvailable !== false;
   const name = vehicleName(lorry.vehicleType || (en ? "Lorry" : "ලොරිය"), lorry.plate);
   const size = tidySize(lorry.capacity);
+  const bus = isBus(lorry);
+  const comforts = busFeatures(lorry, locale).slice(busSeats(lorry) ? 1 : 0);
 
   return (
     <article className="flex min-w-0 flex-1 flex-col gap-3 rounded-[28px] bg-white p-4 shadow-[0_1px_2px_rgba(38,35,27,0.05),0_14px_32px_-18px_rgba(38,35,27,0.25)]">
@@ -60,23 +62,23 @@ export function HomeVehicleCard({ lorry, locale, onSelect, onBook }: HomeVehicle
         <div className="min-w-0 rounded-[18px] bg-[#FFF5D2] px-3 py-2.5">
           <p className="m-0 flex items-center gap-1.5 text-[12px] text-[#6F6A5A]">
             <svg {...ICON}>
-              <path d="M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2" />
+              <path d={bus ? "M7 4v9h9M7 13v3h10v4M7 16v4" : "M6 8h12l1 12H5zM9 8V6a3 3 0 0 1 6 0v2"} />
             </svg>
-            {en ? "Payload" : "ධාරිතාව"}
+            {bus ? (en ? "Comfy seats" : "සුවපහසු ආසන") : en ? "Payload" : "ධාරිතාව"}
           </p>
           <p className="m-0 mt-0.5 truncate text-[16px] font-bold tracking-tight text-[#26231B]" title={lorry.maxWeight}>
-            {tidyWeight(lorry.maxWeight) || "-"}
+            {(bus ? busSeats(lorry) : tidyWeight(lorry.maxWeight)) || "-"}
           </p>
         </div>
         <div className="min-w-0 rounded-[18px] bg-[#FFF5D2] px-3 py-2.5">
           <p className="m-0 flex items-center gap-1.5 text-[12px] text-[#6F6A5A]">
             <svg {...ICON}>
-              <path d="M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10" />
+              <path d={bus ? "M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" : "M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10"} />
             </svg>
-            {en ? "Cargo size" : "ප්‍රමාණය"}
+            {bus ? comforts[0] || "-" : en ? "Cargo size" : "ප්‍රමාණය"}
           </p>
-          <p className="m-0 mt-0.5 truncate text-[15px] font-bold tracking-tight text-[#26231B]" title={lorry.capacity}>
-            {size || "-"}
+          <p className={`m-0 mt-0.5 truncate font-bold tracking-tight text-[#26231B] ${bus ? "text-[13px] leading-[23px]" : "text-[15px]"}`} title={lorry.capacity}>
+            {(bus ? comforts[1] : size) || "-"}
           </p>
         </div>
       </div>

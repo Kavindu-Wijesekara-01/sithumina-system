@@ -123,6 +123,23 @@ function toPublic(id: string, data: Data) {
 
 export type PublicLorry = ReturnType<typeof toPublic>;
 
+/** The company bus. A registry record with the same plate replaces it. */
+const COMPANY_BUS = {
+  plate: "NE-2617",
+  vehicleType: "Toyota Coaster Bus",
+  capacity: "28 seats",
+  description: "28 comfortable seats, full A/C and a smooth sound system.",
+};
+
+function withCompanyBus(fleet: PublicLorry[]): PublicLorry[] {
+  const key = plateKey(COMPANY_BUS.plate);
+  if (fleet.some((lorry) => plateKey(lorry.plate) === key)) return fleet;
+  const images = ["/vehicles/coaster-bus-front.webp", "/vehicles/coaster-bus-side.webp"];
+  const bus = { ...toPublic(`lorry-${key.toLowerCase()}`, COMPANY_BUS), images, imageUrl: images[0] };
+  // Second in the list, so it also shows among the vehicles on the home page
+  return [...fleet.slice(0, 1), bus, ...fleet.slice(1)];
+}
+
 const FLEET_TAG = "public-fleet";
 const LIVE_TAG = "live-lorries";
 
@@ -155,7 +172,7 @@ let fleetCache: { at: number; value: Promise<PublicLorry[]> } | null = null;
 /** Every registered vehicle, one per plate (shared Vercel Data Cache + memory cache). */
 export function publicFleet(): Promise<PublicLorry[]> {
   if (!fleetCache || Date.now() - fleetCache.at > 60_000) {
-    const value = cachedFleetQuery().catch(() => readFleetFromFirestore());
+    const value = cachedFleetQuery().catch(() => readFleetFromFirestore()).then(withCompanyBus);
     fleetCache = { at: Date.now(), value };
     value.catch(() => {
       if (fleetCache?.value === value) fleetCache = null;

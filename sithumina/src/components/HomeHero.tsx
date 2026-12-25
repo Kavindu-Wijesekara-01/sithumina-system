@@ -35,16 +35,28 @@ const SLIDES = [
     si: { first: "ඔබේ බඩු,", second: DISTRICT_SI, last: "ඕනෑම වේලාවක.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් ලොරිය" },
   },
   {
-    src: "/vehicles/leyland-box.webp",
-    height: 570,
-    en: { first: "Heavy load,", second: "five tons,", last: "one trip.", alt: "Sithumina Transport Ashok Leyland lorry" },
-    si: { first: "බර වැඩි බඩු,", second: "ටොන් 5ක් වුණත්,", last: "එකම ගමනකින්.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් ලේලන්ඩ් ලොරිය" },
+    src: "/vehicles/leyland-large.webp",
+    height: 568,
+    en: { first: "Heavy load,", second: "ten tons,", last: "one trip.", alt: "Sithumina Transport Ashok Leyland lorry" },
+    si: { first: "බර වැඩි බඩු,", second: "ටොන් 10ක් වුණත්,", last: "එකම ගමනකින්.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් ලේලන්ඩ් ලොරිය" },
+  },
+  {
+    src: "/vehicles/heavy-20ft-box-v2.webp",
+    height: 618,
+    en: { first: "Power door,", second: "20 ft long,", last: "8 ft tall.", alt: "Sithumina Transport 20ft power door lorry" },
+    si: { first: "පවර් ඩෝර් එකක්,", second: "අඩි 20ක් දිග,", last: "අඩි 8ක් උස.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් අඩි 20 පවර් ඩෝර් ලොරිය" },
   },
   {
     src: "/vehicles/freezer-box.webp",
     height: 547,
     en: { first: "Frozen food,", second: "cold", last: "all the way.", alt: "Sithumina Transport freezer lorry" },
     si: { first: "ශීත කළ ආහාර,", second: "ගමන පුරාම,", last: "සීතල රැකගෙන.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් ෆ්‍රීසර් ලොරිය" },
+  },
+  {
+    src: "/vehicles/coaster-bus-v2.webp",
+    height: 500,
+    en: { first: "Group trip,", second: "28 seats,", last: "full A/C.", alt: "Sithumina Transport Toyota Coaster bus" },
+    si: { first: "කණ්ඩායම් ගමන්,", second: "ආසන 28ක්,", last: "A/C පහසුවෙන්.", alt: "සිතුමිණ ට්‍රාන්ස්පෝට් ටොයොටා කෝස්ටර් බස් රථය" },
   },
 ];
 

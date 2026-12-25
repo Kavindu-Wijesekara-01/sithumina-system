@@ -18,7 +18,7 @@ import type { MapPoint } from "@/lib/geo-places";
 import { TripDirectionBadge, TripDirectionSelect } from "@/components/TripDirection";
 import type { TripDirection } from "@/lib/trip-direction";
 import { PageBody, PageHeader } from "@/components/PageHeader";
-import { tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
+import { busFeatures, busSeats, isBus, tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import {
   getCutoutImageForLorry,
@@ -39,6 +39,7 @@ function BookVehicleContent() {
   const queryMode = searchParams.get("mode");
 
   const [view, setView] = useState<ViewState>("fleet");
+  const [kind, setKind] = useState<"lorry" | "bus">(searchParams.get("type") === "bus" ? "bus" : "lorry");
 
   // Each view starts at its top, not where the last one was scrolled to
   useEffect(() => {
@@ -117,6 +118,9 @@ function BookVehicleContent() {
     }));
   }, [profile]);
 
+  const bus = Boolean(selectedVehicle && isBus(selectedVehicle));
+  const [passengers, setPassengers] = useState("");
+
   // Tracking state
   const [trackQuery, setTrackQuery] = useState("");
   const [trackResults, setTrackResults] = useState<Booking[] | null>(null);
@@ -166,6 +170,7 @@ function BookVehicleContent() {
           (queryLorryId && v.id.toUpperCase() === queryLorryId.toUpperCase())
       );
       if (match) {
+        setKind(isBus(match) ? "bus" : "lorry");
         setSelectedVehicle(match);
         setActivePhotoIdx(0);
         setView(queryMode === "detail" ? "detail" : "booking-form");
@@ -264,10 +269,10 @@ function BookVehicleContent() {
         deliveryLng: dropAt?.lng,
         dropoffPinned: Boolean(dropAt?.exact),
         bookingType: "individual_vehicle",
-        cargoNature: form.cargoNature,
+        cargoNature: bus ? `මගීන් ${passengers} (Passengers: ${passengers})` : form.cargoNature,
         daysNeeded: String(allSelectedDates.length || form.daysNeeded || 1),
-        cargoWeight: form.cargoWeight,
-        helpersCount: form.helpersCount,
+        cargoWeight: bus ? "" : form.cargoWeight,
+        helpersCount: bus ? "0" : form.helpersCount,
       });
 
       if (res.success) {
@@ -354,35 +359,44 @@ function BookVehicleContent() {
     view === "track"
       ? locale === "en" ? ["Track your", "booking."] : ["ඔබේ වෙන්කිරීම", "සොයන්න."]
       : view === "booking-form"
-      ? locale === "en" ? ["Book this", "lorry."] : ["මේ ලොරිය", "වෙන්කරන්න."]
+      ? locale === "en" ? ["Book this", bus ? "bus." : "lorry."] : [bus ? "මේ බස් එක" : "මේ ලොරිය", "වෙන්කරන්න."]
       : view === "booking-success"
       ? locale === "en" ? ["Your request", "is in."] : ["ඔබේ ඉල්ලීම", "ලැබුණා."]
       : view === "detail"
-      ? locale === "en" ? ["Lorry", "details."] : ["ලොරියේ", "විස්තර."]
-      : locale === "en" ? ["Choose your", "lorry."] : ["ඔබේ ලොරිය", "තෝරන්න."];
+      ? locale === "en" ? [bus ? "Bus" : "Lorry", "details."] : [bus ? "බස් එකේ" : "ලොරියේ", "විස්තර."]
+      : locale === "en" ? ["Choose your", kind === "bus" ? "bus." : "lorry."] : [kind === "bus" ? "ඔබේ බස් එක" : "ඔබේ ලොරිය", "තෝරන්න."];
+  const shownFleet = fleet.filter((vehicle) => isBus(vehicle) === (kind === "bus"));
+  const tabs = [
+    { id: "lorry", label: locale === "en" ? "Lorries" : "ලොරි" },
+    { id: "bus", label: locale === "en" ? "Bus" : "බස්" },
+    { id: "track", label: locale === "en" ? "Track" : "ලුහුබඳින්න" },
+  ] as const;
 
   return (
     <main className="w-full">
       <PageHeader
         first={title[0]}
         last={title[1]}
-        truck={view === "booking-form" || view === "detail" ? undefined : "maximo-box"}
+        truck={view === "booking-form" || view === "detail" ? undefined : view === "fleet" && kind === "bus" ? "coaster-bus-v2" : "maximo-box"}
         onBack={view === "detail" || view === "booking-form" ? () => setView("fleet") : undefined}
       />
       <PageBody>
       {(view === "fleet" || view === "track") && (
-        <div className="grid w-[220px] grid-cols-2 rounded-full bg-white p-1 shadow-[0_10px_28px_-18px_rgba(38,35,27,0.45)]">
-          {(["fleet", "track"] as const).map((tab) => (
+        <div className="grid w-full max-w-[330px] grid-cols-3 rounded-full bg-white p-1 shadow-[0_10px_28px_-18px_rgba(38,35,27,0.45)]">
+          {tabs.map(({ id, label }) => (
             <button
-              key={tab}
+              key={id}
               type="button"
-              aria-pressed={view === tab}
-              onClick={() => setView(tab)}
+              aria-pressed={id === (view === "track" ? "track" : kind)}
+              onClick={() => {
+                if (id !== "track") setKind(id);
+                setView(id === "track" ? "track" : "fleet");
+              }}
               className={`h-9 cursor-pointer rounded-full border-0 text-[13.5px] font-bold text-[#1D1B16] ${
-                view === tab ? "bg-[#FFC20E]" : "bg-transparent"
+                id === (view === "track" ? "track" : kind) ? "bg-[#FFC20E]" : "bg-transparent"
               }`}
             >
-              {tab === "fleet" ? (locale === "en" ? "Lorries" : "ලොරි") : locale === "en" ? "Track" : "ලුහුබඳින්න"}
+              {label}
             </button>
           ))}
         </div>
@@ -421,7 +435,7 @@ function BookVehicleContent() {
                 {locale === "en" ? "Retry" : "නැවත උත්සාහ කරන්න"}
               </button>
             </div>
-          ) : fleet.length === 0 ? (
+          ) : shownFleet.length === 0 ? (
             <div className="p-12 text-center bg-[var(--card)] rounded-2xl border border-[var(--line)]">
               <p className="text-sm font-bold text-[var(--ink)]">
                 {locale === "en" ? "No fleet vehicles match your criteria." : "ගැලපෙන ලියාපදිංචි වාහන හමු නොවීය."}
@@ -429,7 +443,7 @@ function BookVehicleContent() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-x-3 gap-y-5 md:grid-cols-3 lg:gap-x-5 lg:gap-y-7 xl:grid-cols-4">
-              {fleet.map((lorry, idx) => (
+              {shownFleet.map((lorry, idx) => (
                 <ModernVehicleCard
                   key={lorry.id}
                   lorry={lorry}
@@ -447,7 +461,7 @@ function BookVehicleContent() {
       {/* VIEW 2: VEHICLE DETAIL VIEW */}
       {view === "detail" && selectedVehicle && (() => {
         const images = getVehicleImages(selectedVehicle);
-        const activeImage = images[activePhotoIdx] || images[0] || PLACEHOLDER_VEHICLE_IMAGE;
+        const activeImage = images[activePhotoIdx] || images[0] || getCutoutImageForLorry(selectedVehicle);
 
         return (
           <div className="flex flex-col gap-5">
@@ -459,7 +473,7 @@ function BookVehicleContent() {
                   alt={`${selectedVehicle.vehicleType} – Photo ${activePhotoIdx + 1}`}
                   loading="eager"
                   decoding="async"
-                  className="w-full h-full object-cover transition-opacity duration-200"
+                  className={`w-full h-full transition-opacity duration-200 ${images.length > 0 ? "object-cover" : "object-contain"}`}
                   onError={(e) => {
                     (e.target as HTMLImageElement).src = PLACEHOLDER_VEHICLE_IMAGE;
                   }}
@@ -547,7 +561,7 @@ function BookVehicleContent() {
                     onClick={() => setView("booking-form")}
                     className="ui-btn"
                   >
-                    {locale === "en" ? "Book this lorry" : "වෙන්කරන්න"}
+                    {locale === "en" ? (bus ? "Book this bus" : "Book this lorry") : "වෙන්කරන්න"}
                   </button>
                 ) : (
                   <button
@@ -561,6 +575,15 @@ function BookVehicleContent() {
               </div>
 
               {/* Grid of All Real Vehicle Specs From App */}
+              {bus ? (
+                <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
+                  {busFeatures(selectedVehicle, locale).map((feature) => (
+                    <li key={feature} className="flex items-center justify-center rounded-[18px] bg-[#FFF5D2] px-2 py-4 text-center text-[14px] font-bold leading-tight text-[var(--ink)]">
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
               <div className="grid grid-cols-2 gap-3">
                 {/* 1. Cargo Dimensions / Size (දිග/පළල/උස) */}
                 <div className="flex flex-col gap-1 rounded-[18px] bg-[#FFF5D2] p-4">
@@ -583,9 +606,10 @@ function BookVehicleContent() {
                 </div>
 
               </div>
+              )}
 
               {/* Vehicle Details & Features (විශේෂාංග සහ විස්තර) */}
-              {selectedVehicle.description ? (
+              {selectedVehicle.description && !bus ? (
                 <div className="flex flex-col gap-1 rounded-[18px] bg-[#FFF5D2] p-4 text-xs">
                   <span className="text-[13px] text-[#6F6A5A]">
                     {locale === "en" ? "Details" : "විස්තර"}
@@ -615,7 +639,7 @@ function BookVehicleContent() {
               <div className="min-w-0 flex-1">
                 <h2 className="ui-title truncate">{vehicleName(selectedVehicle.vehicleType || "", selectedVehicle.plate)}</h2>
                 <p className="m-0 text-[14px] text-[#6F6A5A]">
-                  {[selectedVehicle.plate, tidyWeight(selectedVehicle.maxWeight)].filter(Boolean).join(" · ")}
+                  {[selectedVehicle.plate, bus ? busFeatures(selectedVehicle, locale)[0] : tidyWeight(selectedVehicle.maxWeight)].filter(Boolean).join(" · ")}
                 </p>
                 <button
                   type="button"
@@ -629,7 +653,7 @@ function BookVehicleContent() {
 
             {selectedVehicle.isAvailable === false && (
               <p role="alert" className="m-0 rounded-[18px] bg-[#FBE0E0] p-4 text-[14px] font-semibold text-[#A32626]">
-                {locale === "en" ? "This lorry is unavailable. Please choose another." : "මේ ලොරිය දැනට නැත. වෙනත් එකක් තෝරන්න."}
+                {locale === "en" ? "This vehicle is unavailable. Please choose another." : "මේ වාහනය දැනට නැත. වෙනත් එකක් තෝරන්න."}
               </p>
             )}
 
@@ -643,7 +667,7 @@ function BookVehicleContent() {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="book-pickup-place" className="ui-label">
-                  {locale === "en" ? "Pickup" : "බඩු පටවන තැන"}
+                  {locale === "en" ? "Pickup" : bus ? "නගින තැන" : "බඩු පටවන තැන"}
                 </label>
               </div>
 
@@ -661,7 +685,7 @@ function BookVehicleContent() {
                 className="ui-field"
               />
               <LocationPicker
-                label={locale === "en" ? "Pickup location" : "බඩු ගන්නා ස්ථානය"}
+                label={locale === "en" ? "Pickup location" : bus ? "නගින ස්ථානය" : "බඩු ගන්නා ස්ථානය"}
                 address={form.pickup}
                 pin={pickupPin}
                 near={pickupPoint}
@@ -674,7 +698,7 @@ function BookVehicleContent() {
             {/* Badu Baana Thana (Destination) */}
             <div>
               <label htmlFor="book-destination-place" className="ui-label">
-                {locale === "en" ? "Drop-off" : "බඩු බාන තැන"}
+                {locale === "en" ? "Drop-off" : bus ? "බහින තැන" : "බඩු බාන තැන"}
               </label>
               <PlaceInput
                 id="book-destination-place"
@@ -690,7 +714,7 @@ function BookVehicleContent() {
                 className="ui-field"
               />
               <LocationPicker
-                label={locale === "en" ? "Drop-off location" : "බඩු බාන ස්ථානය"}
+                label={locale === "en" ? "Drop-off location" : bus ? "බහින ස්ථානය" : "බඩු බාන ස්ථානය"}
                 address={form.destination}
                 pin={dropPin}
                 near={dropPoint}
@@ -797,6 +821,25 @@ function BookVehicleContent() {
 
             {/* Nature of Cargo & Days Needed */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {bus ? (
+              <div>
+                <label htmlFor="book-passengers" className="ui-label">
+                  {locale === "en" ? "Passengers" : "මගීන් ගණන"}
+                </label>
+                <input
+                  id="book-passengers"
+                  name="passengers"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={busSeats(selectedVehicle) || undefined}
+                  value={passengers}
+                  onChange={(e) => setPassengers(e.target.value)}
+                  className="ui-field"
+                />
+              </div>
+              ) : (
               <div>
                 <label htmlFor="book-cargo-nature" className="ui-label">
                   {locale === "en" ? "Goods" : "භාණ්ඩ වර්ගය"}
@@ -831,6 +874,7 @@ function BookVehicleContent() {
                   </option>
                 </select>
               </div>
+              )}
 
               <div>
                 <label htmlFor="book-days-needed" className="ui-label">
@@ -853,7 +897,8 @@ function BookVehicleContent() {
               </div>
             </div>
 
-            {/* Estimated Cargo Weight & Helpers */}
+            {/* Estimated Cargo Weight & Helpers: not for a bus */}
+            {!bus && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label htmlFor="book-cargo-weight" className="ui-label">
@@ -886,6 +931,7 @@ function BookVehicleContent() {
                 </select>
               </div>
             </div>
+            )}
 
             <div>
               <label htmlFor="book-notes" className="ui-label">

@@ -3,7 +3,7 @@ import { Cloud, Palm } from "@/components/Scenery";
 
 // Nearest truck last, so it stands in front. The outer two only fit on wide screens.
 const TRUCKS = [
-  { src: "/vehicles/heavy-20ft-box.webp", height: 533, className: "hidden lg:block lg:w-[25%] lg:left-[76%]" },
+  { src: "/vehicles/heavy-20ft-box-v2.webp", height: 618, className: "hidden lg:block lg:w-[25%] lg:left-[76%]" },
   { src: "/vehicles/freezer-box.webp", height: 547, className: "left-[64%] w-[40%] lg:left-[57%] lg:w-[22%]" },
   { src: "/vehicles/leyland-box.webp", height: 570, className: "left-[31%] w-[38%] lg:left-[38%] lg:w-[21%]" },
   { src: "/vehicles/maximo-box.webp", height: 576, className: "left-[1%] w-[33%] lg:left-[20%] lg:w-[19%]" },

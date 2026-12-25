@@ -97,7 +97,7 @@ const SERVICES = [
   { src: "/vehicles/isuzu-box-14ft.webp", en: "House and office moving", si: "ගෙවල් සහ කාර්යාල මාරු කිරීම" },
   { src: "/vehicles/hino-box-17ft.webp", en: "Goods and parcels", si: "භාණ්ඩ සහ පාර්සල්" },
   { src: "/vehicles/freezer-box.webp", en: "Frozen and chilled food", si: "ශීත කළ ආහාර" },
-  { src: "/vehicles/heavy-20ft-box.webp", en: "Large loads", si: "විශාල බර" },
+  { src: "/vehicles/heavy-20ft-box-v2.webp", en: "Large loads", si: "විශාල බර" },
 ];
 
 const VEHICLES = [

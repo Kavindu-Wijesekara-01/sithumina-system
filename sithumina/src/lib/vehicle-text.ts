@@ -31,3 +31,23 @@ export const vehicleName = (type: string, plate: string) => {
   // "MAXIMO" typed in capitals reads as shouting next to the light plate
   return text === text.toUpperCase() ? text.charAt(0) + text.slice(1).toLowerCase() : text;
 };
+
+type BusText = { vehicleType?: string; capacity?: string; description?: string };
+
+/** Buses carry people, so they show seats and comforts instead of a payload and a cargo size. */
+export const isBus = (vehicle: BusText) => /\b(bus|coach|coaster)\b/i.test(vehicle.vehicleType || "");
+
+/** The number of seats, typed as "28 seats" in the vehicle's size. */
+export const busSeats = (vehicle: BusText) => Number(/(\d+)\s*seat/i.exec(`${vehicle.capacity} ${vehicle.description}`)?.[1]) || 0;
+
+/** What the bus offers, taken from its own description. */
+export const busFeatures = (vehicle: BusText, locale: string): string[] => {
+  const en = locale === "en";
+  const text = `${vehicle.vehicleType} ${vehicle.description}`;
+  const seats = busSeats(vehicle);
+  return [
+    seats ? (en ? `${seats} comfy seats` : `සුවපහසු ආසන ${seats}`) : "",
+    /\ba\/?c\b/i.test(text) ? (en ? "Full A/C" : "සම්පූර්ණ A/C") : "",
+    /sound/i.test(text) ? (en ? "Smooth sound" : "මිහිරි සවුන්ඩ්") : "",
+  ].filter(Boolean);
+};

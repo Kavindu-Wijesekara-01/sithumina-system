@@ -1,0 +1,37 @@
+/* Two rings leave each icon one after the other, so the wave never stops.
+   Only transform and opacity move, which phones animate without redrawing the page. */
+.wave::before,
+.wave::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 9999px;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: wave 2.8s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.wave::after {
+  animation-delay: 1.4s;
+}
+
+@keyframes wave {
+  from {
+    transform: scale(1);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave::before,
+  .wave::after {
+    animation: none;
+  }
+}

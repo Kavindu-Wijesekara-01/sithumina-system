@@ -2,6 +2,7 @@
 
 import { useLanguage } from "@/context/LanguageContext";
 import { siteConfig } from "@/lib/site-config";
+import styles from "./PhoneBar.module.css";
 
 /** The call and WhatsApp numbers in one white bar. Sizes are multiples of --u, which the parent sets. */
 export function PhoneBar({ className = "" }: { className?: string }) {
@@ -18,10 +19,10 @@ export function PhoneBar({ className = "" }: { className?: string }) {
             target={whatsapp ? "_blank" : undefined}
             rel={whatsapp ? "noopener noreferrer" : undefined}
             aria-label={`${label} ${phone.display}`}
-            className="flex h-[calc(var(--u)*48)] min-w-0 items-center gap-[calc(var(--u)*8)] rounded-full text-[#1D1B16] no-underline active:bg-[#F3F1EA]"
+            className="relative isolate flex h-[calc(var(--u)*48)] min-w-0 items-center gap-[calc(var(--u)*8)] rounded-full text-[#1D1B16] no-underline active:bg-[#F3F1EA]"
           >
             <span
-              className={`flex h-[calc(var(--u)*44)] w-[calc(var(--u)*44)] flex-none items-center justify-center rounded-full ${whatsapp ? "bg-[#128C4A] text-white" : "bg-[#FFC20E]"}`}
+              className={`${styles.wave} relative flex h-[calc(var(--u)*44)] w-[calc(var(--u)*44)] flex-none items-center justify-center rounded-full ${whatsapp ? "bg-[#128C4A] text-white" : "bg-[#FFC20E]"}`}
             >
               {whatsapp ? (
                 <svg className="h-[calc(var(--u)*22)] w-[calc(var(--u)*22)]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

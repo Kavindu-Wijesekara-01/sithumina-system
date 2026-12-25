@@ -1,6 +1,6 @@
 "use client";
 
-import { tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
+import { busFeatures, isBus, tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
 import React from "react";
 import type { Lorry } from "@/lib/mock-lorries";
 
@@ -46,6 +46,7 @@ export function getCutoutImageForLorry(
   ) {
     return "/vehicles/freezer-box.webp";
   }
+  if (isBus(lorry)) return "/vehicles/coaster-bus-v2.webp";
   if (txt.includes("maximo") && txt.includes("tent")) return "/vehicles/maximo-tent.webp";
   if (txt.includes("maximo")) return "/vehicles/maximo-box.webp";
   if (txt.includes("bolero") || txt.includes("bollero")) return "/vehicles/bolero-box.webp";
@@ -54,11 +55,12 @@ export function getCutoutImageForLorry(
     if (txt.includes("power door") || txt.includes("ll-6225") || txt.includes("14.5")) {
       return "/vehicles/leyland-power-door-v2.webp";
     }
+    if (txt.includes("large") || txt.includes("lp-4688")) return "/vehicles/leyland-large.webp";
     return "/vehicles/leyland-box.webp";
   }
   if (txt.includes("jac")) return "/vehicles/jac-box.webp";
   if (txt.includes("20ft") || txt.includes("20 ft") || txt.includes("20 ton") || txt.includes("20t")) {
-    return "/vehicles/heavy-20ft-box.webp";
+    return "/vehicles/heavy-20ft-box-v2.webp";
   }
   if (txt.includes("17.5") || txt.includes("17ft") || txt.includes("17 ft") || txt.includes("hino")) {
     return "/vehicles/hino-box-17ft.webp";
@@ -78,7 +80,9 @@ export function ModernVehicleCard({ lorry, locale, priority = false, onSelect, o
   const en = locale === "en";
   const isAvailable = lorry.isAvailable !== false;
   const name = vehicleName(lorry.vehicleType || (en ? "Lorry" : "ලොරිය"), lorry.plate);
-  const specs = [tidyWeight(lorry.maxWeight), tidySize(lorry.capacity)].filter(Boolean);
+  const specs = isBus(lorry)
+    ? busFeatures(lorry, locale)
+    : [tidyWeight(lorry.maxWeight), tidySize(lorry.capacity)].filter(Boolean);
 
   return (
     <article className="flex h-full min-w-0 flex-col">

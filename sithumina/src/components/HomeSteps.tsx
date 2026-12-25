@@ -8,6 +8,8 @@ import { Reveal } from "./Reveal";
 const STEPS = [
   {
     src: "/home-staff-open-door-v2.webp",
+    width: 978,
+    height: 756,
     en: {
       first: "The right lorry",
       last: "for your load.",
@@ -23,6 +25,8 @@ const STEPS = [
   },
   {
     src: "/home-staff-unloading-v2.webp",
+    width: 878,
+    height: 658,
     en: {
       first: "Careful hands,",
       last: "safe goods.",
@@ -51,8 +55,8 @@ export function HomeSteps() {
               <Image
                 src={step.src}
                 alt={words.alt}
-                width={1000}
-                height={660}
+                width={step.width}
+                height={step.height}
                 sizes="(min-width: 1024px) 460px, (min-width: 640px) 420px, 50vw"
                 className="h-auto w-[50%] flex-none select-none object-contain drop-shadow-[0_18px_28px_rgba(38,35,27,0.22)] transition-transform duration-300 hover:-translate-y-1 sm:w-[48%]"
               />
