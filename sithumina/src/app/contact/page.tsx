@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { siteConfig } from "@/lib/site-config";
 import { submitInquiryAction } from "@/actions";
+import { PageBody, PageHeader } from "@/components/PageHeader";
+import { PhoneBar } from "@/components/PhoneBar";
 
 export default function ContactPage() {
   const { locale } = useLanguage();
@@ -41,78 +43,14 @@ export default function ContactPage() {
   };
 
   return (
-    <main className="p-4 lg:p-[24px_32px] flex flex-col gap-6 max-w-4xl">
-      <div className="flex flex-col gap-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--y3)] text-[#5B4300] text-xs font-bold w-fit border border-[var(--y2)]">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-          </svg>
-          <span>{locale === "en" ? "24/7 Operations Desk" : "24/7 පාරිභෝගික සහාය"}</span>
-        </div>
-        <h1 className="text-2xl lg:text-3xl font-extrabold text-[var(--ink)]">
-          {locale === "en" ? "Contact Details & Support" : "අප හා සම්බන්ධ වන්න"}
-        </h1>
-        <p className="text-[var(--mut)] text-sm leading-relaxed">
-          {locale === "en"
-            ? "Reach out for emergency vehicle dispatch, freight rate quotes, or partner inquiries."
-            : "හදිසි ප්‍රවාහන අවශ්‍යතා, ගාස්තු විමසීම් හෝ වෙනත් ඕනෑම තොරතුරක් සඳහා අප අමතන්න."}
-        </p>
-      </div>
-
-      {/* Phone Links */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {siteConfig.phoneNumbers.map((phone, idx) => (
-          <a
-            key={idx}
-            href={phone.link}
-            target={phone.type === "whatsapp" ? "_blank" : undefined}
-            rel={phone.type === "whatsapp" ? "noopener noreferrer" : undefined}
-            className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--line)] hover:border-[#FFC20E] transition-all no-underline shadow-xs flex flex-col gap-2"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-[var(--ink)]">
-                {phone.type === "whatsapp" ? (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
-                  </svg>
-                ) : (
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
-                  </svg>
-                )}
-              </span>
-              <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[var(--y3)] text-[#5B4300]">
-                {phone.type === "whatsapp" ? "WhatsApp" : "Hotline"}
-              </span>
-            </div>
-            <span className="text-base font-extrabold text-[var(--ink)]">
-              {phone.display} {phone.type === "whatsapp" ? "(WhatsApp)" : ""}
-            </span>
-            <span className="text-xs text-[var(--mut)]">
-              {phone.type === "whatsapp"
-                ? locale === "en"
-                  ? "Chat on WhatsApp (Instant Reply)"
-                  : "වට්ස්ඇප් පණිවිඩයක් එවන්න"
-                : locale === "en"
-                ? "Tap to call dispatch centre"
-                : "ඇමතුමක් ලබාගන්න"}
-            </span>
-          </a>
-        ))}
-      </div>
+    <main className="w-full">
+      <PageHeader first={locale === "en" ? "Talk to us," : "අප හා"} last={locale === "en" ? "day or night." : "කතා කරන්න."} truck="hino-box-17ft" />
+      <PageBody>
+      <PhoneBar className="max-w-[420px] [--u:min(1px,calc(100vw/390))]" />
 
       {/* Interactive Online Inquiry Form */}
-      <div className="p-6 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-xs flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-base font-extrabold text-[var(--ink)]">
-            {locale === "en" ? "Send an Online Inquiry / Freight Rate Quote" : "ඔබගේ පණිවිඩය එවන්න"}
-          </h2>
-          <p className="text-xs text-[var(--mut)]">
-            {locale === "en"
-              ? "Leave your requirements and our coordinator will respond directly."
-              : "ඔබගේ ප්‍රවාහන අවශ්‍යතාවය පහතින් ඇතුළත් කරන්න. අපගේ මෙහෙයුම් නිලධාරී ඔබව අමතනු ඇත."}
-          </p>
-        </div>
+      <div className="ui-card p-5 lg:p-7 flex flex-col gap-4">
+        <h2 className="ui-title">{locale === "en" ? "Send a message" : "පණිවිඩයක් එවන්න"}</h2>
 
         {sentSuccess ? (
           <div className="p-5 rounded-xl bg-[#DDF3E7] text-[#12663A] flex items-center justify-between gap-3">
@@ -120,8 +58,8 @@ export default function ContactPage() {
               <span className="text-xl font-bold">✓</span>
               <span className="text-xs font-bold">
                 {locale === "en"
-                  ? "Your message has been sent to our dispatch team!"
-                  : "ඔබගේ පණිවිඩය සාර්ථකව යොමු කරන ලදී!"}
+                  ? "Message sent."
+                  : "පණිවිඩය ලැබුණා."}
               </span>
             </div>
             <button
@@ -134,9 +72,9 @@ export default function ContactPage() {
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1">
-                <label htmlFor="contact-name" className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Your Name" : "ඔබගේ නම"} *
+              <div className="flex flex-col">
+                <label htmlFor="contact-name" className="ui-label">
+                  {locale === "en" ? "Name" : "නම"}
                 </label>
                 <input
                   id="contact-name"
@@ -146,13 +84,13 @@ export default function ContactPage() {
                   autoComplete="name"
                   value={inquiry.name}
                   onChange={(e) => setInquiry({ ...inquiry, name: e.target.value })}
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                  className="ui-field"
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label htmlFor="contact-phone" className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Phone Number" : "දුරකථන අංකය"} *
+              <div className="flex flex-col">
+                <label htmlFor="contact-phone" className="ui-label">
+                  {locale === "en" ? "Phone" : "දුරකථන අංකය"}
                 </label>
                 <input
                   id="contact-phone"
@@ -162,13 +100,13 @@ export default function ContactPage() {
                   autoComplete="tel"
                   value={inquiry.phone}
                   onChange={(e) => setInquiry({ ...inquiry, phone: e.target.value })}
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                  className="ui-field"
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label htmlFor="contact-type" className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Inquiry Type" : "වර්ගය"}
+              <div className="flex flex-col">
+                <label htmlFor="contact-type" className="ui-label">
+                  {locale === "en" ? "About" : "කාරණය"}
                 </label>
                 <select
                   id="contact-type"
@@ -180,18 +118,18 @@ export default function ContactPage() {
                       type: e.target.value as "quote" | "support" | "general",
                     })
                   }
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                  className="ui-field"
                 >
-                  <option value="quote">Freight Rate Quote</option>
-                  <option value="support">Active Trip Support</option>
-                  <option value="general">Fleet Partnership / Other</option>
+                  <option value="quote">{locale === "en" ? "Price" : "මිල"}</option>
+                  <option value="support">{locale === "en" ? "My trip" : "මගේ ගමන"}</option>
+                  <option value="general">{locale === "en" ? "Other" : "වෙනත්"}</option>
                 </select>
               </div>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="contact-message" className="text-xs font-bold text-[var(--ink)]">
-                {locale === "en" ? "Message / Details" : "පණිවිඩය"} *
+            <div className="flex flex-col">
+              <label htmlFor="contact-message" className="ui-label">
+                {locale === "en" ? "Message" : "පණිවිඩය"}
               </label>
               <textarea
                 id="contact-message"
@@ -202,59 +140,41 @@ export default function ContactPage() {
                 onChange={(e) =>
                   setInquiry({ ...inquiry, message: e.target.value })
                 }
-                className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                className="ui-field"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="py-3 px-6 rounded-xl bg-[var(--y)] text-[#26231B] font-extrabold text-xs cursor-pointer hover:opacity-90 transition-all self-start disabled:opacity-50"
+              className="ui-btn-dark sm:self-start"
             >
               {submitting
-                ? "Submitting..."
+                ? "..."
                 : locale === "en"
-                ? "Submit Inquiry"
-                : "පණිවිඩය යවන්න"}
+                ? "Send"
+                : "යවන්න"}
             </button>
           </form>
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-xs flex flex-col gap-2">
-          <h2 className="text-base font-bold text-[var(--ink)] flex items-center gap-1.5">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-              <circle cx="12" cy="10" r="3" />
-            </svg>
-            <span>{locale === "en" ? "Head Office & Main Depot" : "ප්‍රධාන කාර්යාලය සහ අංගනය"}</span>
-          </h2>
-          <p className="text-xs text-[var(--mut)] leading-relaxed">
-            Sithumina Transport Logistics Hub,<br />
-            No. 142/A, Kandy Road, Peliyagoda,<br />
-            Western Province, Sri Lanka.
-          </p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-xs flex flex-col gap-2">
-          <h2 className="text-base font-bold text-[var(--ink)] flex items-center gap-1.5">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" />
-              <polyline points="12 6 12 12 16 14" />
-            </svg>
-            <span>{locale === "en" ? "Operating Hours" : "සේවා වේලාවන්"}</span>
-          </h2>
-          <p className="text-xs text-[var(--mut)] leading-relaxed">
-            {locale === "en"
-              ? "Live Tracking: 24 Hours / 7 Days a week"
-              : "සජීවී ලුහුබැඳීම: දවසේ පැය 24 පුරා"}<br />
-            {locale === "en"
-              ? "Customer Dispatch Desk: Open 24 Hours"
-              : "මෙහෙයුම් මධ්‍යස්ථානය: පැය 24 පුරා විවෘතයි"}
-          </p>
+      <div className="ui-card overflow-hidden">
+        <iframe
+          title={locale === "en" ? "Office on the map" : "කාර්යාලය සිතියමේ"}
+          src={siteConfig.officeEmbedMapUrl}
+          className="block h-[220px] w-full border-0"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="m-0 text-[15px] font-medium text-[#26231B]">{siteConfig.address}</p>
+          <a href={siteConfig.directionsUrl} target="_blank" rel="noopener noreferrer" className="ui-btn flex-none">
+            {locale === "en" ? "Directions" : "මාර්ගය බලන්න"}
+          </a>
         </div>
       </div>
+      </PageBody>
     </main>
   );
 }

@@ -136,6 +136,8 @@ export interface ReviewActionInput {
   stars?: number;
   role?: string;
   route?: string;
+  /** The day the customer wrote the review, as YYYY-MM-DD */
+  date?: string;
   commentEn?: string;
   commentSi?: string;
   comment?: string;

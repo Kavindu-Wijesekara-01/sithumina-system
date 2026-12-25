@@ -45,9 +45,9 @@ export function TripDirectionSelect({
           return (
             <label
               key={direction}
-              className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border px-3 py-2 text-center text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-500 ${
+              className={`flex cursor-pointer flex-col items-center justify-center rounded-[14px] border px-3 py-2.5 text-center text-sm font-semibold has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-500 ${
                 selected
-                  ? "border-gray-900 bg-gray-900 text-white"
+                  ? "border-[#1D1B16] bg-[#1D1B16] text-white"
                   : "border-gray-300 bg-white text-gray-900 hover:bg-gray-100"
               }`}
             >

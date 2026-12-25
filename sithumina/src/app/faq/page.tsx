@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { PageBody, PageHeader } from "@/components/PageHeader";
 
 interface FAQItem {
   qEn: string;
@@ -12,28 +13,28 @@ interface FAQItem {
 
 const FAQS: FAQItem[] = [
   {
-    qEn: "How does live lorry tracking work?",
-    qSi: "සජීවී ලොරි ලුහුබැඳීම ක්‍රියාත්මක වන්නේ කෙසේද?",
-    aEn: "Our lorries are equipped with GPS tracking transponders and the driver app. Real-time satellite coordinates are updated on our live map every few seconds so you always know where your goods are.",
-    aSi: "අපගේ සියලුම ලොරි GPS තාක්ෂණය සහ රියදුරු යෙදුම සමඟ සම්බන්ධ වී ඇත. ඔබේ භාණ්ඩ ඇති ස්ථානය සිතියමෙන් සජීවීව බලාගත හැක.",
+    qEn: "How do I book a lorry?",
+    qSi: "ලොරියක් වෙන්කරන්නේ කොහොමද?",
+    aEn: "Choose a lorry, fill in the short form and send it. You can also call us at any time.",
+    aSi: "ලොරියක් තෝරා, කෙටි පෝරමය පුරවා එවන්න. ඕනෑම වේලාවක අපට අමතන්නත් පුළුවන්.",
   },
   {
-    qEn: "What is an empty lorry and why is it cheaper?",
-    qSi: "හිස් ලොරියක් යනු කුමක්ද? එය ලාභදායී වන්නේ ඇයි?",
-    aEn: "When a lorry completes a delivery (for instance, Colombo to Jaffna), it typically drives back empty. By booking that return leg, cargo owners get discounted freight rates up to 35% and lorry owners avoid wasted fuel.",
-    aSi: "භාණ්ඩ ගමනාන්තයට භාරදී ආපසු එන ලොරි වලට නැවත බඩු පැටවීමෙන් ලොරි හිමියාගේ ඉන්ධන පිරිවැය ඉතිරි වන අතර, පාරිභෝගිකයාට 35%ක් දක්වා අඩු මුදලකට ප්‍රවාහනය කරගත හැක.",
+    qEn: "How do I see my bookings?",
+    qSi: "මගේ වෙන්කිරීම් බලන්නේ කොහොමද?",
+    aEn: "Open My Account and enter the phone number you booked with.",
+    aSi: "මගේ ගිණුම විවෘත කර, වෙන්කළ දුරකථන අංකය ඇතුළත් කරන්න.",
   },
   {
-    qEn: "How do I book an individual vehicle for my cargo?",
-    qSi: "මගේ බඩු සඳහා පමණක් තනි ලොරියක් වෙන්කර ගන්නේ කෙසේද?",
-    aEn: "Simply visit the 'Book individual vehicle' page or call our 24/7 hotline. Choose your vehicle size and pickup time, and we will dispatch a nearby driver immediately.",
-    aSi: "'තනි වාහන වෙන්කිරීම' පිටුවට පිවිස හෝ අපගේ ක්ෂණික දුරකථන අංක අමතා ඔබට අවශ්‍ය වාහන ප්‍රමාණය වෙන්කරවා ගත හැක.",
+    qEn: "Why is a return load cheaper?",
+    qSi: "ආපසු එන ලොරියක ගාස්තුව අඩු ඇයි?",
+    aEn: "After a delivery the lorry comes back empty. Using that trip costs less.",
+    aSi: "බඩු භාර දුන් පසු ලොරිය හිස්ව ආපසු එනවා. ඒ ගමන යොදාගත් විට ගාස්තුව අඩුයි.",
   },
   {
-    qEn: "Can I register my own lorry on Sithumina?",
-    qSi: "මගේ ලොරිය සිතුමිණ සේවාවට ඇතුළත් කළ හැකිද?",
-    aEn: "Yes! Lorry owners and transport companies can register via the 'Register vehicle' page. After quick document verification, you can receive trip requests island-wide.",
-    aSi: "ඔව්! 'වාහනය ලියාපදිංචිය' පිටුව හරහා ඔබේ ලොරිය ලියාපදිංචි කර දිවයින පුරා සවාරි ලබාගත හැක.",
+    qEn: "Can I register my own lorry?",
+    qSi: "මගේ ලොරිය ලියාපදිංචි කරන්න පුළුවන්ද?",
+    aEn: "Yes. Fill in the Register vehicle form and we will check your details.",
+    aSi: "ඔව්. වාහන ලියාපදිංචි පෝරමය පුරවන්න, අපි විස්තර පරීක්ෂා කරනවා.",
   },
 ];
 
@@ -42,41 +43,30 @@ export default function FAQPage() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <main className="p-4 lg:p-[24px_32px] flex flex-col gap-6 max-w-3xl">
-      <div className="flex flex-col gap-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--y3)] text-[#5B4300] text-xs font-bold w-fit border border-[var(--y2)]">
-          <span>{locale === "en" ? "Common Questions" : "ප්‍රශ්න සහ පිළිතුරු"}</span>
-        </div>
-        <h1 className="text-2xl lg:text-3xl font-extrabold text-[var(--ink)]">
-          {locale === "en" ? "Frequently Asked Questions (Q&A)" : "නිතර අසන ප්‍රශ්න සහ පිළිතුරු"}
-        </h1>
-        <p className="text-[var(--mut)] text-sm leading-relaxed">
-          {locale === "en"
-            ? "Everything you need to know about live tracking, lorry booking, and partnering with Sithumina Transport."
-            : "සිතුමිණ ප්‍රවාහන සේවාව භාවිතය සහ වාහන වෙන්කිරීම පිළිබඳ සියලු තොරතුරු මෙතැනින් දැනගන්න."}
-        </p>
-      </div>
-
+    <main className="w-full">
+      <PageHeader first={locale === "en" ? "Your questions," : "ඔබේ ප්‍රශ්න,"} last={locale === "en" ? "answered." : "පිළිතුරු."} truck="isuzu-box-14ft" />
+      <PageBody className="!max-w-3xl">
       <div className="flex flex-col gap-3">
         {FAQS.map((item, idx) => {
           const isOpen = openIdx === idx;
           return (
             <div
               key={idx}
-              className="border border-[var(--line)] rounded-2xl bg-[var(--card)] overflow-hidden shadow-xs transition-colors"
+              className="ui-card overflow-hidden !rounded-[22px]"
             >
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => setOpenIdx(isOpen ? null : idx)}
-                className="w-full p-4.5 text-left font-bold text-sm lg:text-base text-[var(--ink)] flex items-center justify-between gap-4 cursor-pointer hover:bg-[var(--y3)] transition-colors border-0"
+                className="flex w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent p-5 text-left text-[16px] font-bold leading-snug text-[#26231B]"
               >
                 <span>{locale === "en" ? item.qEn : item.qSi}</span>
-                <span className="text-lg font-extrabold text-[var(--mut)]">
+                <span className="text-[24px] font-bold leading-none">
                   {isOpen ? "−" : "+"}
                 </span>
               </button>
               {isOpen && (
-                <div className="px-5 pb-5 text-xs lg:text-sm text-[var(--mut)] leading-relaxed border-t border-[var(--line)] pt-3">
+                <div className="px-5 pb-5 text-[15px] leading-relaxed text-[#5F5B4E]">
                   {locale === "en" ? item.aEn : item.aSi}
                 </div>
               )}
@@ -84,6 +74,7 @@ export default function FAQPage() {
           );
         })}
       </div>
+      </PageBody>
     </main>
   );
 }

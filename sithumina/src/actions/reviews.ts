@@ -55,7 +55,7 @@ export async function submitReviewAction(
           comment,
           commentEn: input.commentEn || comment,
           commentSi: input.commentSi || comment,
-          date: "Just now",
+          date: input.date?.trim() || "Just now",
           createdAt: review.createdAt,
         },
         { merge: true }

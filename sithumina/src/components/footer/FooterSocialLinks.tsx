@@ -23,14 +23,14 @@ const FOOTER_ICONS: Record<string, React.ReactNode> = {
 
 export const FooterSocialLinks: React.FC = () => {
   return (
-    <div className="flex items-center gap-2 select-none" role="group" aria-label="Social media links">
+    <div className="flex items-center gap-2.5 select-none" role="group" aria-label="Social media links">
       {siteConfig.footerSocialLinks.map((soc) => (
         <a
           key={soc.key}
           href={soc.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-full bg-[#26231B] hover:bg-[#C51616] text-[#FFC20E] hover:text-white grid place-items-center transition-all duration-150 no-underline shadow-xs focus:outline-none focus-visible:outline-[#26231B] focus-visible:outline-2"
+          className="h-10 w-10 rounded-full bg-white/10 text-white hover:bg-[#FFC20E] hover:text-[#1D1B16] grid place-items-center transition-all duration-150 no-underline shadow-xs focus:outline-none focus-visible:outline-[#FFC20E] focus-visible:outline-2"
           aria-label={`${soc.label} (opens in new tab)`}
           title={soc.label}
         >

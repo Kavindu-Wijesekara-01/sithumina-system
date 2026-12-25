@@ -7,6 +7,7 @@ import RemovedBookings from "@/components/RemovedBookings";
 import { todayYmd } from "@/lib/ledger";
 import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { StoredBooking, PaymentSlipStatus } from "@/lib/server-store";
@@ -22,7 +23,7 @@ import {
   uploadPaymentSlipToDb,
 } from "@/lib/payment-settings";
 import { Lorry } from "@/lib/mock-lorries";
-import EmployeePortal from "@/components/EmployeePortal";
+import { PageBody, PageHeader } from "@/components/PageHeader";
 import TripDetails from "@/components/TripDetails";
 import { TripDirectionBadge } from "@/components/TripDirection";
 import { tripDirectionLabel } from "@/lib/trip-direction";
@@ -48,6 +49,7 @@ export default function CustomerPortalPage() {
   const [uploadingBookingId, setUploadingBookingId] = useState<string | null>(null);
   const [uploadErrorByBooking, setUploadErrorByBooking] = useState<Record<string, string>>({});
   const [copiedAccountId, setCopiedAccountId] = useState<string | null>(null);
+  const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -55,7 +57,6 @@ export default function CustomerPortalPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<BookingFilterTab>("all");
-  const [accountMode, setAccountMode] = useState<"customer" | "employee">("customer");
   const [showLookupForm, setShowLookupForm] = useState(false);
   const [lookupInput, setLookupInput] = useState("");
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -68,7 +69,8 @@ export default function CustomerPortalPage() {
       const sp = new URLSearchParams(window.location.search);
       const urlTab = sp.get("tab") || sp.get("mode") || sp.get("role");
       if (urlTab === "employee") {
-        setAccountMode("employee");
+        // Old links to the owners' tab; owners have their own page now
+        router.replace("/manage");
       }
     }
 
@@ -82,7 +84,7 @@ export default function CustomerPortalPage() {
       unsubFleet();
       unsubBanks();
     };
-  }, []);
+  }, [router]);
 
   // Customer bookings state
   const [myBookings, setMyBookings] = useState<StoredBooking[]>([]);
@@ -897,64 +899,9 @@ export default function CustomerPortalPage() {
   };
 
   return (
-    <main className="px-4 py-5 sm:px-6 sm:py-7 lg:px-8 lg:py-8 pb-24 sm:pb-24 lg:pb-12 flex flex-col gap-5 sm:gap-6 max-w-5xl mx-auto w-full">
-      {/* HEADER SECTION */}
-      <div className="flex flex-col gap-1.5 sm:gap-2">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--y3)] text-[#5B4300] text-xs sm:text-xs font-semibold w-fit border border-[var(--y2)] shadow-2xs">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-          </svg>
-          <span>{locale === "en" ? "Customer Account Dashboard" : "පාරිභෝගික ගිණුම් පුවරුව"}</span>
-        </div>
-        <h1 className="text-xl sm:text-2xl lg:text-[30px] font-semibold text-[var(--ink)] tracking-tight leading-tight">
-          {locale === "en"
-            ? "My Vehicle Bookings & Approval Status"
-            : "මගේ වාහන වෙන්කිරීම් සහ අනුමැතිය පරීක්ෂාව"}
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--mut)] max-w-2xl leading-relaxed">
-          {locale === "en"
-            ? "View your pending individual vehicle booking requests, live Head Office approval updates, locked booking dates, and assigned driver details."
-            : "ඔබ සිදු කළ තනි වාහන වෙන්කිරීම්වල අනුමැති තත්ත්වය (Pending / Approved), වෙන්වූ දින සහ රියදුරු විස්තර සජීවීව බලාගන්න."}
-        </p>
-      </div>
-
-      {/* 2. ACCOUNT MODE SELECTOR TABS (Customer Login vs Employee Login) */}
-      <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[var(--card)] border border-[var(--line)] w-fit">
-        <button
-          type="button"
-          onClick={() => setAccountMode("customer")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-            accountMode === "customer"
-              ? "bg-[var(--y)] text-[#26231B]"
-              : "text-[var(--mut)] hover:text-[var(--ink)]"
-          }`}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />
-          </svg>
-          <span>{locale === "en" ? "Customer Portal" : "පාරිභෝගික ගිණුම (Customer)"}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setAccountMode("employee")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-            accountMode === "employee"
-              ? "bg-[#26231B] text-[#FFC20E]"
-              : "text-[var(--mut)] hover:text-[var(--ink)]"
-          }`}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="1" y="3" width="15" height="13" /><polygon points="16,8 20,8 23,11 23,16 16,16 16,8" /><circle cx="5.5" cy="18.5" r="2.5" /><circle cx="18.5" cy="18.5" r="2.5" />
-          </svg>
-          <span>{locale === "en" ? "Employee / Lorry Owner Portal" : "සේවක / වාහන හිමිකරු (Employee)"}</span>
-        </button>
-      </div>
-
-      {accountMode === "employee" ? (
-        <EmployeePortal locale={locale} />
-      ) : (
-        <>
+    <main className="w-full">
+      <PageHeader first={locale === "en" ? "My" : "මගේ"} last={locale === "en" ? "bookings." : "වෙන්කිරීම්."} truck="maximo-tent" />
+      <PageBody>
       {/* STATE 1: NOT LOGGED IN */}
       {!mounted || profile?.role !== "customer" ? (
         <SignInForm role="customer" />
@@ -962,7 +909,7 @@ export default function CustomerPortalPage() {
         /* STATE 2: LOGGED IN ACCOUNT DASHBOARD */
         <div className="flex flex-col gap-5 sm:gap-6">
           {/* PROFILE SUMMARY BAR */}
-          <div className="p-4 sm:p-5 rounded-xl bg-gradient-to-r from-white via-[#FFFDF7] to-[#FFF7DB]/60 border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="ui-card p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="relative flex-shrink-0">
                 <div className="w-12 h-12 sm:w-13 sm:h-13 rounded-xl bg-gradient-to-br from-[#FFC20E] to-[#E5AB00] flex items-center justify-center">
@@ -980,9 +927,6 @@ export default function CustomerPortalPage() {
                   <h2 className="text-base sm:text-lg font-semibold text-[var(--ink)] truncate">
                     {displayName}
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E6F4EA] text-[#137333] border border-[#CEEAD6]">
-                    {locale === "en" ? "Customer Account" : "පාරිභෝගික ගිණුම"}
-                  </span>
                 </div>
                 <p className="text-xs text-[var(--mut)] font-mono font-semibold mt-0.5">
                   {profile.phone}
@@ -993,147 +937,22 @@ export default function CustomerPortalPage() {
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
               <Link
                 href="/book-vehicle"
-                className="flex-1 sm:flex-initial min-h-[42px] px-4 sm:px-5 py-2.5 rounded-xl bg-[var(--y)] hover:bg-[#f0b400] text-[#26231B] text-xs font-semibold no-underline transition-all flex items-center justify-center gap-1.5"
+                className="ui-btn-dark flex-1 sm:flex-initial"
               >
-                + {locale === "en" ? "Book Individual Vehicle" : "නව වාහන වෙන්කිරීමක්"}
+                {locale === "en" ? "Book a vehicle" : "වෙන්කරන්න"}
               </Link>
               <button
                 onClick={handleSignOut}
-                className="min-h-[42px] px-4 py-2.5 rounded-xl border border-[var(--line)] bg-white text-[var(--ink)] text-xs font-bold hover:bg-red-50 hover:border-red-200 hover:text-red-700 cursor-pointer transition-colors flex-shrink-0"
+                className="ui-btn-plain flex-none"
               >
                 {locale === "en" ? "Sign Out" : "ඉවත් වන්න"}
               </button>
             </div>
           </div>
 
-          {/* ACCOUNT BOOKING METRICS SUMMARY */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className="p-4 rounded-xl bg-[var(--card)] border border-[var(--line)] hover:border-[#D5CCB4] hover:-translate-y-0.5 text-left cursor-pointer transition-all hover:shadow-sm"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[var(--mut)]">
-                  {locale === "en" ? "Total Bookings" : "මුළු වෙන්කිරීම්"}
-                </span>
-                <span className="w-7 h-7 rounded-lg bg-[var(--y3)] border border-[var(--y2)] flex items-center justify-center text-[#5B4300] flex-shrink-0">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-                  </svg>
-                </span>
-              </div>
-              <span className="text-2xl sm:text-[26px] font-semibold text-[var(--ink)] mt-2 block font-mono tabular-nums">
-                {isBookingsLoading ? "..." : counts.all}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter((prev) => (prev === "pending" ? "all" : "pending"))}
-              className={`p-4 rounded-xl bg-[var(--card)] border hover:-translate-y-0.5 text-left cursor-pointer transition-all hover:shadow-sm ${
-                statusFilter === "pending"
-                  ? "border-amber-500 ring-2 ring-amber-400/25"
-                  : "border-amber-200/90 hover:border-amber-300"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-amber-800">
-                  {locale === "en" ? "Pending & Payment" : "පරීක්ෂාවට / ගෙවීමට"}
-                </span>
-                <span className="w-7 h-7 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 flex-shrink-0">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
-                  </svg>
-                </span>
-              </div>
-              <div className="flex items-baseline gap-2 mt-2">
-                <span className="text-2xl sm:text-[26px] font-semibold text-amber-800 font-mono tabular-nums">
-                  {isBookingsLoading ? "..." : counts.pending}
-                </span>
-                {!isBookingsLoading && counts.awaitingPay > 0 && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#FFF3CD] text-[#7A5600] border border-[#FFE082]">
-                    {counts.awaitingPay} {locale === "en" ? "Pay Now" : "ගෙවන්න"}
-                  </span>
-                )}
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStatusFilter((prev) => (prev === "approved" ? "all" : "approved"))}
-              className={`p-4 rounded-xl bg-[var(--card)] border hover:-translate-y-0.5 text-left cursor-pointer transition-all hover:shadow-sm ${
-                statusFilter === "approved"
-                  ? "border-[#137333] ring-2 ring-[#137333]/20"
-                  : "border-emerald-200 hover:border-emerald-300"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#137333]">
-                  {locale === "en" ? "Approved & Active" : "අනුමත / සක්‍රීය"}
-                </span>
-                <span className="w-7 h-7 rounded-lg bg-[#E6F4EA] border border-[#CEEAD6] flex items-center justify-center text-[#137333] flex-shrink-0">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                </span>
-              </div>
-              <span className="text-2xl sm:text-[26px] font-semibold text-[#137333] mt-2 block font-mono tabular-nums">
-                {isBookingsLoading ? "..." : counts.approved}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setStatusFilter((prev) =>
-                  prev === "completed" || prev === "cancelled"
-                    ? "all"
-                    : counts.completed === 0 && counts.cancelled > 0
-                      ? "cancelled"
-                      : "completed"
-                )
-              }
-              className={`p-4 rounded-xl bg-[var(--card)] border hover:-translate-y-0.5 text-left cursor-pointer transition-all hover:shadow-sm ${
-                statusFilter === "completed" || statusFilter === "cancelled"
-                  ? "border-[#26231B] ring-2 ring-[#26231B]/15"
-                  : "border-[var(--line)] hover:border-[#D5CCB4]"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[var(--mut)]">
-                  {locale === "en" ? "Completed / Cancelled" : "අවසන් / අවලංගු"}
-                </span>
-                <span className="w-7 h-7 rounded-lg bg-[var(--bg)] border border-[var(--line)] flex items-center justify-center text-[var(--mut)] flex-shrink-0">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
-                  </svg>
-                </span>
-              </div>
-              <span className="text-2xl sm:text-[26px] font-semibold text-[var(--ink)] mt-2 block font-mono tabular-nums">
-                {isBookingsLoading ? "..." : counts.completed + counts.cancelled}
-              </span>
-            </button>
-          </div>
-
           {/* MY BOOKINGS LIST */}
           <div className="flex flex-col gap-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base sm:text-lg font-semibold text-[var(--ink)] tracking-tight">
-                    {locale === "en" ? "My Bookings & Approval Timeline" : "මගේ වෙන්කිරීම් සහ අනුමැතිය"}
-                  </h3>
-                  <span className="px-2.5 py-0.5 rounded-md bg-[var(--card)] border border-[var(--line)] text-xs font-mono font-bold text-[var(--ink)]">
-                    {profile.phone}
-                  </span>
-                </div>
-                <p className="text-xs text-[var(--mut)] mt-0.5">
-                  {locale === "en"
-                    ? "Updates automatically in real time as Head Office reviews or approves your booking."
-                    : "ප්‍රධාන කාර්යාලය වෙන්කිරීම් අනුමත කළ සැණින් ස්වයංක්‍රීයව මෙහි යාවත්කාලීන වේ."}
-                </p>
-              </div>
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <button
                   type="button"
@@ -1143,7 +962,7 @@ export default function CustomerPortalPage() {
                   }}
                   className="flex-1 sm:flex-initial min-h-[38px] px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--card)] text-xs font-bold text-[var(--ink)] hover:bg-[var(--y3)] cursor-pointer transition-colors"
                 >
-                  {locale === "en" ? "Switch Phone / ID" : "වෙනත් අංකයක් / ID"}
+                  {locale === "en" ? "Find by ID" : "ID එකෙන් සොයන්න"}
                 </button>
                 <button
                   type="button"
@@ -1164,13 +983,13 @@ export default function CustomerPortalPage() {
             {showLookupForm && (
               <form
                 onSubmit={handleSwitchOrLookup}
-                className="p-4 sm:p-5 rounded-xl bg-[var(--card)] border border-[var(--y2)] flex flex-col gap-3"
+                className="p-4 sm:p-5 ui-card flex flex-col gap-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[var(--ink)]">
                     {locale === "en"
-                      ? "Check another Phone Number or Booking Tracking ID"
-                      : "වෙනත් දුරකථන අංකයක් හෝ Booking ID අංකයක් පරීක්ෂා කරන්න"}
+                      ? "Booking ID"
+                      : "Booking ID අංකය"}
                   </span>
                   <button
                     type="button"
@@ -1185,12 +1004,12 @@ export default function CustomerPortalPage() {
                     type="text"
                     placeholder={
                       locale === "en"
-                        ? "e.g. 07XXXXXXXX or ST-BK-XXXX"
-                        : "උදා: 07XXXXXXXX හෝ ST-BK-XXXX"
+                        ? "ST-BK-XXXX"
+                        : "ST-BK-XXXX"
                     }
                     value={lookupInput}
                     onChange={(e) => setLookupInput(e.target.value)}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-mono text-[var(--ink)] focus:outline-none focus:border-[var(--ink)]"
+                    className="ui-field min-w-0 flex-1"
                   />
                   <button
                     type="submit"
@@ -1223,7 +1042,7 @@ export default function CustomerPortalPage() {
                 {(
                   [
                     { key: "all", labelEn: `All (${counts.all})`, labelSi: `සියල්ල (${counts.all})` },
-                    { key: "pending", labelEn: `Pending Approval (${counts.pending})`, labelSi: `අනුමැතියට (${counts.pending})` },
+                    { key: "pending", labelEn: `Pending (${counts.pending})`, labelSi: `අනුමැතියට (${counts.pending})` },
                     { key: "approved", labelEn: `Approved (${counts.approved})`, labelSi: `අනුමත (${counts.approved})` },
                     { key: "completed", labelEn: `Completed (${counts.completed})`, labelSi: `අවසන් (${counts.completed})` },
                     { key: "cancelled", labelEn: `Cancelled (${counts.cancelled})`, labelSi: `අවලංගු (${counts.cancelled})` },
@@ -1248,7 +1067,7 @@ export default function CustomerPortalPage() {
             {isBookingsLoading ? (
               <div className="flex flex-col gap-3">
                 {[...Array(2)].map((_, i) => (
-                  <div key={i} className="h-36 rounded-xl bg-[var(--card)] border border-[var(--line)]" />
+                  <div key={i} className="h-36 ui-card" />
                 ))}
               </div>
             ) : myBookings.length === 0 ? (
@@ -1263,13 +1082,8 @@ export default function CustomerPortalPage() {
                 </div>
                 <p className="text-sm font-bold text-[var(--ink)]">
                   {locale === "en"
-                    ? `No bookings found for ${profile.phone} yet.`
-                    : `${profile.phone} දුරකථන අංකයට අදාළව තවමත් වෙන්කිරීම් නොමැත.`}
-                </p>
-                <p className="text-xs text-[var(--mut)] max-w-md">
-                  {locale === "en"
-                    ? "Booked with another phone number or have a Tracking ID (e.g. ST-BK-XXXX)? Enter it below or create a new booking."
-                    : "වෙනත් දුරකථන අංකයකින් වෙන්කළා නම් හෝ Booking ID (උදා: ST-BK-XXXX) ඇත්නම් පහතින් ඇතුළත් කර පරීක්ෂා කරන්න."}
+                    ? `No bookings for ${profile.phone}.`
+                    : `${profile.phone} අංකයට වෙන්කිරීම් නැත.`}
                 </p>
 
                 <form
@@ -1280,12 +1094,12 @@ export default function CustomerPortalPage() {
                     type="text"
                     placeholder={
                       locale === "en"
-                        ? "Phone (07XXXXXXXX) or ST-BK-XXXX"
-                        : "දුරකථන අංකය හෝ ST-BK-XXXX"
+                        ? "ST-BK-XXXX"
+                        : "ST-BK-XXXX"
                     }
                     value={lookupInput}
                     onChange={(e) => setLookupInput(e.target.value)}
-                    className="flex-1 px-3.5 py-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] text-xs font-mono text-[var(--ink)] focus:outline-none focus:border-[var(--ink)]"
+                    className="ui-field min-w-0 flex-1"
                   />
                   <button
                     type="submit"
@@ -1307,7 +1121,7 @@ export default function CustomerPortalPage() {
                   href="/book-vehicle"
                   className="mt-2 px-5 py-2.5 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-semibold no-underline hover:opacity-90"
                 >
-                  {locale === "en" ? "Book Individual Vehicle Now" : "දැන්ම වාහනයක් වෙන්කරන්න"}
+                  {locale === "en" ? "Book a vehicle" : "වාහනයක් වෙන්කරන්න"}
                 </Link>
               </div>
             ) : filteredBookings.length === 0 ? (
@@ -1406,7 +1220,7 @@ export default function CustomerPortalPage() {
                   return (
                     <div
                       key={b.id}
-                      className={`relative overflow-hidden rounded-xl bg-[var(--card)] border transition-all duration-200 hover:shadow-md ${
+                      className={`relative overflow-hidden rounded-[28px] bg-[var(--card)] border transition-all duration-200 hover:shadow-md ${
                         b.status === "awaiting_payment"
                           ? "border-[#FFC20E] ring-1 ring-[#FFC20E]/30"
                           : b.status === "cancelled"
@@ -2066,8 +1880,7 @@ export default function CustomerPortalPage() {
           </div>
         </div>
       )}
-        </>
-      )}
+      </PageBody>
     </main>
   );
 }

@@ -2,8 +2,11 @@
 
 import React, { useState, useEffect } from "react";
 import { useLanguage } from "@/context/LanguageContext";
+import { PageBody, PageHeader } from "@/components/PageHeader";
 import { Review, subscribeReviews } from "@/lib/db-services";
 import { submitReviewAction } from "@/actions";
+import { formatReviewDate } from "@/lib/review-date";
+import { todayYmd } from "@/lib/ledger";
 
 export default function ReviewsPage() {
   const { locale } = useLanguage();
@@ -14,11 +17,9 @@ export default function ReviewsPage() {
 
   const [newReview, setNewReview] = useState({
     name: "",
-    role: "",
-    stars: 5,
-    route: "",
-    commentEn: "",
-    commentSi: "",
+    date: todayYmd(),
+    company: "",
+    comment: "",
   });
 
   useEffect(() => {
@@ -38,28 +39,28 @@ export default function ReviewsPage() {
 
   const handleAddReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReview.name.trim() || !newReview.commentEn.trim()) return;
+    if (!newReview.name.trim() || !newReview.comment.trim()) return;
     setSubmitting(true);
     try {
       const res = await submitReviewAction({
         name: newReview.name,
-        role: newReview.role || (locale === "en" ? "Verified Client" : "පාරිභෝගික"),
-        rating: newReview.stars,
-        route: newReview.route || (locale === "en" ? "Island-wide" : "දිවයින පුරා"),
-        commentEn: newReview.commentEn,
-        commentSi: newReview.commentSi || newReview.commentEn,
+        role: newReview.company.trim(),
+        route: "",
+        date: newReview.date,
+        commentEn: newReview.comment,
+        commentSi: newReview.comment,
       });
 
       if (res.success) {
         const addedReview: Review = {
           id: res.data.id,
           name: res.data.name,
-          role: newReview.role || "Verified Client",
+          role: newReview.company.trim(),
           stars: res.data.rating,
-          route: res.data.service,
+          route: "",
           commentEn: res.data.comment,
           commentSi: res.data.comment,
-          date: "Just now",
+          date: newReview.date,
           createdAt: res.data.createdAt,
         };
         setReviews((prev) => {
@@ -67,14 +68,7 @@ export default function ReviewsPage() {
           return [addedReview, ...prev];
         });
         setShowAddModal(false);
-        setNewReview({
-          name: "",
-          role: "",
-          stars: 5,
-          route: "",
-          commentEn: "",
-          commentSi: "",
-        });
+        setNewReview({ name: "", date: todayYmd(), company: "", comment: "" });
       } else {
         alert(res.error || "Failed to submit review.");
       }
@@ -86,100 +80,60 @@ export default function ReviewsPage() {
     }
   };
 
-  const avgRating =
-    reviews.length > 0
-      ? (
-          reviews.reduce((acc, r) => acc + (r.stars || 5), 0) / reviews.length
-        ).toFixed(1)
-      : "5.0";
-
   return (
-    <main className="p-4 lg:p-[24px_32px] flex flex-col gap-6 max-w-5xl">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex flex-col gap-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--y3)] text-[#5B4300] text-xs font-bold w-fit border border-[var(--y2)]">
-            <span>
-              {loading
-                ? "Loading verified reviews..."
-                : reviews.length === 0
-                ? (locale === "en" ? "0 Verified Reviews" : "සමාලෝචන 0 ක්")
-                : `${avgRating} / 5 Rating (${reviews.length} Verified Reviews)`}
-            </span>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold text-[var(--ink)]">
-            {locale === "en"
-              ? "Customer Reviews & Experiences"
-              : "පාරිභෝගික අදහස් සහ සමාලෝචන"}
-          </h1>
-          <p className="text-[var(--mut)] text-sm leading-relaxed">
-            {locale === "en"
-              ? "Authentic, live-synced feedback from businesses, cargo distributors, and vehicle owners across Sri Lanka."
-              : "සිතුමිණ ප්‍රවාහන සේවාව සමඟ එක්වූ ව්‍යාපාරිකයන් සහ පාරිභෝගිකයන්ගේ සැබෑ අදහස්."}
-          </p>
-        </div>
-
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex-none px-4 py-2.5 rounded-xl bg-[var(--y)] text-[#26231B] font-extrabold text-xs cursor-pointer hover:opacity-90 shadow-xs flex items-center gap-1.5 transition-all"
-        >
-          <span>{locale === "en" ? "Write a Review" : "ඔබගේ අදහස ලියන්න"}</span>
-        </button>
-      </div>
+    <main className="w-full">
+      <PageHeader first={locale === "en" ? "What" : "අපේ පාරිභෝගිකයන්"} last={locale === "en" ? "people say." : "කියන දේ."} truck="dimo-batta" />
+      <PageBody>
+      <button type="button" onClick={() => setShowAddModal(true)} className="ui-btn-dark sm:self-start">
+        {locale === "en" ? "Write a review" : "අදහසක් ලියන්න"}
+      </button>
 
       {loading ? (
         <div className="p-12 text-center text-[var(--mut)] text-sm">
-          Loading live reviews from Firebase...
+          ...
         </div>
       ) : reviews.length === 0 ? (
-        <div className="p-12 text-center text-[var(--mut)] text-sm rounded-2xl border border-dashed border-[var(--line)]">
+        <div className="ui-card p-10 text-center text-[15px] text-[#6F6A5A]">
           {locale === "en"
-            ? "No customer reviews yet. Be the first to share your experience!"
-            : "තවමත් පාරිභෝගික අදහස් නොමැත. ඔබේ අදහස පළමුවෙන් එකතු කරන්න!"}
+            ? "No reviews yet."
+            : "තවම අදහස් නැත."}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {reviews.map((rev) => (
             <div
               key={rev.id}
-              className="p-5 rounded-2xl bg-[var(--card)] border border-[var(--line)] shadow-xs flex flex-col justify-between gap-4 hover:border-[#FFC20E] transition-all"
+              className="ui-card flex flex-col justify-between gap-4 p-5"
             >
               <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex text-[#FFC20E] text-sm">
-                    {"★".repeat(rev.stars || 5)}
-                  </div>
-                  <span className="text-[11px] text-[var(--mut)] font-medium">
-                    {rev.date || "Recently"}
+                {formatReviewDate(rev.date, locale) && (
+                  <span className="text-[13px] text-[#6F6A5A] font-medium">
+                    {formatReviewDate(rev.date, locale)}
                   </span>
-                </div>
-                <p className="text-xs text-[var(--ink)] leading-relaxed italic">
+                )}
+                <p className="m-0 text-[15px] leading-relaxed text-[#26231B]">
                   &ldquo;{locale === "en" ? rev.commentEn : rev.commentSi || rev.commentEn}&rdquo;
                 </p>
               </div>
 
               <div className="border-t border-[var(--line)] pt-3 flex flex-col">
-                <strong className="text-xs text-[var(--ink)]">{rev.name}</strong>
-                <span className="text-[11px] text-[var(--mut)]">{rev.role}</span>
-                <span className="text-[10.5px] text-[#1E9E5A] font-semibold mt-0.5 flex items-center gap-1">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                  <span>{rev.route}</span>
-                </span>
+                <strong className="text-[15px] text-[#26231B]">{rev.name}</strong>
+                <span className="text-[13px] text-[#6F6A5A]">{rev.role}</span>
               </div>
             </div>
           ))}
         </div>
       )}
 
+      </PageBody>
+
       {/* Modal: Write a Review */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-[var(--card)] w-full max-w-lg rounded-3xl p-6 sm:p-7 border border-[var(--line)] shadow-2xl flex flex-col gap-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-[var(--line)] pb-3">
-              <h2 className="text-lg font-extrabold text-[var(--ink)]">
-                {locale === "en" ? "Submit Your Feedback" : "ඔබගේ සමාලෝචනය ඇතුළත් කරන්න"}
+              <h2 className="ui-title">
+                {locale === "en" ? "Your review" : "ඔබේ අදහස"}
               </h2>
               <button
                 onClick={() => setShowAddModal(false)}
@@ -190,95 +144,59 @@ export default function ReviewsPage() {
             </div>
 
             <form onSubmit={handleAddReview} className="flex flex-col gap-3.5">
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Rating" : "තරු ඇගයීම"}
-                </label>
-                <div className="flex gap-2">
-                  {[1, 2, 3, 4, 5].map((star) => (
-                    <button
-                      key={star}
-                      type="button"
-                      onClick={() => setNewReview({ ...newReview, stars: star })}
-                      className="text-2xl cursor-pointer bg-transparent border-0 p-0 text-[#FFC20E] transition-transform hover:scale-110"
-                    >
-                      {star <= newReview.stars ? "★" : "☆"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[var(--ink)]">
-                    {locale === "en" ? "Your Name" : "ඔබගේ නම"} *
+                <div className="flex flex-col">
+                  <label htmlFor="review-name" className="ui-label">
+                    {locale === "en" ? "Your name" : "ඔබගේ නම"} *
                   </label>
                   <input
+                    id="review-name"
                     required
                     type="text"
                     value={newReview.name}
-                    onChange={(e) =>
-                      setNewReview({ ...newReview, name: e.target.value })
-                    }
-                    className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                    onChange={(e) => setNewReview({ ...newReview, name: e.target.value })}
+                    className="ui-field"
                   />
                 </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="text-xs font-bold text-[var(--ink)]">
-                    {locale === "en" ? "Designation / Role" : "තනතුර / ව්‍යාපාරය"}
+                <div className="flex flex-col">
+                  <label htmlFor="review-date" className="ui-label">
+                    {locale === "en" ? "Date" : "දිනය"}
                   </label>
                   <input
-                    type="text"
-                    value={newReview.role}
-                    onChange={(e) =>
-                      setNewReview({ ...newReview, role: e.target.value })
-                    }
-                    className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                    id="review-date"
+                    type="date"
+                    max={todayYmd()}
+                    value={newReview.date}
+                    onChange={(e) => setNewReview({ ...newReview, date: e.target.value })}
+                    className="ui-field"
                   />
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Transport Route" : "ප්‍රවාහන මාර්ගය"}
+              <div className="flex flex-col">
+                <label htmlFor="review-company" className="ui-label">
+                  {locale === "en" ? "Company" : "ව්‍යාපාරය"}
                 </label>
                 <input
+                  id="review-company"
                   type="text"
-                  value={newReview.route}
-                  onChange={(e) =>
-                    setNewReview({ ...newReview, route: e.target.value })
-                  }
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                  value={newReview.company}
+                  onChange={(e) => setNewReview({ ...newReview, company: e.target.value })}
+                  className="ui-field"
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Review (English)" : "අදහස (ඉංග්‍රීසි)"} *
+              <div className="flex flex-col">
+                <label htmlFor="review-text" className="ui-label">
+                  {locale === "en" ? "Your review" : "ඔබගේ අදහස"} *
                 </label>
                 <textarea
+                  id="review-text"
                   required
-                  rows={2}
-                  value={newReview.commentEn}
-                  onChange={(e) =>
-                    setNewReview({ ...newReview, commentEn: e.target.value })
-                  }
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-xs font-bold text-[var(--ink)]">
-                  {locale === "en" ? "Review (Sinhala - Optional)" : "අදහස (සිංහල)"}
-                </label>
-                <textarea
-                  rows={2}
-                  value={newReview.commentSi}
-                  onChange={(e) =>
-                    setNewReview({ ...newReview, commentSi: e.target.value })
-                  }
-                  className="p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] outline-none focus:border-[#FFC20E]"
+                  rows={4}
+                  value={newReview.comment}
+                  onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })}
+                  className="ui-field"
                 />
               </div>
 
@@ -286,16 +204,16 @@ export default function ReviewsPage() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="px-4 py-2.5 rounded-xl bg-[var(--bg)] text-[var(--ink)] text-xs font-bold border-0 cursor-pointer hover:bg-[var(--line)]"
+                  className="ui-btn-plain"
                 >
                   {locale === "en" ? "Cancel" : "අවලංගු කරන්න"}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2.5 rounded-xl bg-[var(--y)] text-[#26231B] text-xs font-extrabold border-0 cursor-pointer hover:opacity-90 disabled:opacity-50"
+                  className="ui-btn-dark"
                 >
-                  {submitting ? "Saving to Database..." : locale === "en" ? "Submit Review" : "ඇතුළත් කරන්න"}
+                  {submitting ? "Saving..." : locale === "en" ? "Submit review" : "ඇතුළත් කරන්න"}
                 </button>
               </div>
             </form>

@@ -1,0 +1,106 @@
+/* Only transform and opacity are animated, so the phone's GPU does the work. */
+
+/*
+ * Trucks drive forwards, right to left: the old one leaves on the left, then the next one
+ * comes in from the right. They stay solid and never overlap; the scene clips them.
+ */
+.truck {
+  opacity: 0;
+  transform: translate3d(112%, 0, 0);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.truck[data-state="active"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: transform 950ms cubic-bezier(0.16, 1, 0.3, 1) 340ms;
+}
+.truck[data-state="leaving"] {
+  opacity: 1;
+  transform: translate3d(-140%, 0, 0);
+  transition: transform 520ms cubic-bezier(0.55, 0, 0.85, 0.5);
+}
+
+/* Desktop: the headline is on the left, so the old truck fades out before it gets there */
+@media (min-width: 1024px) {
+  .truck[data-state="leaving"] {
+    opacity: 0;
+    transform: translate3d(-45%, 0, 0);
+    transition: transform 460ms cubic-bezier(0.5, 0, 0.9, 0.6), opacity 280ms ease-in 60ms;
+  }
+}
+
+/* Headlines: drop in from above, leave downwards; the second line follows the first */
+.line {
+  opacity: 0;
+  transform: translate3d(0, -28px, 0);
+}
+.headline[data-state="active"] .line {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1) 260ms, opacity 420ms ease-out 260ms;
+}
+.headline[data-state="active"] .line + .line {
+  transition-delay: 350ms;
+}
+.headline[data-state="leaving"] .line {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition: transform 260ms ease-in, opacity 220ms ease-in;
+}
+
+/* Brush stroke under the last line: painted from left to right once the words have landed */
+.brush {
+  position: absolute;
+  z-index: -1;
+  left: -0.05em;
+  bottom: -0.17em;
+  width: calc(100% + 0.12em);
+  height: 0.26em;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+:global(html[lang="si"]) .brush {
+  bottom: -0.16em;
+  height: 0.3em;
+}
+.headline[data-state="active"] .brush {
+  transform: scaleX(1);
+  transition: transform 560ms cubic-bezier(0.3, 0.8, 0.3, 1) 800ms;
+}
+.headline[data-state="leaving"] .brush {
+  transform: scaleX(1);
+}
+
+/* Scenery */
+.cloud {
+  animation: drift 13s ease-in-out infinite alternate;
+}
+.cloudSlow {
+  animation: drift 18s ease-in-out -7s infinite alternate-reverse;
+}
+.palm {
+  transform-origin: 52% 100%;
+  animation: sway 4.5s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(-9%, 0, 0); }
+  to { transform: translate3d(9%, 5%, 0); }
+}
+@keyframes sway {
+  from { transform: rotate(-1.8deg); }
+  to { transform: rotate(2.2deg); }
+}
+.paused .cloud,
+.paused .cloudSlow,
+.paused .palm {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cloud,
+  .cloudSlow,
+  .palm {
+    animation: none;
+  }
+}

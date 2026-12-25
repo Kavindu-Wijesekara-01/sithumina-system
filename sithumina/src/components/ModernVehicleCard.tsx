@@ -1,5 +1,6 @@
 "use client";
 
+import { tidySize, tidyWeight, vehicleName } from "@/lib/vehicle-text";
 import React from "react";
 import type { Lorry } from "@/lib/mock-lorries";
 
@@ -51,7 +52,7 @@ export function getCutoutImageForLorry(
   if (txt.includes("batta") || txt.includes("dimo") || txt.includes("tata ace")) return "/vehicles/dimo-batta.webp";
   if (txt.includes("leyland") || txt.includes("laylend") || txt.includes("layland")) {
     if (txt.includes("power door") || txt.includes("ll-6225") || txt.includes("14.5")) {
-      return "/vehicles/leyland-power-door.webp";
+      return "/vehicles/leyland-power-door-v2.webp";
     }
     return "/vehicles/leyland-box.webp";
   }
@@ -68,145 +69,58 @@ export function getCutoutImageForLorry(
 export interface ModernVehicleCardProps {
   lorry: Lorry;
   locale: string;
-  distanceKm?: number | null;
   priority?: boolean;
   onSelect: (lorry: Lorry) => void;
   onBook: (lorry: Lorry) => void;
 }
 
-export function ModernVehicleCard({
-  lorry,
-  locale,
-  distanceKm,
-  priority = false,
-  onSelect,
-  onBook,
-}: ModernVehicleCardProps) {
-  const cutoutSrc = getCutoutImageForLorry(lorry);
-  const baseCity = getLorryBaseCity(lorry);
+export function ModernVehicleCard({ lorry, locale, priority = false, onSelect, onBook }: ModernVehicleCardProps) {
+  const en = locale === "en";
   const isAvailable = lorry.isAvailable !== false;
+  const name = vehicleName(lorry.vehicleType || (en ? "Lorry" : "ලොරිය"), lorry.plate);
+  const specs = [tidyWeight(lorry.maxWeight), tidySize(lorry.capacity)].filter(Boolean);
 
   return (
-    <article
-      className={`group flex flex-col h-full select-none ${
-        isAvailable ? "" : "opacity-80"
-      }`}
-    >
-      {/* UPPER FLOATING TRANSPARENT VEHICLE CUTOUT — overlaps cleanly across the top of the card */}
-      <div
-        onClick={() => onSelect(lorry)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onSelect(lorry);
-          }
-        }}
-        aria-label={`${lorry.vehicleType || "Fleet Lorry"} ${lorry.plate}`}
-        className="relative z-10 px-1 sm:px-2 -mb-8 sm:-mb-11 cursor-pointer focus:outline-none"
-      >
-        <div className="relative h-[116px] sm:h-[158px] flex items-end justify-center">
-          {/* Soft elliptical ground shadow beneath the floating tyres */}
-          <div
-            className="pointer-events-none absolute inset-x-4 sm:inset-x-7 bottom-1 h-3.5 rounded-full bg-[#1C1810]/22 blur-md transition-transform duration-300 group-hover:scale-105"
-            aria-hidden="true"
-          />
-          <img
-            src={cutoutSrc}
-            alt={`${lorry.vehicleType || "Sithumina Lorry"} ${lorry.plate}`}
-            loading="eager"
-            decoding="async"
-            fetchPriority={priority ? "high" : "auto"}
-            className="relative z-10 max-h-full max-w-full w-auto h-full object-contain drop-shadow-[0_14px_18px_rgba(20,16,8,0.22)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 group-hover:scale-[1.04]"
-          />
-        </div>
-      </div>
-
-      {/* LOWER DETAILS CARD — tucked underneath the overlapping vehicle cutout */}
-      <div className="relative z-0 flex-1 flex flex-col justify-between rounded-[20px] sm:rounded-[24px] bg-white border border-[#EAE4D3] pt-10 sm:pt-12 px-2.5 pb-2.5 sm:px-4 sm:pb-4 shadow-[0_6px_24px_rgba(38,35,27,0.06)] group-hover:shadow-[0_16px_34px_-10px_rgba(38,35,27,0.16)] group-hover:border-[#FFC20E]/80 transition-all duration-300">
-        <div className="flex flex-col gap-1.5 sm:gap-2">
-          {/* Header Row: Plate Pill + Availability */}
-          <div className="flex items-center justify-between gap-1">
-            <span className="font-mono text-[9.5px] sm:text-[11px] font-black px-1.5 sm:px-2 py-0.5 rounded-md bg-[#26231B] text-[#FFC20E] tracking-wide truncate max-w-[65%]">
-              {lorry.plate}
-            </span>
-
-            {isAvailable ? (
-              <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-1.5 py-0.5 rounded-full shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                <span>{locale === "en" ? "Ready" : "ඇත"}</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-[9.5px] sm:text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-full shrink-0">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                <span>{locale === "en" ? "Busy" : "කාර්යබහුල"}</span>
-              </span>
-            )}
-          </div>
-
-          {/* Vehicle Model / Type Title */}
-          <h3 className="text-[12.5px] sm:text-[15.5px] font-black text-[#26231B] leading-tight m-0 truncate">
-            {lorry.vehicleType || "Lorry Fleet"}
-          </h3>
-
-          {/* Key Rental Specs Pills */}
-          <div className="flex flex-col gap-1 text-[10.5px] sm:text-xs text-[#6F6A5A] bg-[#FAF8F2] rounded-xl p-1.5 sm:p-2 border border-[#F0ECE0]">
-            {lorry.maxWeight && (
-              <div className="flex items-center justify-between gap-1 truncate">
-                <span className="text-[9.5px] sm:text-[11px] text-[#7D7765]">
-                  {locale === "en" ? "Payload" : "ධාරිතාව"}
-                </span>
-                <span className="font-bold text-[#26231B] truncate">{lorry.maxWeight}</span>
-              </div>
-            )}
-            {lorry.capacity && (
-              <div className="flex items-center justify-between gap-1 truncate">
-                <span className="text-[9.5px] sm:text-[11px] text-[#7D7765]">
-                  {locale === "en" ? "Size" : "ප්‍රමාණය"}
-                </span>
-                <span className="font-semibold text-[#26231B] truncate">{lorry.capacity}</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-1 truncate">
-              <span className="text-[9.5px] sm:text-[11px] text-[#7D7765]">
-                {locale === "en" ? "Base" : "නගරය"}
-              </span>
-              <span className="font-bold text-[#26231B] truncate">
-                {baseCity}
-                {typeof distanceKm === "number" ? ` · ${Math.round(distanceKm)}km` : ""}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Action Buttons */}
-        <div className="flex items-center gap-1.5 sm:gap-2 mt-2.5 sm:mt-3 pt-2 border-t border-[#F2EFE5]">
-          <button
-            type="button"
-            onClick={() => onSelect(lorry)}
-            className="px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-[#F5F2E8] hover:bg-[#EAE4D3] text-[10.5px] sm:text-xs font-bold text-[#26231B] transition-colors cursor-pointer border-0 shrink-0"
-          >
-            {locale === "en" ? "Specs" : "විස්තර"}
-          </button>
-          {isAvailable ? (
+    <article className="flex h-full min-w-0 flex-col">
+      {/* The cutout has no background: it stands on the card and rises above its top edge */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={getCutoutImageForLorry(lorry)}
+        alt=""
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        fetchPriority={priority ? "high" : "auto"}
+        className={`pointer-events-none relative z-10 -mx-[3%] aspect-[900/576] w-[106%] max-w-none object-contain ${isAvailable ? "" : "opacity-60"}`}
+      />
+      {/* Margin and padding are shares of the card's width, like the picture's height */}
+      <div className="ui-card relative -mt-[42%] flex flex-1 flex-col !rounded-[22px] px-3 pb-3 pt-[43%] lg:px-4 lg:pb-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="ui-title line-clamp-2 !text-[19px] !leading-[1.15] lg:!text-[23px]">
+            {/* The whole card opens the details; only Book sits above this link */}
             <button
               type="button"
-              onClick={() => onBook(lorry)}
-              className="flex-1 py-1.5 sm:py-2 px-2 rounded-xl bg-[#FFC20E] hover:bg-[#f0b400] active:scale-[0.98] text-[#26231B] text-[10.5px] sm:text-xs font-black border-0 cursor-pointer transition-all shadow-[0_3px_10px_rgba(255,194,14,0.3)] truncate"
+              onClick={() => onSelect(lorry)}
+              aria-label={`${name} ${lorry.plate}, ${en ? "details" : "විස්තර"}`}
+              className="cursor-pointer border-0 bg-transparent p-0 text-left text-inherit [font:inherit] after:absolute after:inset-0 after:content-['']"
             >
-              {locale === "en" ? "Rent / Book" : "වෙන්කරන්න"}
+              {name}
             </button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="flex-1 py-1.5 sm:py-2 px-2 rounded-xl bg-neutral-100 text-neutral-400 text-[10.5px] sm:text-xs font-bold border border-neutral-200 cursor-not-allowed truncate"
-            >
-              {locale === "en" ? "Unavailable" : "සේවයේ නැත"}
-            </button>
-          )}
+          </h2>
+          <p className="m-0 truncate text-[12.5px] text-[#6F6A5A]">{lorry.plate}</p>
+          {specs.map((spec) => (
+            <p key={spec} className="m-0 truncate text-[13px] font-semibold text-[#26231B]">
+              {spec}
+            </p>
+          ))}
         </div>
+        <button
+          type="button"
+          disabled={!isAvailable}
+          onClick={() => onBook(lorry)}
+          className="relative z-10 mt-2.5 h-9 w-full cursor-pointer rounded-[11px] border-0 bg-[#FFC20E] px-2 text-[13px] font-bold text-[#1D1B16] active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-[#ECEAE3] disabled:text-[#6F6A5A]"
+        >
+          {isAvailable ? (en ? "Book" : "වෙන්කරන්න") : en ? "Busy" : "කාර්යබහුල"}
+        </button>
       </div>
     </article>
   );

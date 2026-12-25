@@ -65,7 +65,7 @@ export const Sidebar: React.FC = () => {
             <Link
               key={item.key}
               href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[14px] font-semibold transition-colors no-underline ${
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-[14px] text-[14px] font-semibold transition-colors no-underline ${
                 isActive
                   ? "bg-[var(--y)] text-[#26231B] font-bold shadow-xs"
                   : "text-[var(--ink)] hover:bg-[var(--y3)]"
@@ -93,7 +93,7 @@ export const Sidebar: React.FC = () => {
         <div className="mt-2 pt-2 border-t border-[var(--line)]">
           <Link
             href="/login"
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[14px] font-semibold transition-colors no-underline ${
+            className={`flex items-center gap-3 px-3 py-2.5 rounded-[14px] text-[14px] font-semibold transition-colors no-underline ${
               pathname === "/login"
                 ? "bg-[var(--y)] text-[#26231B] font-bold shadow-xs"
                 : "text-[var(--ink)] hover:bg-[var(--y3)]"

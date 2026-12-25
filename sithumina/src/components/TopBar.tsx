@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { BrandLogo } from "./BrandLogo";
 import { Logo } from "./Logo";
 import { PhoneLinks } from "./PhoneLinks";
 import { LanguageSwitch } from "./LanguageSwitch";
@@ -23,7 +24,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[var(--y)] text-[#26231B] shadow-sm select-none">
+    <header className="sticky top-0 z-40 w-full select-none rounded-b-[28px] bg-[var(--y)] lg:rounded-none pt-[env(safe-area-inset-top)] text-[#26231B]">
       {/* DESKTOP TOP BAR (≥1024px, ~72px high, 3 columns) */}
       <div className="hidden lg:grid grid-cols-[240px_1fr_auto] items-center h-[72px] px-6 gap-4 max-w-[1920px] mx-auto">
         {/* Left Column: Logo mark from public/logo.png */}
@@ -44,7 +45,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
               unoptimized
             />
             <div className="flex flex-col items-stretch w-fit">
-              <h1
+              <span
                 className="text-[24px] sm:text-[26px] font-black tracking-tight text-[#C51616] leading-none m-0 select-none text-center whitespace-nowrap"
                 style={{
                   WebkitTextStroke: "1px #ffffff",
@@ -53,7 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
                 }}
               >
                 SITHUMINA TRANSPORT
-              </h1>
+              </span>
               <PhoneLinks
                 size="sm"
                 className="mt-1 w-full flex items-center justify-between gap-3"
@@ -107,84 +108,19 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileMenu }) => {
         </div>
       </div>
 
-      {/* MOBILE TOP BAR (<1024px, compact height ~50px) */}
-      <div className="lg:hidden flex items-center justify-between h-[50px] sm:h-[54px] px-2 sm:px-3 max-w-full">
-        {/* Left Aligned: Logo & Sinhala Text Horizontally */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {/* Logo */}
-          <Link
-            href="/"
-            className="flex items-center justify-center no-underline select-none flex-none"
-            aria-label="Sithumina Transport Home"
-          >
-            <Image
-              src="/logo.png"
-              alt="Sithumina Transport Logo"
-              width={48}
-              height={38}
-              className="h-[32px] sm:h-[34px] w-auto object-contain drop-shadow-xs"
-              priority
-              unoptimized
-            />
-          </Link>
-
-          {/* Sinhala Text (Top) & Phone numbers (Bottom, matching text width) */}
-          <div className="flex flex-col justify-center flex-none">
-            <Link href="/" className="no-underline select-none">
-              <h1
-                className="text-[13px] sm:text-[15px] font-black tracking-tight text-[#C51616] leading-tight m-0 whitespace-nowrap"
-                style={{
-                  WebkitTextStroke: "0.6px #ffffff",
-                  paintOrder: "stroke fill",
-                  textShadow: "0 0 1.5px rgba(255,255,255,0.9)",
-                }}
-              >
-                SITHUMINA TRANSPORT
-              </h1>
-            </Link>
-            <PhoneLinks
-              size="xs"
-              limit={2}
-              className="w-full flex items-center justify-between gap-2 mt-0.5"
-              itemClassName="!text-[9px] sm:!text-[10px]"
-            />
-          </div>
-
-          {/* 24 Hours / 365 Days Authentic Service Badge */}
-          <div className="flex items-center justify-center flex-none pl-0.5 select-none">
-            <Image
-              src="/service-badge.png"
-              alt="දින 365 පැය 24 පුරා"
-              width={50}
-              height={125}
-              className="h-[32px] sm:h-[34px] w-auto object-contain drop-shadow-xs select-none"
-              priority
-            />
-          </div>
-        </div>
-
-        {/* Right: Language toggle button and hamburger menu button */}
-        <div className="flex items-center gap-1 sm:gap-1.5 flex-none pl-1">
-          <LanguageSwitch variant="mobile" />
+      {/* PHONE AND TABLET BAR (<1024px): scales with the screen like the home hero (--u = 1px at 390px) */}
+      <div className="mx-auto flex h-[calc(var(--u)*60)] max-w-[600px] items-center justify-between px-[calc(var(--u)*12)] [--u:calc(min(100vw,600px)/390)] lg:hidden">
+        <BrandLogo priority />
+        <div className="flex flex-none items-center">
+          <LanguageSwitch variant="mobile" className="h-[calc(var(--u)*44)] w-[calc(var(--u)*36)] text-[length:calc(var(--u)*14)]" />
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label={t.menu}
-            className="w-[34px] h-[34px] rounded-[10px] bg-[rgba(38,35,27,0.12)] hover:bg-[rgba(38,35,27,0.2)] text-[#26231B] text-[18px] font-extrabold flex items-center justify-center cursor-pointer border-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
+            className="-mr-[calc(var(--u)*6)] flex h-[calc(var(--u)*44)] w-[calc(var(--u)*44)] cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-[#1D1B16] active:opacity-60"
           >
-            <svg
-              className="w-5 h-5 text-[#26231B]"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
+            <svg className="h-[calc(var(--u)*28)] w-[calc(var(--u)*28)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
         </div>

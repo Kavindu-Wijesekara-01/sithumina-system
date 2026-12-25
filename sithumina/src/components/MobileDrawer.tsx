@@ -105,7 +105,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
               unoptimized
             />
             <span className="font-black text-[17px] text-[#C51616] tracking-tight leading-none">
-              SITHUMINA TRANSPORTS
+              SITHUMINA TRANSPORT
             </span>
           </div>
           <button
@@ -113,14 +113,14 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="w-[36px] h-[36px] rounded-[10px] bg-[rgba(38,35,27,0.12)] hover:bg-[rgba(38,35,27,0.22)] active:scale-95 text-[#26231B] flex items-center justify-center cursor-pointer border-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
+            className="w-[36px] h-[36px] bg-transparent active:opacity-60 text-[#26231B] flex items-center justify-center cursor-pointer border-0 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
           >
             <svg
               className="w-5 h-5 text-[#26231B]"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
-              strokeWidth="2.5"
+              strokeWidth="3.2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -142,7 +142,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
                 key={item.key}
                 href={item.href}
                 onClick={onClose}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[14px] font-semibold transition-colors no-underline ${isActive
+                className={`flex items-center gap-3 px-4 py-3 rounded-[14px] text-[15px] font-semibold transition-colors no-underline ${isActive
                     ? "bg-[var(--y)] text-[#26231B] font-bold shadow-xs"
                     : "text-[var(--ink)] hover:bg-[var(--y3)]"
                   }`}
@@ -172,7 +172,7 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
             href="/login"
             onClick={onClose}
             suppressHydrationWarning
-            className="w-full block text-center border-0 bg-[#26231B] text-[var(--y)] text-[14px] font-extrabold py-3 px-4 rounded-[10px] cursor-pointer hover:bg-[#1a1813] transition-all no-underline shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
+            className="w-full block text-center border-0 bg-[#26231B] text-[var(--y)] text-[14px] font-extrabold py-3.5 px-4 rounded-[14px] cursor-pointer hover:bg-[#1a1813] transition-all no-underline shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#26231B]"
           >
             <span className="flex items-center justify-center gap-1.5" suppressHydrationWarning>
               {mounted && profile ? (

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Noto_Sans_Sinhala } from "next/font/google";
+import { Gemunu_Libre, Plus_Jakarta_Sans, Noto_Sans_Sinhala } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -8,7 +8,8 @@ import { AppShell } from "@/components/AppShell";
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["300", "400", "500", "600", "700", "800"],
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -16,6 +17,14 @@ const notoSinhala = Noto_Sans_Sinhala({
   variable: "--font-noto-sinhala",
   subsets: ["sinhala"],
   weight: ["400", "500", "600", "700", "800", "900"],
+  display: "swap",
+});
+
+// Headlines: signboard-style letters that cover both English and Sinhala
+const gemunu = Gemunu_Libre({
+  variable: "--font-gemunu",
+  subsets: ["latin"],
+  weight: ["600", "800"],
   display: "swap",
 });
 
@@ -56,11 +65,11 @@ export default function RootLayout({
       data-theme="light"
       style={{ colorScheme: "light" }}
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${notoSinhala.variable}`}
+      className={`${plusJakarta.variable} ${notoSinhala.variable} ${gemunu.variable}`}
     >
       <body
         suppressHydrationWarning
-        className={`${plusJakarta.variable} ${notoSinhala.variable} antialiased bg-[var(--bg)] text-[var(--ink)] min-h-screen flex flex-col`}
+        className={`${plusJakarta.variable} ${notoSinhala.variable} ${gemunu.variable} antialiased bg-[var(--bg)] text-[var(--ink)] min-h-screen flex flex-col`}
       >
         <LanguageProvider>
           <AuthProvider>
