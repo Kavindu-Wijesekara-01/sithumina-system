@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Cloud, Palm } from "@/components/Scenery";
+import { BrushLettering } from "./BrushLettering";
 
 // Nearest truck last, so it stands in front. The outer two only fit on wide screens.
 const TRUCKS = [
@@ -13,8 +14,9 @@ const TRUCKS = [
 /** The fleet in line under the evening sky; the footer below it is the road. */
 export function FooterScene() {
   return (
-    <div className="pointer-events-none relative w-full select-none overflow-hidden bg-[linear-gradient(to_bottom,var(--bg)_0%,#FFE9A8_38%,#FFC20E_100%)]" aria-hidden="true">
-      <div className="relative mx-auto h-[190px] w-full max-w-[600px] sm:h-[250px] lg:h-[270px] lg:max-w-6xl">
+    <div className="pointer-events-none relative w-full select-none overflow-hidden pt-7 bg-[linear-gradient(to_bottom,var(--bg)_0%,#FFE9A8_38%,#FFC20E_100%)] lg:pt-10">
+      <BrushLettering className="mx-auto block h-auto w-[80%] max-w-[330px] lg:max-w-[440px]" />
+      <div aria-hidden="true" className="relative mx-auto h-[190px] w-full max-w-[600px] sm:h-[250px] lg:h-[270px] lg:max-w-6xl">
         <div className="absolute left-1/2 top-[16%] aspect-square w-[62%] -translate-x-1/2 rounded-full bg-[linear-gradient(to_bottom,#FFD84D_15%,rgba(255,216,77,0)_80%)] lg:w-[38%]" />
         <Cloud className="left-[6%] top-[14%] w-[19%] lg:w-[10%]" />
         <Cloud className="right-[5%] top-[7%] w-[23%] lg:w-[12%]" />
