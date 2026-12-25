@@ -4,6 +4,8 @@ import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { AppShell } from "@/components/AppShell";
+import { siteConfig } from "@/lib/site-config";
+import { BUSINESS_JSON_LD, pageMetadata } from "@/lib/seo";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
@@ -29,22 +31,13 @@ const gemunu = Gemunu_Libre({
 });
 
 export const metadata: Metadata = {
-  title: "Sithumina Transport – Sri Lanka Lorry Transport & Logistics",
-  description:
-    "Reliable island-wide goods transport and lorry booking across Sri Lanka.",
-  keywords: [
-    "Sithumina Transport",
-    "Sri Lanka lorry transport",
-    "book lorry Sri Lanka",
-    "logistics Sri Lanka",
-  ],
+  metadataBase: new URL(siteConfig.siteUrl),
+  ...pageMetadata(
+    "/",
+    "Sithumina Transport | Lorry Hire and Goods Transport in Sri Lanka",
+    "Hire a lorry in Colombo, Kadawatha, Gampaha or anywhere in Sri Lanka, 24 hours. House moving, goods, freezer and 20 ft lorries. සිතුමිණ ට්‍රාන්ස්පෝර්ට් - 0112 984 984."
+  ),
   authors: [{ name: "Sithumina Transport" }],
-  openGraph: {
-    title: "Sithumina Transport – Sri Lanka Lorry Transport & Logistics",
-    description: "Reliable island-wide goods transport and lorry booking across Sri Lanka.",
-    type: "website",
-    locale: "si_LK",
-  },
 };
 
 export const viewport: Viewport = {
@@ -71,6 +64,7 @@ export default function RootLayout({
         suppressHydrationWarning
         className={`${plusJakarta.variable} ${notoSinhala.variable} ${gemunu.variable} antialiased bg-[var(--bg)] text-[var(--ink)] min-h-screen flex flex-col`}
       >
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: BUSINESS_JSON_LD }} />
         <LanguageProvider>
           <AuthProvider>
             <AppShell>{children}</AppShell>

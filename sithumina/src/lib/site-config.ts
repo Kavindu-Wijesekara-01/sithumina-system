@@ -13,6 +13,8 @@ export interface SocialLink {
 }
 
 export interface SiteConfig {
+  /** The live address, without a trailing slash. Search engines are pointed here. */
+  siteUrl: string;
   companyName: string;
   tagline: string;
   shortDescription: string;
@@ -44,6 +46,7 @@ export interface SiteConfig {
 }
 
 export const siteConfig: SiteConfig = {
+  siteUrl: "https://www.sithuminatransport.lk",
   companyName: "Sithumina Transport",
   tagline: "Reliable goods transport across Sri Lanka.",
   shortDescription: "Reliable goods transport and lorry booking across Sri Lanka.",

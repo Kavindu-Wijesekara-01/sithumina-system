@@ -6,91 +6,7 @@ import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { PageBody, PageHeader } from "@/components/PageHeader";
 import { CountUp, Reveal } from "@/components/Reveal";
-
-// ---------------------------------------------------------------------------
-// SEO: structured data (JSON-LD) – tells Google which cities we serve
-// TODO: replace SITE_URL (and add streetAddress / geo if you have them)
-// ---------------------------------------------------------------------------
-const SITE_URL = "https://www.yourdomain.lk";
-
-const SERVICE_AREAS = [
-  "Kiribathgoda",
-  "Kadawatha",
-  "Colombo",
-  "Kelaniya",
-  "Wattala",
-  "Ragama",
-  "Ja-Ela",
-  "Peliyagoda",
-  "Mabola",
-  "Hendala",
-  "Gampaha",
-  "Maharagama",
-  "Nugegoda",
-  "Dehiwala",
-  "Mount Lavinia",
-  "Moratuwa",
-  "Kottawa",
-  "Malabe",
-  "Battaramulla",
-  "Negombo",
-];
-
-const JSON_LD = {
-  "@context": "https://schema.org",
-  "@type": ["LocalBusiness", "MovingCompany"],
-  "@id": `${SITE_URL}/#business`,
-  name: "Sithumina Transport",
-  alternateName: [
-    "Sithumina Transports",
-    "Kiribathgoda Transport",
-    "Kadawatha Transport",
-    "Colombo Lorry",
-  ],
-  url: `${SITE_URL}/about`,
-  image: `${SITE_URL}/img2.jpeg`,
-  description:
-    "Kiribathgoda transport, Kadawatha transport and Colombo cargo transport service. Lorry hire, house and office moving, refrigerated trucks and A/C passenger buses available 24 hours a day across Sri Lanka.",
-  telephone: ["+94112984984", "+94755984984"],
-  openingHoursSpecification: {
-    "@type": "OpeningHoursSpecification",
-    dayOfWeek: [
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-      "Sunday",
-    ],
-    opens: "00:00",
-    closes: "23:59",
-  },
-  address: {
-    "@type": "PostalAddress",
-    addressLocality: "Kiribathgoda",
-    addressRegion: "Western Province",
-    addressCountry: "LK",
-  },
-  areaServed: SERVICE_AREAS.map((name) => ({
-    "@type": "City",
-    name,
-  })),
-  hasOfferCatalog: {
-    "@type": "OfferCatalog",
-    name: "Transport Services",
-    itemListElement: [
-      "House and office moving",
-      "Cargo and parcel transport",
-      "Lorry hire (Buddy, Dimo Batta, Maximo)",
-      "Freezer / refrigerated transport",
-      "Passenger bus and tour transport",
-    ].map((n) => ({
-      "@type": "Offer",
-      itemOffered: { "@type": "Service", name: n },
-    })),
-  },
-};
+import { ServiceAreas } from "@/components/ServiceAreas";
 
 /** What we carry, each being loaded (pictures: design/loading/render.mjs). */
 const SERVICES = [
@@ -115,18 +31,18 @@ const STATS = [
 
 // All 12 authentic fleet images from the public directory (img1 to img11 .jpeg, img12 .png)
 const FLEET_GALLERY = [
-  { id: 1, src: "/img1.jpeg", alt: "Sithumina Transport JAC box lorry - Kiribathgoda lorry and Colombo lorry hire" },
-  { id: 2, src: "/img2.jpeg", alt: "Sithumina Transport fleet lineup - Kadawatha transport and Kiribathgoda transport" },
-  { id: 3, src: "/img3.jpeg", alt: "Sithumina Transport highway freight convoy - Colombo cargo transport" },
-  { id: 4, src: "/img4.jpeg", alt: "Sithumina Transport Maxximo city truck - Kadawatha lorry service" },
-  { id: 5, src: "/img5.jpeg", alt: "Sithumina Transport covered delivery carriers - Kiribathgoda cargo transport" },
-  { id: 6, src: "/img6.jpeg", alt: "Sithumina Transport express cargo units - Colombo transport service" },
-  { id: 7, src: "/img7.jpeg", alt: "Sithumina Transport inter-provincial freight - Colombo, Kelaniya and Wattala" },
-  { id: 8, src: "/img8.jpeg", alt: "Sithumina Transport luxury passenger coach - Kiribathgoda and Colombo bus hire" },
-  { id: 9, src: "/img9.jpeg", alt: "Sithumina Transport Toyota Coaster A/C bus - Kadawatha tours and events" },
-  { id: 10, src: "/img10.jpeg", alt: "Sithumina Transport heavy Eicher container lorry - Colombo cargo transport" },
-  { id: 11, src: "/img11.jpeg", alt: "Sithumina Transport heavy cargo truck - Kiribathgoda lorry hire" },
-  { id: 12, src: "/img12.png", alt: "Sithumina Transport executive bus interior - Colombo passenger transport" },
+  { id: 1, src: "/img1.jpeg", alt: "Sithumina Transport JAC box lorry" },
+  { id: 2, src: "/img2.jpeg", alt: "Sithumina Transport fleet lineup" },
+  { id: 3, src: "/img3.jpeg", alt: "Sithumina Transport highway freight convoy" },
+  { id: 4, src: "/img4.jpeg", alt: "Sithumina Transport Maxximo city truck" },
+  { id: 5, src: "/img5.jpeg", alt: "Sithumina Transport covered delivery carriers" },
+  { id: 6, src: "/img6.jpeg", alt: "Sithumina Transport express cargo units" },
+  { id: 7, src: "/img7.jpeg", alt: "Sithumina Transport inter-provincial freight" },
+  { id: 8, src: "/img8.jpeg", alt: "Sithumina Transport luxury passenger coach" },
+  { id: 9, src: "/img9.jpeg", alt: "Sithumina Transport Toyota Coaster A/C bus" },
+  { id: 10, src: "/img10.jpeg", alt: "Sithumina Transport heavy Eicher container lorry" },
+  { id: 11, src: "/img11.jpeg", alt: "Sithumina Transport heavy cargo truck" },
+  { id: 12, src: "/img12.png", alt: "Sithumina Transport executive bus interior" },
 ];
 
 export default function AboutPage() {
@@ -155,12 +71,6 @@ export default function AboutPage() {
 
   return (
     <main className="w-full" id="about-content">
-      {/* SEO: JSON-LD structured data (invisible, no UI impact) */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }}
-      />
-
       <PageHeader first={en ? "About" : "අප"} last={en ? "Sithumina." : "ගැන."} truck="jac-box" />
       <PageBody className="!gap-9 lg:!gap-12">
         <p className="m-0 max-w-2xl text-[17px] leading-relaxed text-[#3D392C] lg:text-[19px]">
@@ -209,6 +119,8 @@ export default function AboutPage() {
             })}
           </div>
         </section>
+
+        <ServiceAreas />
 
         <section id="vehicles" className="flex flex-col gap-4">
           <h2 className="ui-title lg:!text-[36px]">{en ? "Our lorries" : "අපේ ලොරි"}</h2>
