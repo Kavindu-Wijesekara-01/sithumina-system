@@ -164,6 +164,30 @@ export const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) =
               </Link>
             );
           })}
+          <Link
+            href="/login"
+            onClick={onClose}
+            className={`flex items-center gap-3 px-4 py-3 rounded-[14px] text-[15px] font-semibold transition-colors no-underline ${pathname === "/login"
+                ? "bg-[var(--y)] text-[#26231B] font-bold shadow-xs"
+                : "text-[var(--ink)] hover:bg-[var(--y3)]"
+              }`}
+            aria-current={pathname === "/login" ? "page" : undefined}
+          >
+            <svg
+              className="w-[18px] h-[18px] flex-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+            <span>{locale === "en" ? "My Account" : "මගේ ගිණුම"}</span>
+          </Link>
         </nav>
 
         {/* Drawer Bottom Actions: Login */}

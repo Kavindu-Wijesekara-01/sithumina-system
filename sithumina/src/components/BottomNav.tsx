@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
@@ -37,7 +37,28 @@ const PATHS = {
   ),
 };
 
+/** How far a visitor scrolls before the bar slides in. */
+const SHOW_AFTER = 60;
+
+function onPageMove(update: () => void) {
+  const observer = new ResizeObserver(update);
+  observer.observe(document.body);
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("scroll", update);
+    window.removeEventListener("resize", update);
+  };
+}
+
+/** Hidden at the top of a page; a page too short to scroll always keeps its bar. */
+const isBarShown = () =>
+  window.scrollY > SHOW_AFTER ||
+  document.documentElement.scrollHeight - window.innerHeight <= SHOW_AFTER;
+
 export const BottomNav: React.FC = () => {
+  const shown = useSyncExternalStore(onPageMove, isBarShown, () => false);
   const pathname = usePathname();
   const { locale } = useLanguage();
   const si = locale === "si";
@@ -56,7 +77,10 @@ export const BottomNav: React.FC = () => {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] bg-white px-1.5 shadow-[0_-10px_30px_-12px_rgba(38,35,27,0.28)] select-none lg:hidden"
+      inert={!shown}
+      className={`fixed inset-x-0 bottom-0 z-40 rounded-t-[28px] bg-white px-1.5 shadow-[0_-10px_30px_-12px_rgba(38,35,27,0.28)] select-none transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none lg:hidden ${
+        shown ? "visible translate-y-0" : "invisible translate-y-[130%]"
+      }`}
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label={si ? "ප්‍රධාන සංචලනය" : "Main navigation"}
     >
