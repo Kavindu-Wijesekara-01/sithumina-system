@@ -191,6 +191,16 @@ export interface StoredBooking {
   dropoffPinLabel?: string;
   helpersNeeded?: boolean;
   helpersCount?: string | number;
+  estimatedHours?: number;
+  extraKmRate?: number;
+  extraHourRate?: number;
+  baseQuotedAmount?: number;
+  extraKm?: number;
+  extraHours?: number;
+  extraKmCharge?: number;
+  extraHourCharge?: number;
+  extraChargeAmount?: number;
+  extraChargeNote?: string;
   quotedAmount?: number;
   quotedAt?: number;
   quoteNote?: string;

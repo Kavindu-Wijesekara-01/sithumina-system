@@ -9,12 +9,12 @@ import { CountUp, Reveal } from "@/components/Reveal";
 import { OwnerMessage } from "@/components/OwnerMessage";
 import { ServiceAreas } from "@/components/ServiceAreas";
 
-/** What we carry, each being loaded (pictures: design/loading/render.mjs). */
+/** What we carry — authentic real-life lorry loading photographs. */
 const SERVICES = [
-  { src: "/loading-moving-v2.webp", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
-  { src: "/loading-parcels-v2.webp", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
-  { src: "/loading-chilled-v2.webp", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
-  { src: "/loading-large-v2.webp", en: ["Large", "loads."], si: ["විශාල", "බර."] },
+  { src: "/loading-moving-v3.jpg", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
+  { src: "/loading-parcels-v3.jpg", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
+  { src: "/loading-chilled-v3.jpg", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
+  { src: "/loading-large-v3.jpg", en: ["Large", "loads."], si: ["විශාල", "බර."] },
 ];
 
 const VEHICLES = [
@@ -95,22 +95,22 @@ export default function AboutPage() {
 
         <section id="services" className="flex flex-col gap-4">
           <h2 className="ui-title lg:!text-[36px]">{en ? "What we carry" : "අපි ගෙන යන දේ"}</h2>
-          {/* Each lorry has no background: it stands on its card and rises above the top edge */}
-          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-9">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
             {SERVICES.map((item, index) => {
               const [first, last] = en ? item.en : item.si;
               return (
                 <Reveal key={item.src} delay={index * 90} className="h-full">
-                  <article className="group flex h-full flex-col">
-                    <Image
-                      src={item.src}
-                      alt=""
-                      width={900}
-                      height={650}
-                      sizes="(max-width: 1023px) 50vw, 560px"
-                      className="pointer-events-none relative z-10 h-auto w-full transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none"
-                    />
-                    <div className="ui-card -mt-[46%] flex-1 !rounded-[24px] px-4 pb-4 pt-[48%] sm:px-6 sm:pb-6 lg:!rounded-[32px]">
+                  <article className="ui-card flex h-full flex-col overflow-hidden !rounded-[24px] lg:!rounded-[32px]">
+                    <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#E8E6DF]">
+                      <Image
+                        src={item.src}
+                        alt={`${first} ${last}`}
+                        fill
+                        sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 560px"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="flex-1 px-4 py-4 sm:px-6 sm:py-5">
                       <h3 className="font-head m-0 text-[#1D1B16]">
                         <span className="block text-[16px] font-semibold leading-[1.2] text-[#4A4535] sm:text-[20px] [html[lang=si]_&]:text-[14px] sm:[html[lang=si]_&]:text-[18px] lg:[html[lang=si]_&]:text-[17px]">{first}</span>
                         <span className="block text-[29px] font-extrabold leading-[1.05] sm:text-[38px] [html[lang=si]_&]:text-[22px] sm:[html[lang=si]_&]:text-[30px] [html[lang=si]_&]:leading-[1.3] lg:[html[lang=si]_&]:text-[28px]">{last}</span>

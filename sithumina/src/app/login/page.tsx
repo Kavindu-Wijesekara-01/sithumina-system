@@ -120,6 +120,16 @@ export default function CustomerPortalPage() {
             isRealDriverName(b.assignedDriverName) || isRealDriverName(existing?.assignedDriverName) || "",
           assignedDriverPhone: b.assignedDriverPhone || existing?.assignedDriverPhone || "",
           quotedAmount: b.quotedAmount !== undefined ? b.quotedAmount : existing?.quotedAmount,
+          baseQuotedAmount: b.baseQuotedAmount !== undefined ? b.baseQuotedAmount : existing?.baseQuotedAmount,
+          estimatedHours: b.estimatedHours !== undefined ? b.estimatedHours : existing?.estimatedHours,
+          extraKmRate: b.extraKmRate !== undefined ? b.extraKmRate : existing?.extraKmRate,
+          extraHourRate: b.extraHourRate !== undefined ? b.extraHourRate : existing?.extraHourRate,
+          extraKm: b.extraKm !== undefined ? b.extraKm : existing?.extraKm,
+          extraHours: b.extraHours !== undefined ? b.extraHours : existing?.extraHours,
+          extraKmCharge: b.extraKmCharge !== undefined ? b.extraKmCharge : existing?.extraKmCharge,
+          extraHourCharge: b.extraHourCharge !== undefined ? b.extraHourCharge : existing?.extraHourCharge,
+          extraChargeAmount: b.extraChargeAmount !== undefined ? b.extraChargeAmount : existing?.extraChargeAmount,
+          extraChargeNote: b.extraChargeNote !== undefined ? b.extraChargeNote : existing?.extraChargeNote,
           quoteNote: b.quoteNote !== undefined ? b.quoteNote : existing?.quoteNote,
           paymentMethod: b.paymentMethod || existing?.paymentMethod,
           paymentSlipId:
@@ -259,6 +269,19 @@ export default function CustomerPortalPage() {
                   typeof data.quotedAmount === "number" && !Number.isNaN(data.quotedAmount)
                     ? data.quotedAmount
                     : undefined,
+                baseQuotedAmount:
+                  typeof data.baseQuotedAmount === "number" && !Number.isNaN(data.baseQuotedAmount)
+                    ? data.baseQuotedAmount
+                    : undefined,
+                estimatedHours: Number(data.estimatedHours) > 0 ? Number(data.estimatedHours) : undefined,
+                extraKmRate: Number(data.extraKmRate) > 0 ? Number(data.extraKmRate) : undefined,
+                extraHourRate: Number(data.extraHourRate) > 0 ? Number(data.extraHourRate) : undefined,
+                extraKm: Number(data.extraKm) > 0 ? Number(data.extraKm) : undefined,
+                extraHours: Number(data.extraHours) > 0 ? Number(data.extraHours) : undefined,
+                extraKmCharge: Number(data.extraKmCharge) > 0 ? Number(data.extraKmCharge) : undefined,
+                extraHourCharge: Number(data.extraHourCharge) > 0 ? Number(data.extraHourCharge) : undefined,
+                extraChargeAmount: Number(data.extraChargeAmount) > 0 ? Number(data.extraChargeAmount) : undefined,
+                extraChargeNote: data.extraChargeNote ? String(data.extraChargeNote) : undefined,
                 quotedAt: Number(data.quotedAt) || undefined,
                 quoteNote: data.quoteNote ? String(data.quoteNote) : undefined,
                 paymentMethod: data.paymentMethod || undefined,
@@ -1512,6 +1535,89 @@ export default function CustomerPortalPage() {
                                 {locale === "en"
                                   ? "Pending Head Office Review — Your individual vehicle request has been received. Head Office will review it and send your quoted transport amount here shortly."
                                   : "ප්‍රධාන කාර්යාලයේ පරීක්ෂාව අපේක්ෂාවෙන් පවතී — ඔබගේ වෙන්කිරීම සඳහා ගාස්තුව (Amount) පරිපාලක විසින් නියම කළ සැණින් මෙහි දිස්වනු ඇත."}
+                              </div>
+                            )}
+
+                            {(Boolean(b.extraKmRate) ||
+                              Boolean(b.extraHourRate) ||
+                              Boolean(b.extraChargeAmount) ||
+                              Boolean(b.advanceAmount) ||
+                              Boolean(b.pendingAmount)) && (
+                              <div className="p-3.5 sm:p-4 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] flex flex-col gap-2 text-xs text-[#26231B]">
+                                <span className="font-bold text-xs text-[#111827]">
+                                  {locale === "en" ? "Fare & Extra Charges" : "ගාස්තු සහ අමතර ගාස්තු විස්තර"}
+                                </span>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                  {b.quotedAmount !== undefined && (
+                                    <div>
+                                      <span className="text-[#6F6A5A] block">
+                                        {locale === "en" ? "Total Amount" : "මුළු මුදල"}
+                                      </span>
+                                      <strong className="font-mono text-[#111827]">
+                                        Rs. {Number(b.quotedAmount).toLocaleString()}
+                                      </strong>
+                                    </div>
+                                  )}
+                                  {typeof b.advanceAmount === "number" && b.advanceAmount > 0 && (
+                                    <div>
+                                      <span className="text-[#6F6A5A] block">
+                                        {locale === "en" ? "Paid / Advance" : "ගෙවූ මුදල"}
+                                      </span>
+                                      <strong className="font-mono text-emerald-700">
+                                        Rs. {Number(b.advanceAmount).toLocaleString()}
+                                      </strong>
+                                    </div>
+                                  )}
+                                  {typeof b.pendingAmount === "number" && b.pendingAmount > 0 && (
+                                    <div>
+                                      <span className="text-[#6F6A5A] block">
+                                        {locale === "en" ? "Balance Due" : "ගෙවීමට ඉතිරි"}
+                                      </span>
+                                      <strong className="font-mono text-red-700">
+                                        Rs. {Number(b.pendingAmount).toLocaleString()}
+                                      </strong>
+                                    </div>
+                                  )}
+                                  {b.estimatedHours ? (
+                                    <div>
+                                      <span className="text-[#6F6A5A] block">
+                                        {locale === "en" ? "Hours" : "පැය ගණන"}
+                                      </span>
+                                      <strong className="font-mono text-[#111827]">{b.estimatedHours} hrs</strong>
+                                    </div>
+                                  ) : null}
+                                </div>
+                                {(b.extraKmRate || b.extraHourRate) && (
+                                  <div className="flex flex-wrap gap-3 text-[11px] text-[#4B5563]">
+                                    {b.extraKmRate ? (
+                                      <span>
+                                        {locale === "en" ? "Extra KM Rate:" : "අමතර km ගාස්තුව:"}{" "}
+                                        <strong className="font-mono">Rs. {Number(b.extraKmRate).toLocaleString()}/km</strong>
+                                      </span>
+                                    ) : null}
+                                    {b.extraHourRate ? (
+                                      <span>
+                                        {locale === "en" ? "Extra Hour Rate:" : "අමතර පැය ගාස්තුව:"}{" "}
+                                        <strong className="font-mono">Rs. {Number(b.extraHourRate).toLocaleString()}/hr</strong>
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                )}
+                                {b.extraChargeAmount && b.extraChargeAmount > 0 ? (
+                                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-col gap-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-amber-950">
+                                      <span>
+                                        {locale === "en" ? "Additional Charges Added" : "එකතු කළ අමතර ගාස්තු"}
+                                        {b.extraKm ? ` (${b.extraKm} km)` : ""}
+                                        {b.extraHours ? ` (${b.extraHours} hrs)` : ""}
+                                      </span>
+                                      <span className="font-mono">+ Rs. {Number(b.extraChargeAmount).toLocaleString()}</span>
+                                    </div>
+                                    {b.extraChargeNote && (
+                                      <div className="text-[11px] text-amber-900">{b.extraChargeNote}</div>
+                                    )}
+                                  </div>
+                                ) : null}
                               </div>
                             )}
 

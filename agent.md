@@ -1,0 +1,146 @@
+# Sithumina Transport System — Agent Instructions (`agent.md`)
+
+> **MANDATORY RULE FOR ALL AI AGENTS (Claude, Gemini, Antigravity, etc.):**
+> **Before making ANY code change, refactoring, or feature addition in this repository, you MUST read this entire `agent.md` file and strictly follow every rule below.**
+
+---
+
+## 1. Repository & System Architecture
+
+This repository contains two connected parts sharing a **single Firebase Firestore database**:
+
+1. **Desktop App (`sithumina-desktop/` wrapping `sithumina/src/app/admin/`) — Admin / ERP**
+   - All administrative, dispatch, booking, customer, finance, and reporting (ERP) operations happen **exclusively** in this Desktop App.
+   - It runs locally on the admin's Windows PC via Electron (`127.0.0.1`) and is **never** deployed to a public server.
+   - During Vercel website builds (`VERCEL=1`), `sithumina/scripts/prepare-web-build.mjs` removes `src/app/admin`.
+
+2. **Public Website (`sithumina/`) — Sithumina Next.js Website**
+   - Deployed on Vercel.
+   - Customers use it to book vehicles online (`/book-vehicle`) and check their bookings in **My Account** (`/login`).
+
+3. **Shared Firebase Sync (ONLY TWO INTEGRATION POINTS)**
+   - **Website -> Desktop App:** When a customer submits an online booking on the website, it writes to Firestore `bookings` and streams directly into the Desktop App via Firebase real-time listeners.
+   - **Desktop App -> Website:** Any booking (online or physical/manual) created or updated in the Desktop App is saved to Firestore `bookings` (with normalized `customerPhone`). When the customer opens **My Account** (`/login`) on the website and enters their phone number, they must see all booking details:
+     - Booking ID
+     - Route (Pickup -> Destination)
+     - Driver & Vehicle details
+     - Total fare, Advance paid, Remaining balance
+     - Extra hour / extra km rates, applied extra charges, and extra charge notes
+   - No other coupling exists between the website and desktop app.
+
+---
+
+## 2. Mandatory UI / UX Rules (Desktop App / Admin)
+
+Strictly enforce all four rules across every screen, modal, form, and component in `src/app/admin/` and `src/components/admin/`:
+
+1. **Maximum Simplicity:** Keep the UI as simple, clean, and easy to use as possible.
+2. **NO Placeholders:** Do NOT add `placeholder="..."` attributes to any `<input>` or `<textarea>` field. Use clear `<label>` elements instead.
+3. **NO Unnecessary Text or Subtitles:** Do NOT add helper paragraphs, filler descriptions, or subtitles under page/section/modal titles. Keep headings clean and concise.
+4. **NO Animations:** Do NOT use animations (`animate-pulse`, `animate-spin`, `animate-bounce`, `animate-in`, `fade-in`, `transition-all`, `transition-transform`, `transition-colors`, etc.).
+
+---
+
+## 3. Manual Booking & Customer Management (ERP Core)
+
+### Customer Lookup & Inline Registration
+- Every booking requires **Customer Name** and **Phone Number** (mandatory).
+- When typing a phone number in the Manual Booking form:
+  - **Unregistered number:** Provide an inline **Register Client** action right there in the form so the admin can register the customer immediately without leaving the modal.
+  - **Registered number:** Automatically fill in the Customer Name immediately.
+
+### Customer Profile (`View Details`)
+- Directly beneath the auto-filled Customer Name, display a small **`View Details`** link/button.
+- Clicking **`View Details`** opens the **Customer Profile Modal** showing:
+  - Total orders placed by this customer.
+  - Unpaid/pending orders count and total pending amount (LKR).
+  - **Date Range** (From / To) OR **Year** filter controlling a **Pie Chart** of the customer's revenue (Paid vs Pending) during the selected period.
+
+### Required Manual Booking Form Fields
+- Customer Name & Phone Number (mandatory) + optional NIC/ID.
+- Route: Pickup Location -> Delivery Destination.
+- Distance (`distanceKm`) and Hours (`estimatedHours`).
+- Total Amount (`quotedAmount`).
+- Extra Charge Rates:
+  - Extra charge per additional KM (`extraKmRate`, LKR/km)
+  - Extra charge per additional Hour (`extraHourRate`, LKR/hr)
+  - Admin must be able to enter either one or both.
+- Payment Status:
+  - `Paid` (full paid)
+  - `Pending` (full pending)
+  - `Advance Paid` (partial) — shows Advance Paid (`advanceAmount`) and Remaining Balance (`pendingAmount = quotedAmount - advanceAmount`).
+- Assigned Driver and Vehicle (Lorry).
+- **Nature of Goods (`cargoNature`):** MUST be a simple **Text Box (`<input type="text">`)**, NOT a dropdown list.
+- Helpers needed (`helpersNeeded` + count).
+- Additional Notes (`notes`).
+
+---
+
+## 4. Booking List & Lifecycle
+
+- **No Old Ongoing Ride GPS Tracking:** Old online live-tracking / GPS ongoing-ride tracking systems are removed from the Desktop Admin workflow.
+- **Booking List (Ongoing / Active):**
+  - Newly created bookings (manual or online) appear directly in the **Booking List (Ongoing)** section.
+  - Any field of any booking can be edited at any time via the **Edit** modal.
+- **`Stop Trip` & Completed Bookings:**
+  - Each Ongoing booking has a **`Stop Trip`** button.
+  - Clicking **`Stop Trip`** opens the completion dialog (with optional extra hours / extra km & note) and moves the booking into **Completed Bookings** (`status = "delivered"`, `rideEndedAt = Date.now()`).
+  - **Completed Bookings** clearly separates and displays:
+    - **Paid** bookings (fully settled)
+    - **Pending** bookings (balance due, with quick settle action)
+
+---
+
+## 5. Finance & Extra Hour / KM Charge Calculation (CRITICAL)
+
+- All financial totals in the **Finance / Revenue** section (`RevenuePanel.tsx` & `src/lib/ledger.ts`) must remain 100% accurate and reconciled at all times.
+- When completing a booking (`Stop Trip`), if the trip exceeded the agreed hours or kilometers, the admin can enter the extra hours and/or extra km with a note (`extraChargeNote`).
+- **Exact Calculation Formula:**
+  - `extraKmCharge = extraKm * extraKmRate`
+  - `extraHourCharge = extraHours * extraHourRate`
+  - `extraChargeAmount = extraKmCharge + extraHourCharge`
+  - `newTotal = baseTotal + extraChargeAmount`
+  - `newBalance = Math.max(0, newTotal - alreadyPaid)`
+- **Worked Example (must hold identically):**
+  - Original Total = Rs. 5,000
+  - Advance Paid = Rs. 2,500 (Initial Balance = Rs. 2,500)
+  - Extra Hour/KM Charge = Rs. 250
+  - **New Total** = Rs. 5,000 + Rs. 250 = **Rs. 5,250**
+  - **New Balance** = Rs. 2,500 + Rs. 250 = **Rs. 2,750**
+- **If a booking was previously Paid in full** (e.g., Rs. 5,000 paid) and Rs. 250 extra is added at `Stop Trip`:
+  - `advanceAmount` becomes `5000`, `finalPaymentAt` is cleared, `quotedAmount` becomes `5250`, `pendingAmount` becomes `250`, and the booking moves to Completed -> Pending until the Rs. 250 balance is settled.
+- Updated totals, extra charges, and notes are persisted to Firestore `bookings` so the customer immediately sees them in **My Account** (`/login`) on the website.
+
+---
+
+## 6. Reports Section
+
+- Supports **Driver-wise** and **Lorry-wise** reports (plus overall and outside-owner views) filtered by any **Date Range** (From / To).
+- Every report clearly displays:
+  - Total Trips
+  - Total Revenue Earned (Paid / Gross Fare)
+  - Total Pending Amount
+- Every report includes a **Pie Chart** visualizing the data (Paid vs Pending breakdown) and a **Print** button that prints the summary, Pie Chart, and table cleanly.
+
+---
+
+## 7. Data-Model Fields Added for ERP
+
+On `StoredBooking` (`sithumina/src/lib/server-store.ts`):
+- `estimatedHours?: number` — Planned/agreed trip hours
+- `extraKmRate?: number` — Charge per additional KM (LKR)
+- `extraHourRate?: number` — Charge per additional Hour (LKR)
+- `baseQuotedAmount?: number` — Original total fare before extra charges
+- `extraKm?: number` — Exceeded kilometers at trip completion
+- `extraHours?: number` — Exceeded hours at trip completion
+- `extraKmCharge?: number` — Calculated extra KM fee (LKR)
+- `extraHourCharge?: number` — Calculated extra Hour fee (LKR)
+- `extraChargeAmount?: number` — Total extra charges (`extraKmCharge + extraHourCharge`)
+- `extraChargeNote?: string` — Note explaining why extra hours/km were charged
+
+---
+
+## 8. Development & Bandwidth Notes
+
+- Do not install heavy new npm dependencies unless strictly required; prefer zero-dependency SVG components for charts (e.g., `src/components/admin/PieChart.tsx`).
+- Keep `src/lib/ledger.ts` pure (no Firebase imports) so Finance and Reports always stay in sync.

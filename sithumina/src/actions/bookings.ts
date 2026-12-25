@@ -31,7 +31,7 @@ import { readVehicleSpace } from "@/lib/vehicle-space";
 import { bookingVehicle, vehicleFieldsFor } from "@/lib/booking-vehicle";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
-import { outstandingAmount, todayYmd } from "@/lib/ledger";
+import { outstandingAmount, paymentEntries, todayYmd } from "@/lib/ledger";
 import { bookingPoint, coordinateFields, dropoffFields, pickupFields } from "@/lib/geo-places";
 import { editedPoint, pointFor } from "@/lib/booking-places";
 import {
@@ -116,6 +116,19 @@ function mapFirestoreBooking(
     daysNeeded: data.daysNeeded || resolvedDates.length || 1,
     cargoWeight: data.cargoWeight || data.weight || "",
     ...helperFields(data),
+    estimatedHours: Number(data.estimatedHours) > 0 ? Number(data.estimatedHours) : undefined,
+    extraKmRate: Number(data.extraKmRate) > 0 ? Number(data.extraKmRate) : undefined,
+    extraHourRate: Number(data.extraHourRate) > 0 ? Number(data.extraHourRate) : undefined,
+    baseQuotedAmount:
+      typeof data.baseQuotedAmount === "number" && !Number.isNaN(data.baseQuotedAmount)
+        ? data.baseQuotedAmount
+        : undefined,
+    extraKm: Number(data.extraKm) > 0 ? Number(data.extraKm) : undefined,
+    extraHours: Number(data.extraHours) > 0 ? Number(data.extraHours) : undefined,
+    extraKmCharge: Number(data.extraKmCharge) > 0 ? Number(data.extraKmCharge) : undefined,
+    extraHourCharge: Number(data.extraHourCharge) > 0 ? Number(data.extraHourCharge) : undefined,
+    extraChargeAmount: Number(data.extraChargeAmount) > 0 ? Number(data.extraChargeAmount) : undefined,
+    extraChargeNote: data.extraChargeNote ? String(data.extraChargeNote) : undefined,
     quotedAmount:
       typeof data.quotedAmount === "number" && !Number.isNaN(data.quotedAmount)
         ? data.quotedAmount
@@ -634,6 +647,19 @@ export async function createBookingAction(
       daysNeeded: resolvedDaysNeeded,
       cargoWeight: input.cargoWeight?.trim() || input.weight?.trim(),
       ...helperFields(input),
+      estimatedHours:
+        input.estimatedHours !== undefined && Number(input.estimatedHours) > 0
+          ? Number(input.estimatedHours)
+          : undefined,
+      extraKmRate:
+        input.extraKmRate !== undefined && Number(input.extraKmRate) > 0
+          ? Number(input.extraKmRate)
+          : undefined,
+      extraHourRate:
+        input.extraHourRate !== undefined && Number(input.extraHourRate) > 0
+          ? Number(input.extraHourRate)
+          : undefined,
+      baseQuotedAmount: input.quotedAmount,
       status: initialStatus,
       quotedAmount: input.quotedAmount,
       quotedAt: input.quotedAmount !== undefined ? Date.now() : undefined,
@@ -1544,6 +1570,16 @@ export async function editBookingAction(
     startTime?: string;
     endTime?: string;
     distanceKm?: number;
+    estimatedHours?: number;
+    extraKmRate?: number;
+    extraHourRate?: number;
+    extraKm?: number;
+    extraHours?: number;
+    extraKmCharge?: number;
+    extraHourCharge?: number;
+    extraChargeAmount?: number;
+    extraChargeNote?: string;
+    packageDetails?: string;
     tripDirection?: TripDirection;
     pickupCity?: string;
     deliveryCity?: string;
@@ -1777,14 +1813,26 @@ export async function startRideAction(bookingId: string): Promise<ActionResult<S
   }
 }
 
+export interface StopTripExtraCharges {
+  extraKm?: number;
+  extraHours?: number;
+  extraKmRate?: number;
+  extraHourRate?: number;
+  extraChargeNote?: string;
+}
+
 /**
- * Server Action: End / Close Ride manually.
- * Auto-routes:
- * - If payment pending -> status: delivered (moves to Pending Payment tab)
- * - If payment complete -> status: completed (moves to Completed tab)
+ * Server Action: Stop / Complete Trip manually, with optional extra hour/km charges.
+ * Calculation:
+ *   newTotal   = baseTotal + (extraKm * extraKmRate) + (extraHours * extraHourRate)
+ *   newBalance = max(0, newTotal - alreadyPaid)
+ * Routes automatically:
+ * - If balance > 0 -> status: "delivered" (Completed -> Pending)
+ * - If balance === 0 -> status: "completed" (Completed -> Paid)
  */
 export async function endRideAction(
-  bookingId: string
+  bookingId: string,
+  extra?: StopTripExtraCharges
 ): Promise<ActionResult<{ booking: StoredBooking; isPaymentPending: boolean }>> {
   const auth = await authorize("admin", "driver");
   if (!auth.ok) return auth.denied;
@@ -1800,29 +1848,66 @@ export async function endRideAction(
     }
     if (!booking) return { success: false, error: "Booking not found." };
 
+    const extraKm = Math.max(0, Number(extra?.extraKm) || 0);
+    const extraHours = Math.max(0, Number(extra?.extraHours) || 0);
+    const extraKmRate = Math.max(0, Number(extra?.extraKmRate ?? booking.extraKmRate) || 0);
+    const extraHourRate = Math.max(0, Number(extra?.extraHourRate ?? booking.extraHourRate) || 0);
+    const extraKmCharge = Math.round(extraKm * extraKmRate * 100) / 100;
+    const extraHourCharge = Math.round(extraHours * extraHourRate * 100) / 100;
+    const extraChargeAmount = Math.round((extraKmCharge + extraHourCharge) * 100) / 100;
+    const extraChargeNote = String(extra?.extraChargeNote ?? booking.extraChargeNote ?? "").trim();
+
+    const baseQuotedAmount =
+      typeof booking.baseQuotedAmount === "number" && booking.baseQuotedAmount > 0
+        ? booking.baseQuotedAmount
+        : Number(booking.quotedAmount) || 0;
+    const alreadyPaid = paymentEntries(booking).reduce((sum, e) => sum + e.amount, 0);
+    const newTotal = extraChargeAmount > 0 ? Math.round((baseQuotedAmount + extraChargeAmount) * 100) / 100 : (Number(booking.quotedAmount) || 0);
+    const newBalance = Math.max(0, Math.round((newTotal - alreadyPaid) * 100) / 100);
+
+    const hasExtraUpdate = extraChargeAmount > 0 || extraKm > 0 || extraHours > 0 || Boolean(extraChargeNote);
+
     const isPending =
-      (typeof booking.pendingAmount === "number" && booking.pendingAmount > 0) ||
-      booking.paymentSlipStatus === "cash_pending" ||
-      booking.paymentSlipStatus === "pending_review" ||
-      booking.status === "payment_submitted" ||
-      booking.status === "awaiting_payment" ||
-      booking.status === "pending" ||
-      (booking.paymentMethod === "cash_manual" && (!booking.paymentApprovedAt || booking.paymentApprovedAt <= 0)) ||
-      (!booking.paymentApprovedAt &&
-        booking.paymentSlipStatus !== "approved" &&
-        (booking.paymentSlipStatus as string) !== "manual_approved" &&
-        (booking.paymentSlipStatus as string) !== "online_paid" &&
-        (booking as any).paymentStatus !== "paid" &&
-        (booking as any).paymentStatusMode !== "success");
+      newBalance > 0 ||
+      (newTotal <= 0 &&
+        (booking.paymentSlipStatus === "cash_pending" ||
+          booking.paymentSlipStatus === "pending_review" ||
+          booking.status === "payment_submitted" ||
+          booking.status === "awaiting_payment" ||
+          booking.status === "pending"));
 
     const ownerCollects = Boolean(await findOutsideOwnerByPlate(booking.assignedPlate || ""));
     const targetStatus: BookingStatusValue = isPending && !ownerCollects ? "delivered" : "completed";
     const now = Date.now();
 
+    const extraPatch: Record<string, any> = {};
+    if (hasExtraUpdate) {
+      extraPatch.baseQuotedAmount = baseQuotedAmount;
+      extraPatch.extraKmRate = extraKmRate;
+      extraPatch.extraHourRate = extraHourRate;
+      extraPatch.extraKm = extraKm;
+      extraPatch.extraHours = extraHours;
+      extraPatch.extraKmCharge = extraKmCharge;
+      extraPatch.extraHourCharge = extraHourCharge;
+      extraPatch.extraChargeAmount = extraChargeAmount;
+      extraPatch.extraChargeNote = extraChargeNote;
+      extraPatch.quotedAmount = newTotal;
+      extraPatch.pendingAmount = newBalance;
+      extraPatch.advanceAmount = alreadyPaid;
+      if (newBalance > 0) {
+        // Clear finalPaymentAt so ledger.ts counts only alreadyPaid and treats newBalance as outstanding
+        extraPatch.finalPaymentAt = 0;
+        if (booking.paymentSlipStatus === "approved" || booking.paymentSlipStatus === "manual_approved") {
+          extraPatch.paymentSlipStatus = "cash_pending";
+        }
+      }
+    }
+
     const updated = await updateBookingInStore(cleanId, {
       status: targetStatus,
       rideEndedAt: now,
       driverTripStatus: "completed",
+      ...extraPatch,
     });
 
     const targetLorry = updated?.assignedLorryId || updated?.assignedPlate;
@@ -1835,6 +1920,7 @@ export async function endRideAction(
         status: targetStatus,
         rideEndedAt: now,
         driverTripStatus: "completed",
+        ...extraPatch,
         updatedAt: now,
       });
       await closeDispatchesForBooking(cleanId, targetStatus);
@@ -1853,7 +1939,7 @@ export async function endRideAction(
     return {
       success: true,
       data: {
-        booking: updated || booking,
+        booking: updated || { ...booking, status: targetStatus, rideEndedAt: now, ...extraPatch },
         isPaymentPending: isPending,
       },
     };

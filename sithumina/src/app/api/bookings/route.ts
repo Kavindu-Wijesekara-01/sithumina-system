@@ -126,6 +126,19 @@ export async function GET(request: Request) {
         daysNeeded: data.daysNeeded || resolvedDates.length || 1,
         cargoWeight: data.cargoWeight || data.weight || "",
         ...helperFields(data),
+        estimatedHours: Number(data.estimatedHours) > 0 ? Number(data.estimatedHours) : undefined,
+        extraKmRate: Number(data.extraKmRate) > 0 ? Number(data.extraKmRate) : undefined,
+        extraHourRate: Number(data.extraHourRate) > 0 ? Number(data.extraHourRate) : undefined,
+        baseQuotedAmount:
+          typeof data.baseQuotedAmount === "number" && !Number.isNaN(data.baseQuotedAmount)
+            ? data.baseQuotedAmount
+            : undefined,
+        extraKm: Number(data.extraKm) > 0 ? Number(data.extraKm) : undefined,
+        extraHours: Number(data.extraHours) > 0 ? Number(data.extraHours) : undefined,
+        extraKmCharge: Number(data.extraKmCharge) > 0 ? Number(data.extraKmCharge) : undefined,
+        extraHourCharge: Number(data.extraHourCharge) > 0 ? Number(data.extraHourCharge) : undefined,
+        extraChargeAmount: Number(data.extraChargeAmount) > 0 ? Number(data.extraChargeAmount) : undefined,
+        extraChargeNote: data.extraChargeNote ? String(data.extraChargeNote) : undefined,
         quotedAmount:
           typeof data.quotedAmount === "number" && !Number.isNaN(data.quotedAmount)
             ? data.quotedAmount

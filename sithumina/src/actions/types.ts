@@ -42,6 +42,9 @@ export interface BookingActionInput {
   cargoWeight?: string;
   helpersNeeded?: boolean;
   helpersCount?: string | number;
+  estimatedHours?: number;
+  extraKmRate?: number;
+  extraHourRate?: number;
   status?: BookingStatusValue;
   quotedAmount?: number;
   quoteNote?: string;
