@@ -1,6 +1,7 @@
 /**
  * Draws the four "What we carry" pictures: cargo ray-traced in the photo's own perspective,
- * placed in and around the open lorry.
+ * with four lorries of the fleet seen from behind. Cabs and
+ * chassis are the photographs themselves (lorry.py); bodies, ramps and cargo are drawn in scene.glsl.
  *   python design/loading/lorry.py && node design/loading/render.mjs [samples] [scene numbers]
  *   python design/loading/export.py
  */
@@ -10,12 +11,14 @@ const samples = Number(process.argv[2] || 220);
 const names = { 1: "moving", 2: "parcels", 3: "chilled", 4: "large" };
 const scenes = process.argv[3] ? process.argv[3].split(",").map(Number) : [1, 2, 3, 4];
 const src = readFileSync("design/loading/scene.glsl", "utf8");
-const lorry = "data:image/png;base64," + readFileSync("design/loading/lorry.png").toString("base64");
+const png = (f) => "data:image/png;base64," + readFileSync(f).toString("base64");
+const sides = JSON.parse(readFileSync("design/loading/sides.json", "utf8"));
+const sticker = png("design/sticker.png");
 const b = await chromium.launch({ channel: "msedge", args: ["--use-angle=d3d11", "--ignore-gpu-blocklist", "--enable-gpu"] });
 for (const scene of scenes) {
   const p = await b.newPage();
   p.on("console", (m) => console.log(m.text()));
-  const url = await p.evaluate(async ({ src, scene, samples, lorry }) => {
+  const url = await p.evaluate(async ({ src, scene, samples, side, H: toSide, size, sticker }) => {
     const W = 1180, H = 850, OX = 14, OY = 24;
     const cv = new OffscreenCanvas(W, H), gl = cv.getContext("webgl2");
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
@@ -27,6 +30,10 @@ for (const scene of scenes) {
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, src.replace("#version 300 es", `#version 300 es\n#define SCENE ${scene}\n#define SIZE vec2(${W}.,${H}.)\n#define SCALE 1.`)));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
     gl.useProgram(pr);
+    const tex = async (unit, name, url) => { const im = new Image(); im.src = url; await im.decode(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.uniform1i(gl.getUniformLocation(pr, name), unit); };
+    await tex(1, "uSide", side); await tex(2, "uSticker", sticker); gl.activeTexture(gl.TEXTURE0);
+    gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uH"), false, toSide); gl.uniform2f(gl.getUniformLocation(pr, "uSize"), size[0], size[1]);
     const run = async (mode, n) => {
       const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, W, H);
       gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
@@ -35,7 +42,7 @@ for (const scene of scenes) {
       const one = new Float32Array(4);
       for (let i = 0; i < n; i++) {
         gl.uniform1i(gl.getUniformLocation(pr, "uFrame"), i + mode * 5000);
-        for (let y = 0; y < H; y += 170) { gl.scissor(0, y, W, 170); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
+        for (let y = 0; y < H; y += 85) { gl.scissor(0, y, W, 85); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.flush(); }
         if (i % 4 === 3) { gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, one); await new Promise((r) => setTimeout(r)); }
       }
       const f = new Float32Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, f); return f;
@@ -46,17 +53,13 @@ for (const scene of scenes) {
     const g = (v) => 255 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.2);
     const nS = Math.ceil(samples * 0.6), sh2 = await run(1, nS), ob = await run(0, samples);
     const road = layer(sh2, nS, (v) => [30, 27, 20, 255 * Math.pow(v[0], 1.15) * 0.62]);
-    const floor = layer(sh2, nS, (v) => [30, 27, 20, 255 * v[1] * 0.55]);
     const cargo = layer(ob, samples, (v) => (v[3] < 0.003 ? [0, 0, 0, 0] : [g(v[0] / v[3]), g(v[1] / v[3]), g(v[2] / v[3]), 255 * v[3]]));
-    const img = new Image(); img.src = lorry; await img.decode();
     const out = new OffscreenCanvas(W, H), x = out.getContext("2d");
-    x.filter = "blur(3px)"; x.drawImage(road, 0, 0); x.filter = "none"; x.drawImage(img, OX, OY); x.drawImage(floor, 0, 0);
-    if (scene === 3) { // cold air
-      const gr = x.createLinearGradient(0, OY + 360, 0, OY + 500); gr.addColorStop(0, "rgba(214,236,250,0)"); gr.addColorStop(1, "rgba(214,236,250,.5)"); x.fillStyle = gr; x.beginPath(); x.moveTo(OX + 424, OY + 360); x.lineTo(OX + 745, OY + 360); x.lineTo(OX + 745, OY + 478); x.lineTo(OX + 424, OY + 488); x.fill(); }
+    x.filter = "blur(3px)"; x.drawImage(road, 0, 0); x.filter = "none";
     x.drawImage(cargo, 0, 0);
     console.log(scene, gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER), Math.round(performance.now() - t0) + "ms");
     const u8 = new Uint8Array(await (await out.convertToBlob({ type: "image/png" })).arrayBuffer()); let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s);
-  }, { src, scene, samples, lorry }).catch((e) => { console.log(scene, String(e).slice(0, 900)); return null; });
+  }, { src, scene, samples, side: png(`design/loading/side-${scene}.png`), ...sides[scene], sticker }).catch((e) => { console.log(scene, String(e).slice(0, 900)); return null; });
   if (url) writeFileSync(`design/loading/${names[scene]}.png`, Buffer.from(url, "base64"));
   await p.close();
 }

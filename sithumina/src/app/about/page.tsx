@@ -94,10 +94,10 @@ const JSON_LD = {
 
 /** What we carry, each being loaded (pictures: design/loading/render.mjs). */
 const SERVICES = [
-  { src: "/loading-moving.webp", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
-  { src: "/loading-parcels.webp", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
-  { src: "/loading-chilled.webp", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
-  { src: "/loading-large.webp", en: ["Large", "loads."], si: ["විශාල", "බර."] },
+  { src: "/loading-moving-v2.webp", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
+  { src: "/loading-parcels-v2.webp", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
+  { src: "/loading-chilled-v2.webp", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
+  { src: "/loading-large-v2.webp", en: ["Large", "loads."], si: ["විශාල", "බර."] },
 ];
 
 const VEHICLES = [
