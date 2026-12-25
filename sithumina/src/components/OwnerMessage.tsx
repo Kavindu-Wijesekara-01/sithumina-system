@@ -8,7 +8,7 @@ import { Reveal } from "./Reveal";
 const TEXT = {
   en: {
     title: "A word from our owner",
-    lead: "I started this years ago with a single vehicle. ",
+    lead: "I started this years ago with a single vehicle.",
     body: [
       "Today our lorries carry homes, offices, shop goods, chilled food and large loads to every district of Sri Lanka, day and night. The work has grown, but the aim is the same as on the first day: to give every customer a quality service.",
       "Every customer needs something different. So we listen first, send the lorry that suits the load, and let you know the price before you pay. We look after your goods as if they were our own, and we want them to arrive quickly and safely.",
@@ -19,7 +19,7 @@ const TEXT = {
   },
   si: {
     title: "අපේ හිමිකරුගේ අදහස",
-    lead: "අවුරුදු ගණනකට කලින් මම මේක පටන් ගත්තේ තනි වාහනයකින්. සිතුමිණ කියන්නේ මගේ පුතාගේ නම.",
+    lead: "අවුරුදු ගණනකට කලින් මම මේක පටන් ගත්තේ තනි වාහනයකින්.",
     body: [
       "අද අපේ ලොරි ගෙවල්, කාර්යාල, කඩ බඩු, ශීත කළ ආහාර සහ විශාල බර ලංකාවේ සෑම දිස්ත්‍රික්කයකටම දිවා රෑ ගෙන යනවා. වැඩ වැඩි වුණත් අරමුණ පළවෙනි දවසේ වගේමයි: හැම පාරිභෝගිකයෙකුටම ගුණාත්මක සේවයක් දෙන එක.",
       "හැමෝගෙම අවශ්‍යතාව එක වගේ නැහැ. ඒ නිසා අපි මුලින්ම ඔබට සවන් දෙනවා, බරට ගැළපෙන ලොරිය එවනවා, ගෙවන්න කලින් මිල දැනුම් දෙනවා. ඔබේ බඩු අපේම බඩු වගේ බලාගෙන, වේගයෙන් සහ ආරක්ෂිතව ගෙනත් දෙන එකයි අපට ඕන.",
