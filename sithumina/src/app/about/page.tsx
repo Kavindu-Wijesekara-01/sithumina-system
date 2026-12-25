@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { PageBody, PageHeader } from "@/components/PageHeader";
 import { CountUp, Reveal } from "@/components/Reveal";
+import { OwnerMessage } from "@/components/OwnerMessage";
 import { ServiceAreas } from "@/components/ServiceAreas";
 
 /** What we carry, each being loaded (pictures: design/loading/render.mjs). */
@@ -89,6 +90,8 @@ export default function AboutPage() {
             </div>
           ))}
         </dl>
+
+        <OwnerMessage />
 
         <section id="services" className="flex flex-col gap-4">
           <h2 className="ui-title lg:!text-[36px]">{en ? "What we carry" : "අපි ගෙන යන දේ"}</h2>

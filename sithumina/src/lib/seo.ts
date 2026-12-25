@@ -33,6 +33,7 @@ const BUSINESS = {
   image: `${siteUrl}/img2.jpeg`,
   description:
     "Lorry hire and goods transport from Kadawatha, Kiribathgoda and Colombo to every district of Sri Lanka: house and office moving, parcels, chilled food, large loads and an A/C bus.",
+  founder: { "@type": "Person", name: "Ajith Rohana", alternateName: "අජිත් රෝහණ" },
   telephone: "+94112984984",
   contactPoint: siteConfig.phoneNumbers.map((p) => ({
     "@type": "ContactPoint",
