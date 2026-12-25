@@ -51,10 +51,10 @@ export const siteConfig: SiteConfig = {
   tagline: "Reliable goods transport across Sri Lanka.",
   shortDescription: "Reliable goods transport and lorry booking across Sri Lanka.",
   email: "info@sithuminatransport.lk",
-  address: "No. 142/A, Kandy Road, Peliyagoda, Western Province, Sri Lanka",
-  officeMapUrl: "https://maps.google.com/?q=6.9744,79.8895+(Sithumina+Transport+Peliyagoda+Logistics+Hub)",
-  directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=6.9744,79.8895",
-  officeEmbedMapUrl: "https://maps.google.com/maps?q=6.9744,79.8895&t=&z=15&ie=UTF8&iwloc=&output=embed",
+  address: "Kiribathgoda, Western Province, Sri Lanka",
+  officeMapUrl: "https://maps.google.com/?q=Kiribathgoda,+Sri+Lanka",
+  directionsUrl: "https://www.google.com/maps/dir/?api=1&destination=Kiribathgoda,+Sri+Lanka",
+  officeEmbedMapUrl: "https://maps.google.com/maps?q=Kiribathgoda,+Sri+Lanka&t=&z=14&ie=UTF8&iwloc=&output=embed",
   operatingHours: "Mon–Sat, 8:00 am – 6:00 pm (24/7 Hotline)",
   phoneNumbers: [
     {

@@ -46,8 +46,7 @@ const BUSINESS = {
     opens: "00:00",
     closes: "23:59",
   },
-  // The street and town are left out until the office address is confirmed
-  address: { "@type": "PostalAddress", addressRegion: "Western Province", addressCountry: "LK" },
+  address: { "@type": "PostalAddress", addressLocality: "Kiribathgoda", addressRegion: "Western Province", addressCountry: "LK" },
   areaServed: [
     { "@type": "Country", name: "Sri Lanka" },
     ...AREA_GROUPS.flatMap((g) => g.places.map((p) => ({ "@type": "City", name: p.en, alternateName: p.si }))),
