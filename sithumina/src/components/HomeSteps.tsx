@@ -30,19 +30,54 @@ const STEPS = [
     en: {
       first: "Careful hands,",
       last: "safe goods.",
-      points: ["Helpers to load and unload", "All 25 districts, day and night"],
+      points: ["Helpers to load and unload", "Packed neatly, kept safe"],
       alt: "Friendly Sri Lankan Sithumina Transport helper carefully unloading boxes from the back of a lorry",
     },
     si: {
       first: "පරිස්සමින්",
       last: "ගෙන යනවා.",
-      points: ["පටවන්න, බාන්න උදව්කරුවන්", "දිස්ත්‍රික්ක 25ටම, දිවා රෑ"],
+      points: ["පටවන්න, බාන්න උදව්කරුවන්", "පිළිවෙළට අසුරනවා"],
       alt: "ලොරියේ පිටුපසින් බඩු පරිස්සමින් බා දෙන සිතුමිණ ට්‍රාන්ස්පෝට් සේවකයා",
+    },
+  },
+  // Both drawn by design/delivery/build.mjs
+  {
+    src: "/home-fast-delivery.webp",
+    width: 1040,
+    height: 700,
+    en: {
+      first: "Quick pickup,",
+      last: "fast delivery.",
+      points: ["Book any hour, 365 days", "Track your booking online"],
+      alt: "A Sithumina Transport lorry on the move, with a stopwatch",
+    },
+    si: {
+      first: "ඉක්මනින්",
+      last: "ගෙනත් දෙනවා.",
+      points: ["දින 365ම, පැය 24ම", "ඔබේ ඇණවුම ලුහුබඳින්න"],
+      alt: "වේගයෙන් යන සිතුමිණ ට්‍රාන්ස්පෝට් ලොරියක් සහ ඔරලෝසුවක්",
+    },
+  },
+  {
+    src: "/home-island-wide.webp",
+    width: 730,
+    height: 800,
+    en: {
+      first: "Colombo to Jaffna,",
+      last: "island-wide.",
+      points: ["All 25 districts", "Short and long trips"],
+      alt: "Sithumina Transport staff member showing a map of Sri Lanka with lorries on its routes",
+    },
+    si: {
+      first: "කොළඹ සිට යාපනයට,",
+      last: "දිවයින පුරාම.",
+      points: ["දිස්ත්‍රික්ක 25ටම", "කෙටි සහ දිගු ගමන්"],
+      alt: "ලොරි ගමන් කරන ශ්‍රී ලංකා සිතියම පෙන්වන සිතුමිණ ට්‍රාන්ස්පෝට් සේවකයා",
     },
   },
 ];
 
-/** Two reasons to book: the cutout character on the left first, then on the right. */
+/** Reasons to book: the picture on the left first, then on the right, and so on. */
 export function HomeSteps() {
   const { locale } = useLanguage();
   return (
@@ -51,7 +86,7 @@ export function HomeSteps() {
         const words = step[locale === "en" ? "en" : "si"];
         return (
           <Reveal key={step.src}>
-            <div className={`mx-auto flex max-w-[920px] items-center gap-4 min-[375px]:gap-5 sm:gap-10 lg:gap-14 ${index ? "flex-row-reverse" : ""}`}>
+            <div className={`mx-auto flex max-w-[920px] items-center gap-4 min-[375px]:gap-5 sm:gap-10 lg:gap-14 ${index % 2 ? "flex-row-reverse" : ""}`}>
               <Image
                 src={step.src}
                 alt={words.alt}
