@@ -59,20 +59,20 @@ const STEPS = [
     },
   },
   {
-    src: "/home-island-wide-v2.webp",
-    width: 700,
+    src: "/home-island-wide-v3.webp",
+    width: 760,
     height: 800,
     en: {
-      first: "Colombo to Jaffna,",
+      first: "Wherever you are,",
       last: "island-wide.",
       points: ["All 25 districts", "Short and long trips"],
-      alt: "Sithumina Transport staff member carrying boxes beside a map of Sri Lanka with lorries on its routes",
+      alt: "Sithumina Transport lorries on a map of Sri Lanka",
     },
     si: {
-      first: "කොළඹ සිට යාපනයට,",
+      first: "ඔබ කොහේ සිටියත්,",
       last: "දිවයින පුරාම.",
       points: ["දිස්ත්‍රික්ක 25ටම", "කෙටි සහ දිගු ගමන්"],
-      alt: "ලොරි ගමන් කරන ශ්‍රී ලංකා සිතියම ළඟ පෙට්ටි රැගෙන සිටින සිතුමිණ ට්‍රාන්ස්පෝට් සේවකයා",
+      alt: "ශ්‍රී ලංකා සිතියම මත සිතුමිණ ට්‍රාන්ස්පෝට් ලොරි",
     },
   },
 ];
