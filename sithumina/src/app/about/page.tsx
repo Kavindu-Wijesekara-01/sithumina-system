@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 import { PageBody, PageHeader } from "@/components/PageHeader";
-import { CountUp } from "@/components/Reveal";
+import { CountUp, Reveal } from "@/components/Reveal";
 
 // ---------------------------------------------------------------------------
 // SEO: structured data (JSON-LD) – tells Google which cities we serve
@@ -94,10 +94,10 @@ const JSON_LD = {
 
 /** What we carry, each with a lorry from the fleet that suits the job. */
 const SERVICES = [
-  { src: "/vehicles/isuzu-box-14ft.webp", en: "House and office moving", si: "ගෙවල් සහ කාර්යාල මාරු කිරීම" },
-  { src: "/vehicles/hino-box-17ft.webp", en: "Goods and parcels", si: "භාණ්ඩ සහ පාර්සල්" },
-  { src: "/vehicles/freezer-box.webp", en: "Frozen and chilled food", si: "ශීත කළ ආහාර" },
-  { src: "/vehicles/heavy-20ft-box-v2.webp", en: "Large loads", si: "විශාල බර" },
+  { src: "/vehicles/isuzu-box-14ft-v2.webp", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
+  { src: "/vehicles/hino-box-17ft-v2.webp", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
+  { src: "/vehicles/freezer-box-v2.webp", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
+  { src: "/vehicles/heavy-20ft-box-v2.webp", en: ["Large", "loads."], si: ["විශාල", "බර."] },
 ];
 
 const VEHICLES = [
@@ -182,13 +182,31 @@ export default function AboutPage() {
 
         <section id="services" className="flex flex-col gap-4">
           <h2 className="ui-title lg:!text-[36px]">{en ? "What we carry" : "අපි ගෙන යන දේ"}</h2>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-            {SERVICES.map((item) => (
-              <article key={item.src} className="flex flex-col overflow-hidden rounded-[24px] bg-[#FFC20E] p-4">
-                <h3 className="m-0 min-h-[2.6em] text-[15px] font-bold leading-[1.3] text-[#1D1B16] lg:text-[17px]">{en ? item.en : item.si}</h3>
-                <Image src={item.src} alt="" width={900} height={570} sizes="(max-width: 1023px) 50vw, 260px" className="-mb-1 -mr-[18%] mt-2 h-auto w-[118%] max-w-none" />
-              </article>
-            ))}
+          {/* Each lorry has no background: it stands on its card and rises above the top edge */}
+          <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-4 lg:gap-x-6">
+            {SERVICES.map((item, index) => {
+              const [first, last] = en ? item.en : item.si;
+              return (
+                <Reveal key={item.src} delay={index * 90} className="h-full">
+                  <article className="group flex h-full flex-col">
+                    <Image
+                      src={item.src}
+                      alt=""
+                      width={900}
+                      height={576}
+                      sizes="(max-width: 1023px) 52vw, 300px"
+                      className="pointer-events-none relative z-10 aspect-[900/576] h-auto w-full object-contain object-bottom drop-shadow-[0_14px_16px_rgba(38,35,27,0.2)] transition-transform duration-300 ease-out group-hover:-translate-y-1.5 motion-reduce:transition-none"
+                    />
+                    <div className="ui-card -mt-[36%] flex-1 !rounded-[24px] px-4 pb-4 pt-[40%] lg:px-5 lg:pb-5">
+                      <h3 className="font-head m-0 text-[#1D1B16]">
+                        <span className="block text-[16px] font-semibold leading-[1.2] text-[#4A4535] sm:text-[20px] [html[lang=si]_&]:text-[14px] sm:[html[lang=si]_&]:text-[18px] lg:[html[lang=si]_&]:text-[17px]">{first}</span>
+                        <span className="block text-[29px] font-extrabold leading-[1.05] sm:text-[38px] [html[lang=si]_&]:text-[22px] sm:[html[lang=si]_&]:text-[30px] [html[lang=si]_&]:leading-[1.3] lg:[html[lang=si]_&]:text-[28px]">{last}</span>
+                      </h3>
+                    </div>
+                  </article>
+                </Reveal>
+              );
+            })}
           </div>
         </section>
 
