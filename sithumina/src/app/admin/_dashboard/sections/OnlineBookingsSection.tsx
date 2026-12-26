@@ -34,6 +34,8 @@ export default function OnlineBookingsSection({ admin }: { admin: Admin }) {
  setStatusFilter,
  statusFilter,
  toggleOnlineBookingCard,
+ setActiveNav,
+ setAllBookingsTab,
  updateBooking,
  } = admin;
 
@@ -628,10 +630,13 @@ export default function OnlineBookingsSection({ admin }: { admin: Admin }) {
  {["goods_collected", "in_transit"].includes(b.status) && (
  <button
  type="button"
- onClick={() => updateBooking(b.id, "delivered")}
+ onClick={() => {
+ setActiveNav("all_bookings");
+ setAllBookingsTab("ongoing");
+ }}
  className="px-4 py-2 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold cursor-pointer"
  >
- Mark Delivered
+ View Ongoing
  </button>
  )}
  <button

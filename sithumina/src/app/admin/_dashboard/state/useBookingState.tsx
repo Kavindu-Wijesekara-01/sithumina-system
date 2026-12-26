@@ -924,9 +924,11 @@ export function useStage1() {
  setOlderBookings("loading");
  try {
  setOlderBookings((await bookingFeedRef.current?.loadOlder()) ? "more" : "end");
+ return true;
  } catch {
  setOlderBookings("more");
  showToast("Could not load older bookings.", "error");
+ return false;
  }
  };
  type BookingDocs = Parameters<Parameters<typeof subscribeBookingFeed>[0]>[0];

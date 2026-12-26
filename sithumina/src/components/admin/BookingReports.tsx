@@ -20,6 +20,7 @@ import {
  type ReportDriver,
  type ReportMode,
 } from "@/lib/booking-report";
+import { hireSearchDoc, searchItems } from "@/lib/booking-search";
 import { COMMISSION_PERCENT, commissionFor, formatRs } from "@/lib/commission";
 import { todayYmd, withExternalOwners } from "@/lib/ledger";
 import { commissionByBooking, companyLorries, companyRiders, dayRange } from "@/lib/trip-metrics";
@@ -84,6 +85,7 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  const [custom, setCustom] = useState({ from: "", to: "" });
  const [mode, setMode] = useState<ReportMode>("all");
  const [selected, setSelected] = useState("");
+ const [search, setSearch] = useState("");
  const [shown, setShown] = useState(PAGE);
  const [printedAt, setPrintedAt] = useState(0);
 
@@ -110,7 +112,7 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  const context = { drivers: riders, owners, commission: commissionByBooking(wallet.entries) };
 
  const every = reportRows(all, range, { mode: "all", selected: "" }, context);
- const rows = reportRows(all, range, { mode, selected }, context);
+ const rows = searchItems(reportRows(all, range, { mode, selected }, context), search, hireSearchDoc);
  const t = reportTotals(rows);
 
  // Registered riders, lorries and owners, plus any that appear only on past hires
@@ -142,7 +144,7 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  : range.from === range.to
  ? range.from
  : `${range.from || "Beginning"} to ${range.to || "latest"}`;
- const viewLabel = mode === "all" ? "All hires" : selectedLabel;
+ const viewLabel = `${mode === "all" ? "All hires" : selectedLabel}${search.trim() ? ` · Search: ${search.trim()}` : ""}`;
 
  const owner = mode === "owner" ? owners.find((o) => o.id === selected) : undefined;
  const owed = owners.reduce((sum, o) => sum + Math.max(0, -(Number(o.balance) || 0)), 0);
@@ -319,6 +321,29 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  Print
  </button>
  </div>
+ </div>
+
+ <div className="flex flex-wrap items-center gap-2">
+ <label htmlFor="report-search-input" className="w-12 text-xs font-bold text-gray-700">
+ Search
+ </label>
+ <input
+ id="report-search-input"
+ type="text"
+ value={search}
+ onChange={(e) => change(() => setSearch(e.target.value))}
+ className={`${field} w-72 max-w-full`}
+ />
+ {search && (
+ <button type="button" onClick={() => change(() => setSearch(""))} className={chip(false)}>
+ Clear
+ </button>
+ )}
+ {search.trim() && period !== "all" && (
+ <button type="button" onClick={() => change(() => setPeriod("all"))} className={chip(false)}>
+ Search All Time
+ </button>
+ )}
  </div>
 
  <div role="group" aria-label="Report dates" className="flex flex-wrap items-center gap-2">

@@ -7,7 +7,7 @@ import React from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
-import { startRideAction, endRideAction } from "@/actions";
+import CompletedRideSummary from "./CompletedRideSummary";
 import { todayYmd } from "@/lib/ledger";
 import type { Stage3 } from "../state/useDashboardData";
 import { formatBookingDateTime, getBookingLifecycle, getRouteDistanceKm, isAwaitingStart } from "../shared";
@@ -43,6 +43,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  setQuoteInputs,
  setStopTripBooking,
  showToast,
+ startRide,
  toggleDashboardBookingCard,
  openAssignModal,
  updateBooking,
@@ -201,7 +202,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  </button>
  </div>
  </div>
- {/* Ongoing Booking Action Bar with Stop Trip */}
+ {/* Upcoming rides are started here; a started ride is stopped only from Ongoing Bookings */}
  {!lifecycle.isCompleted && cardContext !== "completed" && cardContext !== "pending_payment" && b.status !== "cancelled" && b.status !== "delivered" && b.status !== "completed" && !b.rideEndedAt && (
  <div className="bg-gray-50 px-3.5 py-2 sm:px-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-900 font-medium">
  <div className="flex flex-wrap items-center gap-2">
@@ -216,6 +217,11 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  · {b.assignedDriverName || b.assignedDriverId || "Unassigned"}
  {b.assignedPlate ? ` · ${b.assignedPlate}` : ""}
  </span>
+ {lifecycle.isOngoing && (
+ <span className="font-semibold text-emerald-800">
+ · Started {formatBookingDateTime(b.rideStartedAt)?.display || "time not recorded"}
+ </span>
+ )}
  </div>
  <div className="flex flex-wrap items-center gap-2">
  <button
@@ -228,6 +234,19 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  >
  Edit
  </button>
+ {!lifecycle.isOngoing ? (
+ <button
+ type="button"
+ disabled={actionLoading === b.id}
+ onClick={(e) => {
+ e.stopPropagation();
+ startRide(b);
+ }}
+ className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer text-xs disabled:opacity-50"
+ >
+ {actionLoading === b.id ? "Starting..." : "Start Ride"}
+ </button>
+ ) : cardContext === "ongoing" ? (
  <button
  type="button"
  disabled={actionLoading === b.id}
@@ -237,8 +256,21 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  }}
  className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer text-xs disabled:opacity-50"
  >
- Stop Trip
+ Stop Ride
  </button>
+ ) : (
+ <button
+ type="button"
+ onClick={(e) => {
+ e.stopPropagation();
+ setActiveNav("all_bookings");
+ setAllBookingsTab("ongoing");
+ }}
+ className="px-3.5 py-1.5 rounded-md bg-gray-900 text-white font-bold cursor-pointer text-xs"
+ >
+ View Ongoing
+ </button>
+ )}
  </div>
  </div>
  )}
@@ -270,29 +302,11 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  </div>
  </div>
  )}
- {cardContext === "completed" && (
- <div className="bg-blue-50 px-3.5 py-1.5 sm:px-4 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950 font-medium">
- <div className="flex items-center gap-2">
- <span className="font-bold text-blue-900">✓ Delivered &amp; Completed:</span>
- <span>{bookedDatesDisplay} · {formatTimeDurationLabel(b.startTime, b.endTime)}</span>
- </div>
- <div className="text-xs text-blue-700 font-bold flex items-center gap-1.5">
- <span>Locked Completed Record</span>
- <span className="text-blue-400">·</span>
- <span>Lorry &amp; Rider Slot Available</span>
- </div>
- </div>
- )}
- {cardContext === "dashboard" && lifecycle.isCompleted && (
- <div className="bg-blue-50 px-3.5 py-1.5 sm:px-4 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950 font-medium">
- <div className="flex items-center gap-2">
- <span className="font-bold text-blue-900">✓ Concluded Dispatch:</span>
- <span>{bookedDatesDisplay} · {formatTimeDurationLabel(b.startTime, b.endTime)}</span>
- </div>
- <div className="text-xs text-blue-700 font-bold">
- Lorry &amp; Rider time slot released &amp; available for new bookings
- </div>
- </div>
+ {(cardContext === "completed" || cardContext === "pending_payment" || lifecycle.isCompleted) && (
+ <CompletedRideSummary
+ booking={b}
+ driver={cleanRiderName(b.assignedDriverName) || getOutsideDriverForPlate(b.assignedPlate)?.driverName || ""}
+ />
  )}
  {/* Scannable Row: 3 clean columns, no payment status repetition */}
  <div

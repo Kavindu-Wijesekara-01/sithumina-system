@@ -79,22 +79,30 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 ## 4. Booking List & Lifecycle
 
 - **No Old Ongoing Ride GPS Tracking:** Old online live-tracking / GPS ongoing-ride tracking systems are removed from the Desktop Admin workflow.
-- **Booking List (Ongoing / Active):**
-  - Newly created bookings (manual or online) appear directly in the **Booking List (Ongoing)** section.
-  - Any field of any booking can be edited at any time via the **Edit** modal.
-- **`Stop Trip` & Completed Bookings:**
-  - Each Ongoing booking has a **`Stop Trip`** button.
-  - Clicking **`Stop Trip`** opens the completion dialog (with optional extra hours / extra km & note) and moves the booking into **Completed Bookings** (`status = "delivered"`, `rideEndedAt = Date.now()`).
-  - **Completed Bookings** clearly separates and displays:
-    - **Paid** bookings (fully settled)
-    - **Pending** bookings (balance due, with quick settle action)
+- **Lifecycle (decided 2026-12-26):** `Upcoming` -> **Start Ride** -> `Ongoing` -> **Stop Ride** -> `Completed`.
+- **Upcoming:**
+  - Every new booking (manual or online) is listed under **Upcoming** on the Dashboard until its ride is started. It stays there even after its scheduled time passes.
+  - Each upcoming booking has a **Start Ride** button (`startRideAction`). It saves `rideStartedAt` and moves the booking to Ongoing.
+  - The Dashboard must NEVER show a Stop Ride button.
+- **Ongoing (All Bookings > Ongoing Bookings):**
+  - Only started rides are listed. Any field can still be edited with **Edit**.
+  - **Stop Ride** exists only here. The server refuses to stop a ride that was not started or has already ended.
+  - The Stop Ride dialog takes extra km and extra hours with editable rates and a note. **Confirm Extra Charges** adds them to the total; only then can the ride be stopped.
+- **Completed (All Bookings > Completed Bookings):**
+  - **Stop Ride** saves `rideEndedAt` and the new total, and moves the booking here (`delivered` = payment pending, `completed` = paid).
+  - Every completed booking shows start time, end time, duration, customer, driver, lorry, distance, original fare, extra charges, total, paid and pending amounts and payment status.
+  - **Paid** and **Pending** bookings are separated; Pending ones have a quick settle action.
+- **Search (`src/lib/booking-search.ts`):**
+  - Ongoing, Completed and Reports each have one search box that accepts anything: booking ID, customer, phone, town, driver, lorry, date, km, price, payment status.
+  - All words must match and the closest matches come first. Do not write separate search logic per screen.
 
 ---
 
 ## 5. Finance & Extra Hour / KM Charge Calculation (CRITICAL)
 
 - All financial totals in the **Finance / Revenue** section (`RevenuePanel.tsx` & `src/lib/ledger.ts`) must remain 100% accurate and reconciled at all times.
-- When completing a booking (`Stop Trip`), if the trip exceeded the agreed hours or kilometers, the admin can enter the extra hours and/or extra km with a note (`extraChargeNote`).
+- `baseTotal` is the current total less extras already added (`baseFare` in `src/lib/stop-ride.ts`), so a fare edited during the ride counts. The dialog and the server share `stopRideTotals`.
+- When completing a booking (`Stop Ride`), if the trip exceeded the agreed hours or kilometers, the admin can enter the extra hours and/or extra km with a note (`extraChargeNote`).
 - **Exact Calculation Formula:**
   - `extraKmCharge = extraKm * extraKmRate`
   - `extraHourCharge = extraHours * extraHourRate`
@@ -107,7 +115,7 @@ Strictly enforce all four rules across every screen, modal, form, and component 
   - Extra Hour/KM Charge = Rs. 250
   - **New Total** = Rs. 5,000 + Rs. 250 = **Rs. 5,250**
   - **New Balance** = Rs. 2,500 + Rs. 250 = **Rs. 2,750**
-- **If a booking was previously Paid in full** (e.g., Rs. 5,000 paid) and Rs. 250 extra is added at `Stop Trip`:
+- **If a booking was previously Paid in full** (e.g., Rs. 5,000 paid) and Rs. 250 extra is added at `Stop Ride`:
   - `advanceAmount` becomes `5000`, `finalPaymentAt` is cleared, `quotedAmount` becomes `5250`, `pendingAmount` becomes `250`, and the booking moves to Completed -> Pending until the Rs. 250 balance is settled.
 - Updated totals, extra charges, and notes are persisted to Firestore `bookings` so the customer immediately sees them in **My Account** (`/login`) on the website.
 
@@ -116,6 +124,7 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 ## 6. Reports Section
 
 - Supports **Driver-wise** and **Lorry-wise** reports (plus overall and outside-owner views) filtered by any **Date Range** (From / To).
+- One search box filters the hires, totals, chart, CSV and print together.
 - Every report clearly displays:
   - Total Trips
   - Total Revenue Earned (Paid / Gross Fare)

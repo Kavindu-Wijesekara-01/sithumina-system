@@ -31,7 +31,8 @@ import { readVehicleSpace } from "@/lib/vehicle-space";
 import { bookingVehicle, vehicleFieldsFor } from "@/lib/booking-vehicle";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
-import { outstandingAmount, paymentEntries, todayYmd } from "@/lib/ledger";
+import { outstandingAmount, todayYmd } from "@/lib/ledger";
+import { stopRideTotals } from "@/lib/stop-ride";
 import { bookingPoint, coordinateFields, dropoffFields, pickupFields } from "@/lib/geo-places";
 import { editedPoint, pointFor } from "@/lib/booking-places";
 import {
@@ -1828,6 +1829,7 @@ export interface StopTripExtraCharges {
 /**
  * Server Action: Stop / Complete Trip manually, with optional extra hour/km charges.
  * Calculation:
+ *   baseTotal  = the current fare, less extras already added (see lib/stop-ride)
  *   newTotal   = baseTotal + (extraKm * extraKmRate) + (extraHours * extraHourRate)
  *   newBalance = max(0, newTotal - alreadyPaid)
  * Routes automatically:
@@ -1852,23 +1854,22 @@ export async function endRideAction(
     }
     if (!booking) return { success: false, error: "Booking not found." };
 
-    const extraKm = Math.max(0, Number(extra?.extraKm) || 0);
-    const extraHours = Math.max(0, Number(extra?.extraHours) || 0);
-    const extraKmRate = Math.max(0, Number(extra?.extraKmRate ?? booking.extraKmRate) || 0);
-    const extraHourRate = Math.max(0, Number(extra?.extraHourRate ?? booking.extraHourRate) || 0);
-    const extraKmCharge = Math.round(extraKm * extraKmRate * 100) / 100;
-    const extraHourCharge = Math.round(extraHours * extraHourRate * 100) / 100;
-    const extraChargeAmount = Math.round((extraKmCharge + extraHourCharge) * 100) / 100;
+    if (["cancelled", "delivered", "completed"].includes(booking.status)) {
+      return { success: false, error: `This booking is already ${booking.status}.` };
+    }
+    if (!isActiveTrip(booking) && !(Number(booking.rideStartedAt) > 0 && !booking.rideEndedAt)) {
+      return { success: false, error: "Start the ride before stopping it." };
+    }
+
+    const {
+      extraKm, extraHours, extraKmRate, extraHourRate, extraKmCharge, extraHourCharge,
+      extraCharge: extraChargeAmount, base: baseQuotedAmount, paid: alreadyPaid, total: newTotal, balance: newBalance,
+    } = stopRideTotals(booking, {
+      ...extra,
+      extraKmRate: extra?.extraKmRate ?? booking.extraKmRate,
+      extraHourRate: extra?.extraHourRate ?? booking.extraHourRate,
+    });
     const extraChargeNote = String(extra?.extraChargeNote ?? booking.extraChargeNote ?? "").trim();
-
-    const baseQuotedAmount =
-      typeof booking.baseQuotedAmount === "number" && booking.baseQuotedAmount > 0
-        ? booking.baseQuotedAmount
-        : Number(booking.quotedAmount) || 0;
-    const alreadyPaid = paymentEntries(booking).reduce((sum, e) => sum + e.amount, 0);
-    const newTotal = extraChargeAmount > 0 ? Math.round((baseQuotedAmount + extraChargeAmount) * 100) / 100 : (Number(booking.quotedAmount) || 0);
-    const newBalance = Math.max(0, Math.round((newTotal - alreadyPaid) * 100) / 100);
-
     const hasExtraUpdate = extraChargeAmount > 0 || extraKm > 0 || extraHours > 0 || Boolean(extraChargeNote);
 
     const isPending =

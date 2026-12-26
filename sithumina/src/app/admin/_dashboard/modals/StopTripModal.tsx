@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { endRideAction } from "@/actions";
-import { paymentEntries } from "@/lib/ledger";
+import { stopRideTotals } from "@/lib/stop-ride";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function StopTripModal({ admin }: { admin: Admin }) {
@@ -21,6 +21,8 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  const [extraKmRate, setExtraKmRate] = useState("");
  const [extraHourRate, setExtraHourRate] = useState("");
  const [extraChargeNote, setExtraChargeNote] = useState("");
+ // The inputs last added to the total with Confirm Extra Charges
+ const [confirmed, setConfirmed] = useState("");
  const [submitting, setSubmitting] = useState(false);
 
  useEffect(() => {
@@ -30,38 +32,36 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  setExtraKmRate(stopTripBooking.extraKmRate ? String(stopTripBooking.extraKmRate) : "");
  setExtraHourRate(stopTripBooking.extraHourRate ? String(stopTripBooking.extraHourRate) : "");
  setExtraChargeNote(stopTripBooking.extraChargeNote || "");
+ setConfirmed("");
  }, [stopTripBooking]);
 
  if (!stopTripBooking) return null;
 
- const baseTotal =
- typeof stopTripBooking.baseQuotedAmount === "number" && stopTripBooking.baseQuotedAmount > 0
- ? stopTripBooking.baseQuotedAmount
- : Number(stopTripBooking.quotedAmount) || 0;
- const alreadyPaid = paymentEntries(stopTripBooking).reduce((sum, e) => sum + e.amount, 0);
- const initialBalance = Math.max(0, baseTotal - alreadyPaid);
-
- const kmNum = Math.max(0, Number(extraKm) || 0);
- const hrNum = Math.max(0, Number(extraHours) || 0);
- const kmRateNum = Math.max(0, Number(extraKmRate) || 0);
- const hrRateNum = Math.max(0, Number(extraHourRate) || 0);
-
- const extraKmCharge = Math.round(kmNum * kmRateNum * 100) / 100;
- const extraHourCharge = Math.round(hrNum * hrRateNum * 100) / 100;
- const totalExtra = Math.round((extraKmCharge + extraHourCharge) * 100) / 100;
- const newTotal = Math.round((baseTotal + totalExtra) * 100) / 100;
- const newBalance = Math.max(0, Math.round((newTotal - alreadyPaid) * 100) / 100);
+ const entered = stopRideTotals(stopTripBooking, {
+ extraKm: Number(extraKm),
+ extraHours: Number(extraHours),
+ extraKmRate: Number(extraKmRate),
+ extraHourRate: Number(extraHourRate),
+ });
+ const enteredKey = [entered.extraKm, entered.extraHours, entered.extraKmRate, entered.extraHourRate].join("|");
+ const hasExtras = entered.extraKm > 0 || entered.extraHours > 0;
+ const missingRate =
+ (entered.extraKm > 0 && entered.extraKmRate <= 0) || (entered.extraHours > 0 && entered.extraHourRate <= 0);
+ const needsConfirm = hasExtras && confirmed !== enteredKey;
+ // Extras count in the total only once they are confirmed
+ const shown = needsConfirm ? stopRideTotals(stopTripBooking, {}) : entered;
 
  const handleConfirmStop = async (e: React.FormEvent) => {
  e.preventDefault();
+ if (needsConfirm) return;
  setSubmitting(true);
  setActionLoading(stopTripBooking.id);
  try {
  const res = await endRideAction(stopTripBooking.id, {
- extraKm: kmNum,
- extraHours: hrNum,
- extraKmRate: kmRateNum,
- extraHourRate: hrRateNum,
+ extraKm: entered.extraKm,
+ extraHours: entered.extraHours,
+ extraKmRate: entered.extraKmRate,
+ extraHourRate: entered.extraHourRate,
  extraChargeNote: extraChargeNote.trim(),
  });
  if (res.success) {
@@ -73,15 +73,15 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  setAllBookingsTab("completed");
  showToast(
  res.data.isPaymentPending
- ? `Trip stopped. Moved to Completed (Pending Rs. ${newBalance.toLocaleString()}).`
- : "Trip stopped. Moved to Completed (Paid).",
+ ? `Ride stopped. Moved to Completed (Pending Rs. ${entered.balance.toLocaleString()}).`
+ : "Ride stopped. Moved to Completed (Paid).",
  "success"
  );
  } else {
- showToast(res.error || "Failed to stop trip.", "error");
+ showToast(res.error || "Failed to stop ride.", "error");
  }
  } catch {
- showToast("Error stopping trip.", "error");
+ showToast("Error stopping ride.", "error");
  } finally {
  setSubmitting(false);
  setActionLoading(null);
@@ -98,10 +98,10 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  onClick={(e) => e.stopPropagation()}
  >
  <div className="px-5 py-3.5 bg-gray-900 text-white flex items-center justify-between">
- <h2 className="text-base font-bold">Stop Trip · {stopTripBooking.id}</h2>
+ <h2 className="text-base font-bold">Stop Ride · {stopTripBooking.id}</h2>
  <button
  type="button"
- aria-label="Close stop trip modal"
+ aria-label="Close stop ride modal"
  onClick={() => setStopTripBooking(null)}
  className="text-gray-300 hover:text-white font-bold text-base px-2 py-0.5 cursor-pointer"
  >
@@ -121,21 +121,21 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
 
  <div className="grid grid-cols-3 gap-2.5 text-xs">
  <div className="p-2.5 rounded-md border border-gray-200 bg-white">
- <span className="block text-gray-600">Original Total</span>
+ <span className="block text-gray-600">Booking Price</span>
  <span className="block font-mono font-bold text-gray-900 mt-0.5">
- Rs. {baseTotal.toLocaleString()}
+ Rs. {entered.base.toLocaleString()}
  </span>
  </div>
  <div className="p-2.5 rounded-md border border-gray-200 bg-white">
  <span className="block text-gray-600">Already Paid</span>
  <span className="block font-mono font-bold text-emerald-700 mt-0.5">
- Rs. {alreadyPaid.toLocaleString()}
+ Rs. {entered.paid.toLocaleString()}
  </span>
  </div>
  <div className="p-2.5 rounded-md border border-gray-200 bg-white">
  <span className="block text-gray-600">Current Balance</span>
  <span className="block font-mono font-bold text-amber-800 mt-0.5">
- Rs. {initialBalance.toLocaleString()}
+ Rs. {Math.max(0, entered.base - entered.paid).toLocaleString()}
  </span>
  </div>
  </div>
@@ -197,20 +197,36 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  />
  </div>
 
+ {hasExtras && (
+ <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+ <span className="font-semibold text-gray-900">
+ {missingRate ? "Enter the rate for the extra km or hours" : `Extra Charges: Rs. ${entered.extraCharge.toLocaleString()}`}
+ </span>
+ <button
+ type="button"
+ disabled={missingRate || !needsConfirm}
+ onClick={() => setConfirmed(enteredKey)}
+ className="px-4 py-2 rounded-md bg-emerald-600 text-white text-xs font-bold cursor-pointer disabled:cursor-default disabled:opacity-50"
+ >
+ {needsConfirm ? "Confirm Extra Charges" : "Added to Total"}
+ </button>
+ </div>
+ )}
+
  <div className="p-3.5 rounded-md bg-amber-50 border border-amber-300 text-xs flex flex-col gap-1.5">
- {totalExtra > 0 && (
+ {shown.extraCharge > 0 && (
  <div className="flex items-center justify-between text-amber-950">
  <span>Extra Charges Added</span>
- <strong className="font-mono">+ Rs. {totalExtra.toLocaleString()}</strong>
+ <strong className="font-mono">+ Rs. {shown.extraCharge.toLocaleString()}</strong>
  </div>
  )}
  <div className="flex items-center justify-between text-gray-900 font-bold text-sm">
- <span>New Total</span>
- <span className="font-mono">Rs. {newTotal.toLocaleString()}</span>
+ <span>Total Price</span>
+ <span className="font-mono">Rs. {shown.total.toLocaleString()}</span>
  </div>
  <div className="flex items-center justify-between text-red-800 font-bold text-sm">
- <span>New Balance Due</span>
- <span className="font-mono">Rs. {newBalance.toLocaleString()}</span>
+ <span>Balance Due</span>
+ <span className="font-mono">Rs. {shown.balance.toLocaleString()}</span>
  </div>
  </div>
 
@@ -224,10 +240,10 @@ export default function StopTripModal({ admin }: { admin: Admin }) {
  </button>
  <button
  type="submit"
- disabled={submitting}
+ disabled={submitting || needsConfirm}
  className="px-5 py-2 rounded-md bg-gray-900 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
  >
- {submitting ? "Stopping..." : "Confirm Stop Trip"}
+ {submitting ? "Stopping..." : "Stop Ride"}
             </button>
           </div>
         </form>

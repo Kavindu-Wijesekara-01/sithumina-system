@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import BookingReports from "@/components/admin/BookingReports";
 import type { Admin } from "../state/useAdminDashboard";
 
@@ -40,6 +40,21 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  } = admin;
 
  const [completedFilter, setCompletedFilter] = useState<"all" | "paid" | "pending">("all");
+ // Only recent bookings are loaded at first; a search has to cover all of them
+ const searching = allBookingsTab !== "ongoing" && allBookingsTab !== "reports" && completedSearch.trim().length > 1;
+ const olderFailed = useRef(false);
+ useEffect(() => {
+ if (!searching) {
+ olderFailed.current = false;
+ return;
+ }
+ if (activeNav !== "all_bookings" || olderBookings !== "more" || olderFailed.current) return;
+ const timer = setTimeout(async () => {
+ if (!olderFailed.current) olderFailed.current = !(await loadOlderBookings());
+ }, 400);
+ return () => clearTimeout(timer);
+ }, [activeNav, searching, olderBookings, loadOlderBookings]);
+
  const totalCompletedCount = completedBookings.length + pendingPaymentBookings.length;
 
  return (
@@ -140,7 +155,7 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  </div>
  ) : filteredOngoingBookings.length === 0 ? (
  <div className="p-8 text-center bg-white border border-gray-300 rounded-lg text-sm text-gray-500">
- No ongoing bookings.
+ {ongoingSearch.trim() ? "No matching bookings." : "No ongoing bookings."}
  </div>
  ) : (
  filteredOngoingBookings.map((b) => renderBookingDispatchCard(b, "ongoing"))
@@ -229,7 +244,7 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  aria-label="Search completed bookings"
  value={completedSearch}
  onChange={(e) => setCompletedSearch(e.target.value)}
- className="px-3 py-1.5 rounded-md border border-gray-300 bg-white text-xs text-gray-900 focus:outline-none focus:border-gray-900 w-52 max-w-full"
+ className="px-3 py-1.5 rounded-md border border-gray-300 bg-white text-xs text-gray-900 focus:outline-none focus:border-gray-900 w-72 max-w-full"
  />
  <select
  aria-label="Filter by payment method"
@@ -281,6 +296,10 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  </button>
  </div>
  </div>
+
+ {searching && olderBookings === "loading" && (
+ <p role="status" className="px-1 text-xs font-semibold text-gray-600">Searching older bookings...</p>
+ )}
 
  {/* Section A: Completed - Pending Payment */}
  {(completedFilter === "all" || completedFilter === "pending") && (

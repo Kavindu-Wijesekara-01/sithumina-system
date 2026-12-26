@@ -5,9 +5,11 @@ import { normalizeVehicleKey } from "@/lib/trip-state";
 import { useCallback, useMemo } from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
-import { paymentEntries, summarise, todayYmd } from "@/lib/ledger";
+import { paymentEntries, summarise, todayYmd, tripFinishedAt } from "@/lib/ledger";
+import { searchBookings } from "@/lib/booking-search";
+import { startRideAction } from "@/actions";
 import type { Stage2 } from "./useBookingActions";
-import { CustomerMetric, getBookingLifecycle, isAwaitingStart } from "../shared";
+import { CustomerMetric, getBookingLifecycle } from "../shared";
 import { helpersLabel } from "@/lib/helpers-needed";
 
 /** Dashboard state and actions, part 3 of 3. */
@@ -39,13 +41,14 @@ export function useStage3(previous: Stage2) {
  outsideEmployees,
  outsideFilter,
  outsideSearch,
- pendingPaymentSearch,
  regFilter,
  regSearch,
  registeredUsers,
  registrations,
  revenueData,
  riderSearch,
+ setActionLoading,
+ setBookings,
  showToast,
  topupSearch,
  topupSlips,
@@ -59,14 +62,10 @@ export function useStage3(previous: Stage2) {
  return isBookingPaymentPending(b);
  });
  }, [bookings, isBookingPaymentPending]);
- // All Ongoing Bookings (every active booking — manual or online — until Stop Trip is clicked)
+ // Rides that were started and not yet stopped
  const ongoingBookings = useMemo(() => {
  return bookings
- .filter((b) => {
- if (b.status === "cancelled" || b.status === "delivered" || b.status === "completed") return false;
- if (Boolean(b.rideEndedAt)) return false;
- return true;
- })
+ .filter((b) => getBookingLifecycle(b).isOngoing && !b.rideEndedAt)
  .sort((a, b) => {
  const dateA = a.date || (Array.isArray(a.dates) && a.dates[0]) || "9999-99-99";
  const dateB = b.date || (Array.isArray(b.dates) && b.dates[0]) || "9999-99-99";
@@ -85,14 +84,7 @@ export function useStage3(previous: Stage2) {
  const isRideFinished = lifecycle.isCompleted || b.status === "delivered" || b.status === "completed" || Boolean(b.rideEndedAt);
  return isRideFinished && isBookingPaymentPending(b);
  })
- .sort((a, b) => {
- const dateA = a.date || (Array.isArray(a.dates) && a.dates[0]) || "0000-00-00";
- const dateB = b.date || (Array.isArray(b.dates) && b.dates[0]) || "0000-00-00";
- if (dateA !== dateB) return dateB.localeCompare(dateA);
- const timeA = a.endTime || a.startTime || "00:00";
- const timeB = b.endTime || b.startTime || "00:00";
- return timeB.localeCompare(timeA);
- });
+ .sort((a, b) => tripFinishedAt(b) - tripFinishedAt(a));
  }, [bookings, clockTick, isBookingPaymentPending]);
  // All Completed Bookings (concluded/delivered AND 100% fully paid; locked read-only historical record)
  const completedBookings = useMemo(() => {
@@ -103,24 +95,15 @@ export function useStage3(previous: Stage2) {
  const isRideFinished = lifecycle.isCompleted || b.status === "delivered" || b.status === "completed" || Boolean(b.rideEndedAt);
  return isRideFinished && !isBookingPaymentPending(b);
  })
- .sort((a, b) => {
- const dateA = a.date || (Array.isArray(a.dates) && a.dates[0]) || "0000-00-00";
- const dateB = b.date || (Array.isArray(b.dates) && b.dates[0]) || "0000-00-00";
- if (dateA !== dateB) return dateB.localeCompare(dateA);
- const timeA = a.endTime || a.startTime || "00:00";
- const timeB = b.endTime || b.startTime || "00:00";
- return timeB.localeCompare(timeA);
- });
+ .sort((a, b) => tripFinishedAt(b) - tripFinishedAt(a));
  }, [bookings, clockTick, isBookingPaymentPending]);
- // All Upcoming Scheduled Bookings (prior to departure + 15 min cutoff)
+ // Every booking whose ride has not been started, even after its scheduled time
  const upcomingBookings = useMemo(() => {
  return bookings
  .filter((b) => {
  if (b.status === "cancelled") return false;
  const lifecycle = getBookingLifecycle(b, clockTick);
- if (!lifecycle.isUpcoming) return false;
- if (!isAwaitingStart(b) && lifecycle.startPlus15 !== null && clockTick >= lifecycle.startPlus15) return false;
- return true;
+ return lifecycle.isUpcoming && !b.rideEndedAt;
  })
  .sort((a, b) => {
  const dateA = a.date || (Array.isArray(a.dates) && a.dates[0]) || "9999-99-99";
@@ -132,68 +115,57 @@ export function useStage3(previous: Stage2) {
  });
  }, [bookings, clockTick]);
  // Filtered lists for dedicated Ongoing and Completed sections
- const filteredOngoingBookings = useMemo(() => {
- return ongoingBookings.filter((b) => {
- if (!ongoingSearch.trim()) return true;
- const q = ongoingSearch.toLowerCase();
- return (
- b.id.toLowerCase().includes(q) ||
- (b.customerName && b.customerName.toLowerCase().includes(q)) ||
- (b.customerPhone && b.customerPhone.includes(q)) ||
- (b.pickupCity && b.pickupCity.toLowerCase().includes(q)) ||
- (b.deliveryCity && b.deliveryCity.toLowerCase().includes(q)) ||
- (b.assignedPlate && b.assignedPlate.toLowerCase().includes(q)) ||
- (b.assignedDriverName && b.assignedDriverName.toLowerCase().includes(q))
+ const filteredOngoingBookings = useMemo(
+ () => searchBookings(ongoingBookings, ongoingSearch),
+ [ongoingBookings, ongoingSearch]
  );
- });
- }, [ongoingBookings, ongoingSearch]);
- const filteredPendingPaymentBookings = useMemo(() => {
- return pendingPaymentBookings.filter((b) => {
- if (!pendingPaymentSearch.trim()) return true;
- const q = pendingPaymentSearch.toLowerCase();
- return (
- b.id.toLowerCase().includes(q) ||
- (b.customerName && b.customerName.toLowerCase().includes(q)) ||
- (b.customerPhone && b.customerPhone.includes(q)) ||
- (b.pickupCity && b.pickupCity.toLowerCase().includes(q)) ||
- (b.deliveryCity && b.deliveryCity.toLowerCase().includes(q)) ||
- (b.assignedPlate && b.assignedPlate.toLowerCase().includes(q)) ||
- (b.assignedDriverName && b.assignedDriverName.toLowerCase().includes(q))
- );
- });
- }, [pendingPaymentBookings, pendingPaymentSearch]);
- const filteredCompletedBookings = useMemo(() => {
- return completedBookings.filter((b) => {
- const bDate = b.date || (Array.isArray(b.dates) && b.dates[0]) || "";
- if (completedDateFrom && bDate < completedDateFrom) return false;
- if (completedDateTo && bDate > completedDateTo) return false;
- if (completedPaymentMethodFilter !== "all") {
+ // The same search and filters apply to the paid and the pending completed bookings
+ const filterCompleted = useCallback(
+ (list: StoredBooking[]) => {
+ const chosen = list.filter((b) => {
+ const at = tripFinishedAt(b);
+ const day = at ? todayYmd(at) : "";
+ if (completedDateFrom && day < completedDateFrom) return false;
+ if (completedDateTo && day > completedDateTo) return false;
  if (completedPaymentMethodFilter === "cash_manual") {
- const isCash = b.paymentMethod === "cash_manual" || (!b.paymentMethod && !b.paymentBankUsed);
- if (!isCash) return false;
- } else if (completedPaymentMethodFilter === "bank_transfer") {
- const isBank = b.paymentMethod === "bank_transfer" || Boolean(b.paymentBankUsed || b.finalPaymentBankUsed);
- if (!isBank) return false;
- } else if (completedPaymentMethodFilter === "online") {
- const isOnline = (b.paymentMethod as string) === "payhere" || (b.paymentSlipStatus as string) === "online_paid";
- if (!isOnline) return false;
+ return b.paymentMethod === "cash_manual" || (!b.paymentMethod && !b.paymentBankUsed);
  }
+ if (completedPaymentMethodFilter === "bank_transfer") {
+ return b.paymentMethod === "bank_transfer" || Boolean(b.paymentBankUsed || b.finalPaymentBankUsed);
  }
- if (!completedSearch.trim()) return true;
- const q = completedSearch.toLowerCase();
- return (
- b.id.toLowerCase().includes(q) ||
- (b.customerName && b.customerName.toLowerCase().includes(q)) ||
- (b.customerPhone && b.customerPhone.includes(q)) ||
- (b.pickupCity && b.pickupCity.toLowerCase().includes(q)) ||
- (b.deliveryCity && b.deliveryCity.toLowerCase().includes(q)) ||
- (b.assignedPlate && b.assignedPlate.toLowerCase().includes(q)) ||
- (b.assignedDriverName && b.assignedDriverName.toLowerCase().includes(q)) ||
- (b.paymentBankUsed && b.paymentBankUsed.toLowerCase().includes(q)) ||
- (b.finalPaymentBankUsed && b.finalPaymentBankUsed.toLowerCase().includes(q))
- );
+ if (completedPaymentMethodFilter === "online") {
+ return (b.paymentMethod as string) === "payhere" || (b.paymentSlipStatus as string) === "online_paid";
+ }
+ return true;
  });
- }, [completedBookings, completedSearch, completedDateFrom, completedDateTo, completedPaymentMethodFilter]);
+ return searchBookings(chosen, completedSearch);
+ },
+ [completedSearch, completedDateFrom, completedDateTo, completedPaymentMethodFilter]
+ );
+ const filteredPendingPaymentBookings = useMemo(
+ () => filterCompleted(pendingPaymentBookings),
+ [filterCompleted, pendingPaymentBookings]
+ );
+ const filteredCompletedBookings = useMemo(
+ () => filterCompleted(completedBookings),
+ [filterCompleted, completedBookings]
+ );
+ const startRide = async (b: StoredBooking) => {
+ setActionLoading(b.id);
+ try {
+ const res = await startRideAction(b.id);
+ if (res.success) {
+ setBookings((prev) => prev.map((item) => (item.id === b.id ? { ...item, ...res.data } : item)));
+ showToast(`Ride started. ${b.id} moved to Ongoing Bookings.`, "success");
+ } else {
+ showToast(res.error || "Failed to start ride.", "error");
+ }
+ } catch {
+ showToast("Error starting ride.", "error");
+ } finally {
+ setActionLoading(null);
+ }
+ };
  const completedStats = useMemo(() => {
  const totals = summarise(filteredCompletedBookings);
  const entries = filteredCompletedBookings.flatMap((b) => paymentEntries(b));
@@ -317,9 +289,7 @@ export function useStage3(previous: Stage2) {
  }
  // Filter based on dashboardFilterMode:
  if (dashboardFilterMode === "upcoming") {
- // Upcoming dispatches: must be upcoming and have NOT passed departure start time + 15 mins
- if (!lifecycle.isUpcoming || isOngoingRide || isCompletedRide) return false;
- if (!isAwaitingStart(b) && lifecycle.startPlus15 !== null && clockTick >= lifecycle.startPlus15) return false;
+ if (!lifecycle.isUpcoming || b.rideEndedAt) return false;
  } else if (dashboardFilterMode === "ongoing") {
  if (!isOngoingRide || isCompletedRide) return false;
  } else if (dashboardFilterMode === "completed") {
@@ -822,6 +792,7 @@ export function useStage3(previous: Stage2) {
     filteredTopupSlips,
     lowBalanceOutsideCount,
     ongoingBookings,
+    startRide,
     pendingPaymentBookings,
     pendingRegistrationsCount,
     pendingTopupSlipsCount,

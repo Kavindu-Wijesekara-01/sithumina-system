@@ -43,6 +43,9 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
  setStatusFilter,
  statusFilter,
  toggleIndividualBookingCard,
+ setActiveNav,
+ setAllBookingsTab,
+ startRide,
  updateBooking,
  updateScheduleDraft,
  } = admin;
@@ -1018,20 +1021,23 @@ export default function IndividualBookingList({ admin }: { admin: Admin }) {
  <button
  type="button"
  disabled={actionLoading === b.id}
- onClick={() => updateBooking(b.id, "in_transit")}
+ onClick={() => startRide(b)}
  className="px-4 py-2 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold cursor-pointer"
  >
- Mark In Transit
+ Start Ride
  </button>
  )}
  {b.status === "in_transit" && (
  <button
  type="button"
  disabled={actionLoading === b.id}
- onClick={() => updateBooking(b.id, "delivered")}
+ onClick={() => {
+ setActiveNav("all_bookings");
+ setAllBookingsTab("ongoing");
+ }}
  className="px-4 py-2 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold cursor-pointer"
  >
- Mark Delivered
+ View Ongoing
  </button>
  )}
  {b.status !== "cancelled" && b.status !== "delivered" && (
