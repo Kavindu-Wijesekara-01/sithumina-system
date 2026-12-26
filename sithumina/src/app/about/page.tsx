@@ -9,12 +9,12 @@ import { CountUp, Reveal } from "@/components/Reveal";
 import { OwnerMessage } from "@/components/OwnerMessage";
 import { ServiceAreas } from "@/components/ServiceAreas";
 
-/** What we carry — authentic real-life lorry loading photographs. */
+/** What we carry: lorries cut out of their photos (made by the scripts in design/loading). */
 const SERVICES = [
-  { src: "/loading-moving-v3.jpg", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
-  { src: "/loading-parcels-v3.jpg", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
-  { src: "/loading-chilled-v3.jpg", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
-  { src: "/loading-large-v3.jpg", en: ["Large", "loads."], si: ["විශාල", "බර."] },
+  { src: "/loading-moving-v5.webp", en: ["House and office", "moving."], si: ["ගෙවල් සහ කාර්යාල", "මාරු කිරීම."] },
+  { src: "/loading-parcels-v4.webp", en: ["Goods and", "parcels."], si: ["භාණ්ඩ සහ", "පාර්සල්."] },
+  { src: "/loading-chilled-v4.webp", en: ["Frozen and chilled", "food."], si: ["ශීත කළ", "ආහාර."] },
+  { src: "/loading-large-v4.webp", en: ["Large", "loads."], si: ["විශාල", "බර."] },
 ];
 
 const VEHICLES = [
