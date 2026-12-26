@@ -23,6 +23,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  activeNav,
  allBookingsTab,
  bookings,
+ drivers,
  individualBookings,
  loadingBookings,
  openAssignModal,
@@ -37,8 +38,8 @@ export default function ContentView({ admin }: { admin: Admin }) {
  return (
  <main
  className={`p-4 sm:p-6 lg:p-8 flex flex-col gap-6 w-full mx-auto ${
- // The one-line report table needs the extra width
- activeNav === "all_bookings" && allBookingsTab === "reports" ? "max-w-[110rem]" : "max-w-7xl"
+ // The report and revenue tables need the extra width
+ activeNav === "revenue" || (activeNav === "all_bookings" && allBookingsTab === "reports") ? "max-w-[110rem]" : "max-w-7xl"
  }`}
  >
  {/* ========================================================= */}
@@ -112,7 +113,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* TAB: REVENUE (INDIVIDUAL + LIVE LORRY) */}
  {/* ========================================================= */}
- {activeNav === "revenue" && <RevenuePanel bookings={bookings} owners={outsideEmployees} />}
+ {activeNav === "revenue" && <RevenuePanel bookings={bookings} owners={outsideEmployees} drivers={drivers} />}
           {/* ========================================================= */}
           {/* TAB 4: FLEET LORRIES MANAGEMENT (Add Lorry)               */}
           {/* ========================================================= */}

@@ -122,6 +122,9 @@ Strictly enforce all four rules across every screen, modal, form, and component 
   - `advanceAmount` becomes `5000`, `finalPaymentAt` is cleared, `quotedAmount` becomes `5250`, `pendingAmount` becomes `250`, and the booking moves to Completed -> Pending until the Rs. 250 balance is settled.
 - Updated totals, extra charges, and notes are persisted to Firestore `bookings` so the customer immediately sees them in **My Account** (`/login`) on the website.
 
+- **Revenue comparisons (decided 2026-12-26, `src/lib/revenue-breakdown.ts`):** Revenue shows which customers, lorries and riders brought in the most, by source, by payment method, and by day or month, as pie and bar charts plus a sortable table (revenue, share, trips, km, fares, extra charges, average fare, pending). They are built from the same payment lines as the totals and must always add up to them. Owner deposits and top-ups belong to no customer, lorry or rider.
+- One search box filters the totals, charts, tables, CSV and print of Revenue together.
+
 ---
 
 ## 6. Reports Section

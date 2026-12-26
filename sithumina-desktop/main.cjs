@@ -15,6 +15,8 @@ const net = require("node:net");
 const path = require("node:path");
 
 const KEY_FILE = () => path.join(app.getPath("userData"), "firebase-key.bin");
+/** The database this app belongs to. A key from any other project cannot open it. */
+const PROJECT_ID = "sithumina-transport-f7759";
 const LOG_FILE = () => path.join(app.getPath("userData"), "server.log");
 
 let server = null;
@@ -46,6 +48,9 @@ function parseKey(text) {
   }
   if (key.type !== "service_account" || !key.private_key || !key.client_email || !key.project_id) {
     return { error: "That is not a Firebase service account key. Download one from Firebase: Project settings, Service accounts, Generate new private key." };
+  }
+  if (key.project_id !== PROJECT_ID) {
+    return { error: `That key belongs to another Firebase project (${key.project_id}). Choose the key for ${PROJECT_ID}.` };
   }
   return { key };
 }

@@ -16,7 +16,7 @@ refuses any Admin sign-in. Both talk to the same Firebase database.
 
 ## Install on an admin PC
 
-1. Run `Sithumina Admin Setup 1.0.0.exe`.
+1. Run `Sithumina Admin Setup <version>.exe`.
 2. On first start choose the service account key `.json` (Firebase console: Project settings,
    Service accounts, Generate new private key). Keep that file private.
 

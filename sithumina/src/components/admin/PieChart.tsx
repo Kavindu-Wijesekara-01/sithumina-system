@@ -65,9 +65,13 @@ export default function PieChart({
  <svg width={size} height={size} viewBox="0 0 100 100" className="shrink-0" role="img" aria-label="Pie chart">
  {paths.map((item, idx) =>
  item.fullCircle ? (
- <circle key={idx} cx={cx} cy={cy} r={r} fill={item.slice.color} />
+ <circle key={idx} cx={cx} cy={cy} r={r} fill={item.slice.color}>
+ <title>{`${item.slice.label}: ${formatValue(item.slice.value)} (100%)`}</title>
+ </circle>
  ) : (
- <path key={idx} d={item.d} fill={item.slice.color} stroke="#FFFFFF" strokeWidth="1" />
+ <path key={idx} d={item.d} fill={item.slice.color} stroke="#FFFFFF" strokeWidth="1">
+ <title>{`${item.slice.label}: ${formatValue(item.slice.value)} (${item.pct}%)`}</title>
+ </path>
  )
  )}
  </svg>
