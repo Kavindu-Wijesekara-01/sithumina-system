@@ -3,7 +3,8 @@
  *
  * Numbers start at 10001, above the old random four-digit IDs, and the counter
  * is advanced in the same transaction that writes the record, so two requests
- * can never receive the same ID or overwrite an existing document.
+ * can never receive the same ID or overwrite an existing document. Website bookings
+ * (STO-BK) and office bookings (ST-BK) share one counter, so no two share a number.
  */
 import { db } from "@/lib/fs-server";
 import { doc, runTransaction } from "@/lib/fs-server";

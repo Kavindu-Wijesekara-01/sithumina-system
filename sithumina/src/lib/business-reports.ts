@@ -233,6 +233,8 @@ export interface MonthRow {
   income: number;
   fuel: number;
   afterFuel: number;
+  /** The part of the income that came from website bookings. */
+  online: number;
   /** Percent against the month before; for this month, against the same days of it. */
   change: number | null;
   target: number;
@@ -265,6 +267,7 @@ export function monthReport(
   count = 12
 ): MonthReport {
   const income = new Map<string, number>();
+  const online = new Map<string, number>();
   const hires = new Map<string, number>();
   const fuel = new Map<string, number>();
   const add = (map: Map<string, number>, month: string, n: number) => map.set(month, cents((map.get(month) || 0) + n));
@@ -276,6 +279,7 @@ export function monthReport(
     if (!(p.at > 0)) continue;
     const on = todayYmd(p.at);
     add(income, on.slice(0, 7), p.amount);
+    if (p.online) add(online, on.slice(0, 7), p.amount);
     if (on.slice(0, 7) === lastMonth && Number(on.slice(8)) <= day) sameDays += p.amount;
   }
   sameDays = cents(sameDays);
@@ -293,6 +297,7 @@ export function monthReport(
       month,
       hires: hires.get(month) || 0,
       income: now,
+      online: online.get(month) || 0,
       fuel: fuel.get(month) || 0,
       afterFuel: cents(now - (fuel.get(month) || 0)),
       change: before > 0 ? Math.round((now / before - 1) * 1000) / 10 : null,

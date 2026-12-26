@@ -10,7 +10,7 @@ const RESETS = {
  bookings: {
  button: "Delete All Bookings & Dispatches",
  description:
- "Deletes every booking, dispatch, live trip, payment slip and complaint, takes all vehicles off trips, and restarts booking numbers at ST-BK-10001. Riders, outside employees, lorries, customer accounts and owner wallets are kept.",
+ "Deletes every booking, dispatch, live trip, payment slip and complaint, takes all vehicles off trips, and restarts booking numbers at 10001. Riders, outside employees, lorries, customer accounts and owner wallets are kept.",
  first: "Delete ALL bookings, dispatches, live trips, payment slips and complaints?",
  second: "This cannot be undone and no backup is made. Press OK to delete all bookings now.",
  run: async () => {

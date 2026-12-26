@@ -752,7 +752,7 @@ export async function createBookingInStore(
   });
   const booking = replaces
     ? build(replaces.id)
-    : await createWithSequentialId<StoredBooking>("bookings", "booking_ids", "ST-BK", build);
+    : await createWithSequentialId<StoredBooking>("bookings", "booking_ids", input.source === "website" ? "STO-BK" : "ST-BK", build);
   if (replaces) await setDoc(doc(db, "bookings", booking.id), booking);
 
   await upsertCustomerInStore({

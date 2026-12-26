@@ -887,7 +887,7 @@ export async function trackBookingAction(
     }
 
     let matches: StoredBooking[];
-    if (/^ST-/i.test(q)) {
+    if (/^STO?-/i.test(q)) {
       const one = await loadBooking(q.toUpperCase());
       matches = one ? [one] : [];
     } else if (q.replace(/\D/g, "").length >= 9) {

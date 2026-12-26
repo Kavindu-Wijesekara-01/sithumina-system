@@ -17,7 +17,7 @@ const PAGE = 100;
 
 const methodLabel = (p: Payment) => (p.method === "bank" ? p.bank : p.method === "cash" ? "Cash" : "Not recorded");
 /** One column per day or month. */
-function Columns({ buckets }: { buckets: TimeBucket[] }) {
+export function Columns({ buckets }: { buckets: TimeBucket[] }) {
   const max = Math.max(1, ...buckets.map((b) => b.value));
   const every = Math.ceil(buckets.length / 12);
   const best = buckets.reduce((a, b) => (b.value > a.value ? b : a));
@@ -79,6 +79,7 @@ export default function RevenuePanel(source: RevenueSource) {
       p.kind,
       p.method,
       p.bank,
+      p.source,
       p.amount,
     ]);
     const compared = KIND_LIST.flatMap((k) => [
@@ -86,7 +87,7 @@ export default function RevenuePanel(source: RevenueSource) {
       [KINDS[k].title, "Detail", "Revenue", "Share %", "Trips", "Distance (km)", "Trip Fares", "Extra Charges", "Average Fare", "Pending"],
       ...lines[k].map((l) => [l.label, l.detail, l.revenue, l.share, l.trips, l.km, l.fare, l.extra, l.average, l.due]),
     ]);
-    const header = ["Date", "Booking", "Description", "Phone", "Driver", "Vehicle", "Type", "Method", "Bank account", "Amount"];
+    const header = ["Date", "Booking", "Description", "Phone", "Driver", "Vehicle", "Type", "Method", "Bank account", "Source", "Amount"];
     downloadCsv("revenue", [header, ...rows, ...compared]);
   };
 

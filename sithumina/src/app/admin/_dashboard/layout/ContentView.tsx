@@ -15,6 +15,7 @@ import CustomersSection from "../sections/CustomersSection";
 import FuelSection from "../sections/FuelSection";
 import FleetSection from "../sections/FleetSection";
 import VehicleMaintenanceSection from "../sections/VehicleMaintenanceSection";
+import OnlineReport from "@/components/admin/OnlineReport";
 import OnlineBookingsSection from "../sections/OnlineBookingsSection";
 import OverviewSection from "../sections/OverviewSection";
 import RidersSection from "../sections/RidersSection";
@@ -26,7 +27,7 @@ const TABS: Record<string, string[]> = {
   fleet: ["Lorries", "Report"],
   riders: ["Riders", "Report"],
   fuel: ["Fuel Records", "Report", "Lorries", "Filling Stations"],
-  revenue: ["Finance", "Outstanding", "Months"],
+  revenue: ["Finance", "Online Bookings", "Outstanding", "Months"],
 };
 const SECTION_OF = { customer: "customers", lorry: "fleet", rider: "riders" } as const;
 
@@ -142,6 +143,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {at === "customers/Not Coming" && <LostCustomersReport source={source} open={openEntity} />}
  {at === "fuel/Lorries" && <LorryFuelReport source={source} range={range} onRange={setRange} open={openEntity} />}
  {at === "fuel/Filling Stations" && <StationReport range={range} onRange={setRange} />}
+ {at === "revenue/Online Bookings" && <OnlineReport source={source} range={range} onRange={setRange} open={openEntity} />}
  {at === "revenue/Outstanding" && <OutstandingReport source={source} open={openEntity} />}
  {at === "revenue/Months" && <MonthsReport source={source} />}
  {at === "fuel/Report" && <FuelReport source={source} range={range} onRange={setRange} open={openEntity} />}

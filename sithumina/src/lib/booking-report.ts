@@ -11,6 +11,7 @@
  *
  * Pure code, no Firebase.
  */
+import { isOnlineBooking } from "./online-bookings";
 import {
   isExternalBooking,
   outstandingAmount,
@@ -35,6 +36,7 @@ export interface ReportBooking extends MetricBooking {
   extraKmCharge?: number;
   extraHourCharge?: number;
   extraChargeAmount?: number;
+  source?: string;
 }
 
 export interface ReportDriver {
@@ -97,6 +99,8 @@ export const HIRE_STATUS_LABEL: Record<HireStatus, string> = {
 
 export interface HireRow {
   id: string;
+  /** Booked on the website. */
+  online: boolean;
   day: string;
   endedAt: number;
   customerName: string;
@@ -186,6 +190,7 @@ export function hireRow(
 
   return {
     id: b.id,
+    online: isOnlineBooking(b),
     day: hireDay(b),
     endedAt: Number(b.rideEndedAt) || 0,
     customerName: b.customerName || "",

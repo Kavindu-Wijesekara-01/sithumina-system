@@ -4,6 +4,7 @@
  * breakdown adds up to them exactly. Pure code, no Firebase.
  */
 import { hireRow, type HireRow, type ReportBooking, type ReportDriver } from "./booking-report";
+import { isOnlineBooking } from "./online-bookings";
 import { hireSearchDoc, searchItems, type SearchDoc } from "./booking-search";
 import {
   dayStart, isExternalBooking, isTripFinished, revenueLines, todayYmd, tripFinishedAt, type LedgerContext, type RevenueLine,
@@ -21,6 +22,8 @@ export interface Party {
 
 export interface Payment extends RevenueLine {
   source: string;
+  /** Paid for a booking made on the website. */
+  online: boolean;
   description: string;
   hire?: HireRow;
   /** Nobody for owner deposits and top-ups, which are not trip income. */
@@ -68,6 +71,7 @@ export function revenueData(
       const deposit = line.kind === "deposit";
       return {
         ...line,
+        online: false,
         source: deposit ? "Owner deposits" : "Wallet top-ups",
         description: `Owner ${line.employeeId} ${deposit ? "registration deposit" : "wallet top-up"}`,
         parties: null,
@@ -86,7 +90,8 @@ export function revenueData(
           : NOBODY.rider,
       };
     const who = hire?.customerName || (hire ? "Customer" : "Removed booking");
-    return { ...line, source: "Trips", description: line.kind === "refund" ? `Refund: ${who}` : who, hire, parties };
+    const online = isOnlineBooking(booking || { id: line.bookingId });
+    return { ...line, online, source: online ? "Online bookings" : "Office bookings", description: line.kind === "refund" ? `Refund: ${who}` : who, hire, parties };
   });
 
   const trips = bookings
@@ -234,4 +239,34 @@ export function revenueOverTime(payments: Payment[], from: number, to: number, n
   // Old payments saved without a date still count, so the chart adds up to the total
   if (undated) buckets.set("", { key: "", label: "No date", value: undated });
   return { by: byDay ? "day" : "month", buckets: Array.from(buckets.values()) };
+}
+
+export interface ChannelLine {
+  label: "Online" | "Office";
+  hires: number;
+  income: number;
+  /** Percent of all booking income shown. */
+  share: number;
+  fares: number;
+  due: number;
+  average: number;
+}
+
+/** Income and hires of website bookings beside those the office entered. */
+export function compareChannels(data: RevenueData): ChannelLine[] {
+  const paid = data.payments.filter((p) => p.parties);
+  const total = paid.reduce((s, p) => s + p.amount, 0);
+  return (["Online", "Office"] as const).map((label) => {
+    const online = label === "Online";
+    const income = round(paid.reduce((s, p) => (p.online === online ? s + p.amount : s), 0));
+    const trips = data.trips.filter((t) => t.online === online);
+    const fares = round(trips.reduce((s, t) => s + t.fare, 0));
+    return {
+      label, income, fares,
+      hires: trips.length,
+      share: total > 0 ? Math.round((income / total) * 1000) / 10 : 0,
+      due: round(trips.reduce((s, t) => s + t.due, 0)),
+      average: trips.length ? round(fares / trips.length) : 0,
+    };
+  });
 }

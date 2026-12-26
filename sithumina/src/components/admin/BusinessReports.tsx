@@ -217,6 +217,7 @@ export function MonthsReport({ source }: { source: RevenueSource }) {
     { label: "Month", value: (r) => r.month },
     { label: "Hires", value: (r) => r.hires, total: (all) => count(sumOf(all, (r) => r.hires)) },
     { ...money<MonthRow>("Income", (r) => r.income), show: (r) => <strong>{rs(r.income)}</strong> },
+    money("Online Income", (r) => r.online),
     {
       label: "vs Previous Month",
       value: (r) => r.change,
