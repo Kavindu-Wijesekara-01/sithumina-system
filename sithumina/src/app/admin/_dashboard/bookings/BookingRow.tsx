@@ -1,7 +1,13 @@
 import type { ReactNode } from "react";
 
+const TONES = {
+  paid: "border-green-300 bg-green-100 text-green-800",
+  due: "border-orange-300 bg-orange-100 text-orange-800",
+  none: "border-gray-300 bg-white text-gray-700",
+};
+
 /** One booking on one line, with its buttons in the two bottom corners. */
-export default function BookingRow({ id, customer, phone, from, to, amount, rider, payment, open, onToggle, onNumber, actions }: {
+export default function BookingRow({ id, customer, phone, from, to, amount, rider, payment, paymentTone, open, onToggle, onNumber, actions }: {
   id: string;
   customer: string;
   phone: string;
@@ -10,23 +16,26 @@ export default function BookingRow({ id, customer, phone, from, to, amount, ride
   amount: string;
   rider: string;
   payment: string;
+  paymentTone: "paid" | "due" | "none";
   open: boolean;
   onToggle: () => void;
   onNumber: () => void;
   actions: ReactNode;
 }) {
   return (
-    <div data-testid="booking-row" className="px-4 py-3 text-sm text-gray-900">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 lg:grid-cols-[6.5rem_minmax(0,1.2fr)_6.5rem_minmax(0,1.8fr)_6.5rem_minmax(0,1.1fr)_9.5rem] lg:items-center">
+    <div data-testid="booking-row" className="text-sm text-gray-900">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-100 px-4 py-2.5 lg:grid-cols-[6.5rem_minmax(0,1.2fr)_6.5rem_minmax(0,1.8fr)_6.5rem_minmax(0,1.1fr)_9.5rem] lg:items-center">
         <button type="button" onClick={onNumber} className="cursor-pointer text-left font-mono font-semibold underline decoration-gray-300 underline-offset-2">{id}</button>
         <span className="truncate font-semibold" title={customer}>{customer}</span>
         <span className="tabular-nums">{phone}</span>
         <span className="truncate" title={`${from} → ${to}`}>{from} → {to}</span>
         <span className="font-semibold whitespace-nowrap tabular-nums lg:text-right">{amount}</span>
         <span className="truncate" title={rider}>{rider}</span>
-        <span className="font-semibold whitespace-nowrap tabular-nums lg:text-right">{payment}</span>
+        <span className="lg:text-right">
+          <span className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums ${TONES[paymentTone]}`}>{payment}</span>
+        </span>
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
         <RowButton onClick={onToggle} expanded={open}>{open ? "Hide Details" : "View Details"}</RowButton>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       </div>

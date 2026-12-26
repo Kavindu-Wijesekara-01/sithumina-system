@@ -122,6 +122,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  amount={b.quotedAmount ? `Rs. ${b.quotedAmount.toLocaleString()}` : "No price"}
  rider={riderName || "No rider"}
  payment={paymentLabel}
+ paymentTone={isExternalBooking(b) ? "none" : paymentLabel === "Paid" ? "paid" : "due"}
  open={isExpanded}
  onToggle={() => toggleDashboardBookingCard(b.id, isExpanded)}
  onNumber={() => (cardContext === "dashboard" && !lifecycle.isUpcoming ? openBooking(b.id) : toggleDashboardBookingCard(b.id, isExpanded))}
