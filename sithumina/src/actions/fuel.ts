@@ -17,6 +17,7 @@ const toRecord = (id: string, data: Record<string, unknown>): FuelRecord => ({
   pricePerLitre: Number(data.pricePerLitre) || 0,
   totalCost: Number(data.totalCost) || undefined,
   fullTank: data.fullTank === true,
+  station: data.station ? String(data.station) : undefined,
   notes: data.notes ? String(data.notes) : undefined,
   createdAt: Number(data.createdAt) || 0,
   updatedAt: Number(data.updatedAt) || 0,
@@ -51,6 +52,7 @@ export async function saveFuelRecordAction(input: {
   /** The amount on the bill. The price per litre follows from it. */
   totalCost: number;
   fullTank: boolean;
+  station?: string;
   notes?: string;
 }): Promise<ActionResult<FuelRecord>> {
   const auth = await authorize("admin");
@@ -84,6 +86,7 @@ export async function saveFuelRecordAction(input: {
       pricePerLitre,
       totalCost,
       fullTank: input.fullTank === true,
+      station: String(input.station || "").trim().replace(/\s+/g, " ").slice(0, 80),
       notes: String(input.notes || "").trim(),
       createdAt: saved.find((r) => r.id === id)?.createdAt || now,
       updatedAt: now,

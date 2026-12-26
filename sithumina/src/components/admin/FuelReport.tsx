@@ -11,7 +11,7 @@ import { fuelCost, plateKey } from "@/lib/fuel";
 import { formatRs } from "@/lib/commission";
 import { partiesOf, type EntityKind, type Party } from "@/lib/revenue-breakdown";
 
-export type OpenEntity = (kind: EntityKind, key: string) => void;
+export type OpenEntity = (kind: EntityKind, key: string, range?: PeriodValue) => void;
 
 const FUEL = COLORS[1];
 const INCOME = COLORS[0];
@@ -259,9 +259,6 @@ export default function FuelReport({ source, range, onRange, open }: {
       ) : (
         <>
           {summary}
-          {dated.length > 1 && dated.length <= 31 && (
-            <DailyChart rows={report.rows.filter((r) => r.day)} onPick={(day) => setPicked(day)} />
-          )}
           <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
             <DailyTable
               rows={report.rows}
@@ -270,6 +267,9 @@ export default function FuelReport({ source, range, onRange, open }: {
               detail={(row) => <DayDetail row={row} average={average} open={open} />}
             />
           </div>
+          {dated.length > 1 && dated.length <= 31 && (
+            <DailyChart rows={report.rows.filter((r) => r.day)} onPick={(day) => setPicked(day)} />
+          )}
         </>
       )}
       {sheet(

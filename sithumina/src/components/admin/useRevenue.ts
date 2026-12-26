@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { getFuelRecordsAction } from "@/actions/fuel";
 import { fetchBookingsForPeriod } from "@/lib/booking-feed";
-import type { ReportDriver } from "@/lib/booking-report";
+import { hireRow, type ReportBooking, type ReportDriver } from "@/lib/booking-report";
 import type { FuelRecord } from "@/lib/fuel";
-import { periodRange, summarise, todayYmd, withExternalOwners } from "@/lib/ledger";
+import { isExternalBooking, isTripFinished, periodRange, summarise, todayYmd, withExternalOwners } from "@/lib/ledger";
 import { revenueData } from "@/lib/revenue-breakdown";
 import type { StoredBooking } from "@/lib/server-store";
 import type { PeriodValue } from "./ui";
@@ -17,9 +17,12 @@ export interface RevenueSource {
   bookings: StoredBooking[];
   owners?: Array<{ id: string; plateNumber?: string }>;
   drivers?: Array<Omit<ReportDriver, "id"> & { id?: string; driverId?: string }>;
+  /** The company lorries, so one without a hire is still counted. */
+  vehicles?: Array<{ plate?: string }>;
 }
 
 const NOBODY: never[] = [];
+const withIds = (drivers: NonNullable<RevenueSource["drivers"]>) => drivers.map((d) => ({ ...d, id: String(d.driverId || d.id || "") }));
 
 export function useRevenue({ bookings: live, owners = NOBODY, drivers = NOBODY }: RevenueSource, range: PeriodValue) {
   const [from, to] = periodRange(range.period, range.from, range.to);
@@ -29,10 +32,21 @@ export function useRevenue({ bookings: live, owners = NOBODY, drivers = NOBODY }
   const bookings = useMemo(() => withExternalOwners(period.bookings, owners), [period.bookings, owners]);
   const totals = useMemo(() => summarise(bookings, from, to, { wallet, reversals }), [bookings, from, to, wallet, reversals]);
   const data = useMemo(
-    () => revenueData(bookings, from, to, { wallet, reversals }, drivers.map((d) => ({ ...d, id: String(d.driverId || d.id || "") }))),
+    () => revenueData(bookings, from, to, { wallet, reversals }, withIds(drivers)),
     [bookings, from, to, wallet, reversals, drivers]
   );
   return { from, to, data, totals, loading: period.loading || ledger.loading, bookingsError: period.error, ledgerError: ledger.error };
+}
+
+/** Every booking there is, and the finished company hires. For debts and habits, which no dates limit. */
+export function useAllBookings({ bookings: live, owners = NOBODY, drivers = NOBODY }: RevenueSource, enabled = true) {
+  const all = useBookingQuery(enabled ? "all" : "", () => fetchBookingsForPeriod(0, Number.MAX_SAFE_INTEGER), live);
+  const bookings = useMemo(() => withExternalOwners(all.bookings, owners) as ReportBooking[], [all.bookings, owners]);
+  const trips = useMemo(
+    () => bookings.filter((b) => isTripFinished(b) && !isExternalBooking(b)).map((b) => hireRow(b, { drivers: withIds(drivers) })),
+    [bookings, drivers]
+  );
+  return { bookings, trips, loading: all.loading, error: all.error };
 }
 
 /** The fuel records of the chosen days. */

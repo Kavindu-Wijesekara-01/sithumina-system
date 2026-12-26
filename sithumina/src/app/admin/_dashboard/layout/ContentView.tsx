@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LorryFuelReport, LostCustomersReport, MonthsReport, OutstandingReport, StationReport } from "@/components/admin/BusinessReports";
 import EntityReport from "@/components/admin/EntityReport";
 import FuelReport from "@/components/admin/FuelReport";
 import RevenuePanel from "@/components/admin/RevenuePanel";
@@ -23,12 +24,13 @@ import SettingsSection from "../sections/SettingsSection";
 import TopupSlipsSection from "../sections/TopupSlipsSection";
 import RegistrationsSection from "../sections/RegistrationsSection";
 
-/** The sections with a Report tab beside their usual page. */
-const REPORT_TABS: Record<string, { list: string; kind?: EntityKind }> = {
-  customers: { list: "Customers", kind: "customer" },
-  fleet: { list: "Lorries", kind: "lorry" },
-  riders: { list: "Riders", kind: "rider" },
-  fuel: { list: "Fuel Records" },
+/** The sections with reports beside their usual page, which comes first. */
+const TABS: Record<string, string[]> = {
+  customers: ["Customers", "Report", "Not Coming"],
+  fleet: ["Lorries", "Report"],
+  riders: ["Riders", "Report"],
+  fuel: ["Fuel Records", "Report", "Lorries", "Filling Stations"],
+  revenue: ["Finance", "Outstanding", "Months"],
 };
 const SECTION_OF = { customer: "customers", lorry: "fleet", rider: "riders" } as const;
 
@@ -37,6 +39,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  activeNav,
  allBookingsTab,
  bookings,
+ companyVehicles,
  drivers,
  individualBookings,
  loadingBookings,
@@ -51,14 +54,18 @@ export default function ContentView({ admin }: { admin: Admin }) {
 
  // Every report shows the same days, so a name can be followed from one to the next
  const [range, setRange] = useState<PeriodValue>({ period: "month", from: "", to: "" });
- const [reportOn, setReportOn] = useState<Record<string, boolean>>({});
+ const [tabOn, setTabOn] = useState<Record<string, string>>({});
  const [picked, setPicked] = useState<Record<EntityKind, string>>({ customer: "", lorry: "", rider: "" });
- const tab = REPORT_TABS[activeNav];
- const showReport = Boolean(tab && reportOn[activeNav]);
- const source = { bookings, owners: outsideEmployees, drivers };
- const openEntity = (kind: EntityKind, key: string) => {
+ const tabs = TABS[activeNav];
+ const tab = tabs ? tabOn[activeNav] || tabs[0] : "";
+ const showReport = Boolean(tabs && tab !== tabs[0]);
+ const at = showReport ? `${activeNav}/${tab}` : "";
+ const reportKind = tab === "Report" ? (Object.keys(SECTION_OF) as EntityKind[]).find((k) => SECTION_OF[k] === activeNav) : undefined;
+ const source = { bookings, owners: outsideEmployees, drivers, vehicles: companyVehicles };
+ const openEntity = (kind: EntityKind, key: string, days?: PeriodValue) => {
+ if (days) setRange(days);
  setPicked((p) => ({ ...p, [kind]: key }));
- setReportOn((r) => ({ ...r, [SECTION_OF[kind]]: true }));
+ setTabOn((t) => ({ ...t, [SECTION_OF[kind]]: "Report" }));
  setActiveNav(SECTION_OF[kind]);
  window.scrollTo({ top: 0 });
  };
@@ -117,37 +124,42 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* TAB 1: DASHBOARD OVERVIEW */}
  {/* ========================================================= */}
- {tab && (
- <div role="tablist" className="flex gap-2">
- {[false, true].map((report) => (
+ {tabs && (
+ <div role="tablist" className="flex flex-wrap gap-2">
+ {tabs.map((name) => (
  <button
- key={String(report)}
+ key={name}
  type="button"
  role="tab"
- aria-selected={showReport === report}
- onClick={() => setReportOn((r) => ({ ...r, [activeNav]: report }))}
+ aria-selected={tab === name}
+ onClick={() => setTabOn((t) => ({ ...t, [activeNav]: name }))}
  className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${
- showReport === report ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-900"
+ tab === name ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-900"
  }`}
  >
- {report ? "Report" : tab.list}
+ {name}
  </button>
  ))}
  </div>
  )}
- {showReport && tab.kind && (
+ {reportKind && (
  <EntityReport
- key={tab.kind}
- kind={tab.kind}
+ key={reportKind}
+ kind={reportKind}
  source={source}
  range={range}
  onRange={setRange}
- picked={picked[tab.kind]}
- onPick={(key) => setPicked((p) => ({ ...p, [tab.kind!]: key }))}
+ picked={picked[reportKind]}
+ onPick={(key) => setPicked((p) => ({ ...p, [reportKind]: key }))}
  open={openEntity}
  />
  )}
- {showReport && activeNav === "fuel" && <FuelReport source={source} range={range} onRange={setRange} open={openEntity} />}
+ {at === "customers/Not Coming" && <LostCustomersReport source={source} open={openEntity} />}
+ {at === "fuel/Lorries" && <LorryFuelReport source={source} range={range} onRange={setRange} open={openEntity} />}
+ {at === "fuel/Filling Stations" && <StationReport range={range} onRange={setRange} />}
+ {at === "revenue/Outstanding" && <OutstandingReport source={source} open={openEntity} />}
+ {at === "revenue/Months" && <MonthsReport source={source} />}
+ {at === "fuel/Report" && <FuelReport source={source} range={range} onRange={setRange} open={openEntity} />}
  <OverviewSection admin={admin} />
  {/* ========================================================= */}
  {/* TAB: ALL BOOKINGS (ONGOING, PENDING PAYMENT & COMPLETED) */}
@@ -172,7 +184,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* TAB: REVENUE (INDIVIDUAL + LIVE LORRY) */}
  {/* ========================================================= */}
- {activeNav === "revenue" && <RevenuePanel bookings={bookings} owners={outsideEmployees} drivers={drivers} />}
+ {activeNav === "revenue" && !showReport && <RevenuePanel bookings={bookings} owners={outsideEmployees} drivers={drivers} />}
           {/* ========================================================= */}
           {/* TAB 4: FLEET LORRIES MANAGEMENT (Add Lorry)               */}
           {/* ========================================================= */}

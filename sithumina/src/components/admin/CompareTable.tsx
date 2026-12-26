@@ -36,20 +36,21 @@ export function Pie({ title, items, format = formatRs }: { title: string; items:
 }
 
 export function CompareTable({
-  kind, lines, sort, onSort, onPick, extra = [], picked = "",
+  kind, lines, sort, onSort, onPick, extra = [], hide = [], picked = "",
 }: {
   kind: EntityKind;
   lines: EntityLine[];
   sort: SortKey;
   onSort?: (key: SortKey) => void;
   onPick?: (line: EntityLine) => void;
-  /** More money columns, at the end. */
-  extra?: Array<{ label: string; value: (line: EntityLine) => number }>;
+  /** More columns, at the end. Money unless `show` says otherwise. */
+  extra?: Array<{ label: string; value: (line: EntityLine) => number; show?: (line: EntityLine) => string; total?: string }>;
+  hide?: SortKey[];
   /** The key of the open line. */
   picked?: string;
 }) {
+  const shown = COLUMNS.filter(([key]) => !hide.includes(key));
   const sorted = [...lines].sort((a, b) => b[sort] - a[sort]);
-  const max = Math.max(1, ...lines.map((l) => l.revenue));
   const cents = (n: number) => Math.round(n * 100) / 100;
   const sum = (key: SortKey) => cents(lines.reduce((s, l) => s + l[key], 0));
   const show = (key: SortKey, n: number) => (key === "trips" ? n.toLocaleString() : key === "km" ? `${n.toLocaleString(undefined, { maximumFractionDigits: 1 })} km` : formatRs(n));
@@ -62,14 +63,14 @@ export function CompareTable({
       label
     );
   return (
-    <table data-testid={`compare-${kind}`} className="w-full text-xs text-gray-900">
+    <table data-testid={`compare-${kind}`} className="w-full text-sm text-gray-900">
       <thead>
         <tr className="text-left text-gray-600">
           <th className="px-2 py-2 font-medium">#</th>
           <th className="px-2 py-2 font-medium">{KINDS[kind].one}</th>
-          <th className="px-2 py-2 font-medium">{heading("revenue", "Revenue")}</th>
+          <th className="px-2 py-2 text-right font-medium">{heading("revenue", "Revenue")}</th>
           <th className="px-2 py-2 text-right font-medium">Share</th>
-          {COLUMNS.map(([key, label]) => (
+          {shown.map(([key, label]) => (
             <th key={key} className="px-2 py-2 text-right font-medium">{heading(key, label)}</th>
           ))}
           {extra.map((e) => (
@@ -91,21 +92,16 @@ export function CompareTable({
               )}
               {l.detail && <span className="block text-gray-500">{l.detail}</span>}
             </td>
-            <td className="w-1/4 min-w-[10.5rem] px-2 py-2">
-              <div className="flex items-center gap-2">
-                <div className="h-3 rounded-r" style={{ width: `${(Math.max(0, l.revenue) / max) * 45}%`, backgroundColor: COLORS[0] }} />
-                <span className={`whitespace-nowrap font-semibold tabular-nums ${l.revenue < 0 ? "text-red-700" : ""}`}>{formatRs(l.revenue)}</span>
-              </div>
-            </td>
+            <td className={`px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums ${l.revenue < 0 ? "text-red-700" : ""}`}>{formatRs(l.revenue)}</td>
             <td className="px-2 py-2 text-right tabular-nums">{l.share}%</td>
-            {COLUMNS.map(([key]) => (
-              <td key={key} className={`px-2 py-2 text-right whitespace-nowrap tabular-nums ${key === "due" && l.due > 0 ? "font-semibold text-red-700" : ""}`}>
+            {shown.map(([key]) => (
+              <td key={key} className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
                 {l[key] ? show(key, l[key]) : "-"}
               </td>
             ))}
             {extra.map((e) => (
               <td key={e.label} className={`px-2 py-2 text-right whitespace-nowrap tabular-nums ${e.value(l) < 0 ? "text-red-700" : ""}`}>
-                {e.value(l) ? formatRs(e.value(l)) : "-"}
+                {e.show ? e.show(l) : e.value(l) ? formatRs(e.value(l)) : "-"}
               </td>
             ))}
           </tr>
@@ -115,15 +111,15 @@ export function CompareTable({
         <tr className="border-t-2 border-gray-300 font-bold">
           <td />
           <td className="px-2 py-2">Total ({lines.length})</td>
-          <td className="px-2 py-2 tabular-nums">{formatRs(sum("revenue"))}</td>
+          <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatRs(sum("revenue"))}</td>
           <td />
-          {COLUMNS.map(([key]) => (
+          {shown.map(([key]) => (
             <td key={key} className="px-2 py-2 text-right whitespace-nowrap tabular-nums">
               {show(key, key === "average" ? (sum("trips") ? cents(sum("fare") / sum("trips")) : 0) : sum(key))}
             </td>
           ))}
           {extra.map((e) => (
-            <td key={e.label} className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatRs(cents(lines.reduce((s, l) => s + e.value(l), 0)))}</td>
+            <td key={e.label} className="px-2 py-2 text-right whitespace-nowrap tabular-nums">{e.total ?? formatRs(cents(lines.reduce((s, l) => s + e.value(l), 0)))}</td>
           ))}
         </tr>
       </tfoot>

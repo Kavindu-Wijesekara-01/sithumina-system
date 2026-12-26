@@ -17,6 +17,8 @@ export interface FuelRecord {
   /** The amount on the bill. Older records have none: litres x price. */
   totalCost?: number;
   fullTank: boolean;
+  /** The filling station. */
+  station?: string;
   notes?: string;
   createdAt: number;
   updatedAt: number;

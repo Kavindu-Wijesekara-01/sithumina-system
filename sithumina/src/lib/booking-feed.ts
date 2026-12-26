@@ -17,6 +17,7 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { normaliseBooking } from "@/lib/booking-report";
 import { todayYmd } from "@/lib/ledger";
 import { OPEN_STATUSES } from "@/lib/trip-state";
 
@@ -89,19 +90,25 @@ export function subscribeBookingFeed(
   };
 }
 
-const rows = async (...constraints: QueryConstraint[]) =>
-  (await getDocs(query(bookings(), ...constraints))).docs.map((d) => ({ ...d.data(), id: d.id }));
+const rows = async (...constraints: QueryConstraint[]) => (await getDocs(query(bookings(), ...constraints))).docs;
+
+/** One booking per ID. An old copy under another document ID is the same booking; the one under its own ID wins. */
+function uniqueBookings(docs: Doc[]) {
+  const list = docs.map((d) => ({ docId: d.id, booking: normaliseBooking(d.id, d.data()) }));
+  list.sort((a, b) => Number(a.docId === a.booking.id) - Number(b.docId === b.booking.id));
+  return Array.from(new Map(list.map((x) => [x.booking.id, x.booking])).values());
+}
 
 /** Every booking, read page by page. Used only when "All time" is chosen. */
 async function allBookings() {
-  const result: Array<Record<string, unknown> & { id: string }> = [];
+  const result: Doc[] = [];
   let cursor: Doc | null = null;
   for (;;) {
     const snap: { docs: Doc[] } = await getDocs(
       query(bookings(), orderBy("createdAt", "desc"), ...(cursor ? [startAfter(cursor)] : []), limit(500))
     );
-    snap.docs.forEach((d) => result.push({ ...d.data(), id: d.id }));
-    if (snap.docs.length < 500) return result;
+    result.push(...snap.docs);
+    if (snap.docs.length < 500) return uniqueBookings(result);
     cursor = snap.docs[snap.docs.length - 1];
   }
 }
@@ -119,5 +126,5 @@ export async function fetchBookingsForPeriod(from: number, to: number) {
     ),
     rows(where("date", ">=", from > 0 ? todayYmd(from) : ""), where("date", "<=", todayYmd(Math.min(to - 1, MAX_DAY)))),
   ]);
-  return Array.from(new Map(lists.flat().map((b) => [b.id, b])).values());
+  return uniqueBookings(lists.flat());
 }

@@ -106,6 +106,7 @@ const emptyForm = (plate: string, pricePerLitre = "") => ({
   /** The one the office typed; the other is worked out from it. */
   typed: "price" as "price" | "total",
   fullTank: true,
+  station: "",
   notes: "",
 });
 
@@ -187,6 +188,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
         totalCost: String(fuelCost(record)),
         typed: fuelCost(record) === cents(record.litres * record.pricePerLitre) ? "price" : "total",
         fullTank: record.fullTank,
+        station: record.station || "",
         notes: record.notes || "",
       });
       return;
@@ -248,6 +250,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
         litres: draft.litres,
         totalCost: draft.totalCost || 0,
         fullTank: form.fullTank,
+        station: form.station,
         notes: form.notes,
       });
       if (!res.success) {
@@ -413,7 +416,21 @@ export default function FuelSection({ admin }: { admin: Admin }) {
                 ))}
               </div>
             </div>
-            <div className="lg:col-span-2">
+            <div>
+              <label htmlFor="fuel-station" className="mb-1 block text-xs font-semibold text-gray-700">Filling Station</label>
+              <input
+                id="fuel-station"
+                type="text"
+                list="fuel-stations"
+                value={form.station}
+                onChange={(e) => setForm({ ...form, station: e.target.value })}
+                className={input}
+              />
+              <datalist id="fuel-stations">
+                {Array.from(new Set(records.map((r) => r.station).filter(Boolean))).sort().map((s) => <option key={s} value={s} />)}
+              </datalist>
+            </div>
+            <div>
               <label htmlFor="fuel-notes" className="mb-1 block text-xs font-semibold text-gray-700">Notes</label>
               <input
                 id="fuel-notes"
@@ -534,6 +551,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
                       <th key={h} className="px-2.5 py-2 text-right font-semibold">{h}</th>
                     ))}
                     <th className="px-2.5 py-2 font-semibold">Tank</th>
+                    <th className="px-2.5 py-2 font-semibold">Filling Station</th>
                     <th className="px-2.5 py-2 font-semibold">Notes</th>
                     <th className="px-2.5 py-2 text-right font-semibold">Actions</th>
                   </tr>
@@ -547,6 +565,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
                       <td className={right}>Rs. {num(r.pricePerLitre)}</td>
                       <td className={right}>Rs. {num(fuelCost(r))}</td>
                       <td className={`${cell} font-semibold`}>{r.fullTank ? "Full Tank" : "Not Full"}</td>
+                      <td className="px-2.5 py-2">{r.station || "-"}</td>
                       <td className="px-2.5 py-2">{r.notes || "-"}</td>
                       <td className={right}>
                         <button

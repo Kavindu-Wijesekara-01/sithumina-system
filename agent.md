@@ -169,6 +169,13 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 - Income is the money received that day, from the same payment lines as Finance (`useRevenue.ts`), so the last Income Total always equals the Finance revenue of those days.
 - **Customers, Fleet Lorries and Riders > Report** (`EntityReport.tsx`) show who had the highest revenue, most hires and longest distance, a sortable table, and every hire of the one opened. Lorries also show fuel cost and revenue after fuel.
 - All reports share the chosen dates, and every customer, lorry and rider name in them opens that one's report.
+- **Simple tables (decided 2026-12-26, `src/lib/business-reports.ts`, `BusinessReports.tsx`).** Reports are plain tables: no coloured bars, no helper text. New ones use `ReportTable.tsx` (sorting, totals, CSV and print).
+  - **Finance > Outstanding:** what each customer owes for finished company hires, by age of the hire (0-30, 31-60, 61-90, over 90 days). The total equals Outstanding in Finance for all time.
+  - **Finance > Months:** the last 12 months, each against the month before. The current month is compared with the same days of last month. The income target holds from its month until another is set (`settings/income_targets`).
+  - **Customers > Not Coming:** hired on 3 or more days, now away more than 30 days and more than twice their usual gap, with no open booking.
+  - **Fuel > Lorries:** km per litre side by side, and meter km against hire km between the two meter readings shown. KM without Hire includes empty return runs that were not booked, so it is a figure to ask about, not proof of misuse.
+  - **Fuel > Filling Stations:** average, lowest, highest and last price per litre. The station is an optional field of a fuel record.
+  - **Fleet Lorries > Report:** Fare per KM and Idle Days (days with no hire, up to today). Company lorries without any hire are listed too.
 
 ---
 
