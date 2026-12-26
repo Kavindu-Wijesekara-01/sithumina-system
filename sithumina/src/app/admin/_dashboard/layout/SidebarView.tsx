@@ -259,6 +259,24 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  <span>Vehicle Maintenance</span>
  </div>
  </button>
+ {/* Fuel */}
+ <button
+ onClick={() => {
+ setActiveNav("fuel");
+ setSidebarOpen(false);
+ }}
+ className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "fuel"
+ ? "bg-[#FFC20E] text-[#111827]"
+ : "text-white/75 hover:bg-white/10 hover:text-white"
+ }`}
+ >
+ <div className="flex items-center gap-2.5">
+ <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+ <path d="M3 21h12M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 10h10M14 13h2a2 2 0 0 1 2 2v2a1.5 1.5 0 0 0 3 0V9l-4-4" />
+ </svg>
+ <span>Fuel</span>
+ </div>
+ </button>
  {/* Riders & Drivers */}
  <button
  onClick={() => {

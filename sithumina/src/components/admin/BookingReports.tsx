@@ -73,7 +73,7 @@ const PRINT_CSS = `
  .report-print thead { display: table-header-group; }
  .report-print tfoot { display: table-row-group; }
  .report-print tr { break-inside: avoid; }
- .report-print [data-testid="report-summary"] { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+ .report-print [data-testid="report-summary"] { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
  .report-print [data-testid="report-summary"] > div { grid-column: auto; padding: 8px; }
  .report-print [data-testid="owner-summary"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
  .report-print [data-testid="owner-summary"] > div { padding: 8px; }
@@ -209,7 +209,7 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
 
  const summary = (
  <div className="flex flex-col gap-3">
- <div data-testid="report-summary" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
+ <div data-testid="report-summary" className="grid grid-cols-2 md:grid-cols-3 gap-3">
  <Stat
  label="Total hires"
  value={String(t.hires)}
@@ -228,6 +228,11 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  label="Total gross fare"
  value={formatRs(t.fare)}
  hint={t.ownerHires ? `${formatRs(t.ownerCollected)} collected by outside owners` : "Fares of these hires"}
+ />
+ <Stat
+ label="Extra charges earned"
+ value={formatRs(t.extraKmCharge + t.extraHourCharge)}
+ hint={`${km(t.extraKm)} extra · ${t.extraHours} h extra`}
  />
  <Stat label="Total collected / paid" value={formatRs(t.paid)} hint="Received by the company for these hires" />
  <div
@@ -292,6 +297,9 @@ export default function BookingReports({ bookings, drivers, vehicles, owners, no
  />
  </div>
  <p data-testid="reconciliation" className="text-xs text-gray-600">
+ Booking prices {formatRs(t.basePrice)} + extra km {formatRs(t.extraKmCharge)} + extra hours {formatRs(t.extraHourCharge)} = gross fare{" "}
+ {formatRs(t.fare)}
+ <br />
  Gross fare {formatRs(t.fare)} = paid {formatRs(t.paid)} + pending {formatRs(t.due)}
  {t.ownerHires > 0 && <> + collected by outside owners {formatRs(t.ownerCollected)} (not company revenue)</>}
  </p>

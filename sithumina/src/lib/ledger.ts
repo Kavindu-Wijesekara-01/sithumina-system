@@ -27,6 +27,8 @@ export interface LedgerBooking {
   parentBookingId?: string;
   distanceKm?: number;
   actualDistanceKm?: number;
+  /** Driven beyond the booked distance, entered when the ride was stopped. */
+  extraKm?: number;
   rideStartedAt?: number;
   rideEndedAt?: number;
   createdAt?: number;
@@ -141,6 +143,14 @@ export function paymentEntries(b: LedgerBooking): PaymentEntry[] {
   return [entry(paid < total ? "advance" : "full", paid, b.paymentMethod, b.paymentBankUsed, approvedAt || b.updatedAt || b.createdAt || 0)];
 }
 
+/** The whole distance of a trip: the booked km plus the extra km the office confirmed, else what the driver recorded, else the booked km. */
+export function drivenKm(b: Pick<LedgerBooking, "distanceKm" | "actualDistanceKm" | "extraKm">): number {
+  const booked = Number(b.distanceKm) || 0;
+  const extra = Number(b.extraKm) || 0;
+  const km = booked && extra ? booked + extra : Number(b.actualDistanceKm) || booked;
+  return Math.round(km * 100) / 100;
+}
+
 export const isTripFinished = (b: LedgerBooking) => b.status === "delivered" || b.status === "completed";
 
 /**
@@ -242,7 +252,7 @@ export function summarise(
     if (!isTripFinished(b) || finishedAt < from || finishedAt >= to) continue;
     t.trips += 1;
     if (b.tripRole === "return") t.returnTrips += 1;
-    t.km += Number(b.actualDistanceKm || b.distanceKm) || 0;
+    t.km += drivenKm(b);
     if (isExternalBooking(b)) t.ownerFares += Number(b.quotedAmount) || 0;
     else t.fareValue += Number(b.quotedAmount) || 0;
     t.outstanding += outstandingAmount(b);

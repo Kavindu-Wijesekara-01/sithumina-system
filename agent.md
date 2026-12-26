@@ -90,7 +90,10 @@ Strictly enforce all four rules across every screen, modal, form, and component 
   - The Stop Ride dialog takes extra km and extra hours with editable rates and a note. **Confirm Extra Charges** adds them to the total; only then can the ride be stopped.
 - **Completed (All Bookings > Completed Bookings):**
   - **Stop Ride** saves `rideEndedAt` and the new total, and moves the booking here (`delivered` = payment pending, `completed` = paid).
-  - Every completed booking shows start time, end time, duration, customer, driver, lorry, distance, original fare, extra charges, total, paid and pending amounts and payment status.
+  - Every completed booking shows start time, end time, duration, customer, driver, lorry, paid and pending amounts and payment status, plus the breakdown below.
+  - **Breakdown (decided 2026-12-26), in Completed, Reports, CSV and print, always in separate fields before Paid / Pending:** Booked KM, Extra KM, Total KM, Booked Hours, Extra Hours, Total Hours, Booking Price, Extra KM Charge (km × rate), Extra Hour Charge (hours × rate), Total Price. A field with no extra stays empty (`-`) and the total equals the booking price.
+  - Extra km and hours count in the totals: a 5 km booking with 1 extra km is a 6 km trip everywhere (`drivenKm` in `ledger.ts`, `rideUsage` in `stop-ride.ts`).
+  - **Edit All Details** can change every field of a completed booking, including ride times, extras, price, paid amount and payment method. The server recalculates totals and Paid / Pending (`paymentAfterEdit`); an edit that does not touch price or paid amount never changes the payment.
   - **Paid** and **Pending** bookings are separated; Pending ones have a quick settle action.
 - **Search (`src/lib/booking-search.ts`):**
   - Ongoing, Completed and Reports each have one search box that accepts anything: booking ID, customer, phone, town, driver, lorry, date, km, price, payment status.
@@ -143,6 +146,18 @@ Strictly enforce all four rules across every screen, modal, form, and component 
   - Compares each new replacement interval against the previous interval and historical average.
   - Flags a **Low Mileage / Fault Alert** (red warning) whenever a part lasts < 65% of its previous or average lifespan (e.g., 100 km -> 200 km -> 40 km), highlighting possible vehicle misuse or mechanical issues.
 - **Visualization & Print:** Displays a zero-dependency SVG **Bar Chart** (`src/components/admin/BarChart.tsx`) with an average KM reference line, color-coded bars, detailed history table, and Print support.
+
+---
+
+## 7b. Fuel (decided 2026-12-26)
+
+- Own sidebar section **Fuel** (`FuelSection.tsx`, `src/lib/fuel.ts`, `src/actions/fuel.ts`, collection `fuel_logs`), one history per lorry.
+- The office only enters: Lorry, Date, Meter Reading, Litres, Price per Litre, Full Tank / Not Full, Notes. Everything else is calculated.
+- Figures are always **full tank to full tank**: km = meter difference; litres = every fill after the first full tank, up to and including the second (part fills in between are added). A part fill alone gives no result until the next full tank.
+- Shows KM per Litre, Litres per KM and Cost per KM, against the previous interval and all earlier ones, in a table and a bar chart.
+- Red **Used more fuel** when km per litre drops more than 10% below the previous interval or the earlier average. Amber **Fuel price went up** when the cost per km rose mainly because of the price: that is not a vehicle problem. The change in cost per km is split into the part from the price and the part from the lorry.
+- The meter can never go down between dates; such a record is refused.
+- `fuel_logs` is read and written only through server actions, so it needs no Firestore client rule.
 
 ---
 

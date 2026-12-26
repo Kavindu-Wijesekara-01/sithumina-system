@@ -18,6 +18,7 @@ import {
   todayYmd,
   tripFinishedAt,
 } from "./ledger";
+import { baseFare, rideUsage } from "./stop-ride";
 import { bookingsForEntity, tripDistance, type DayRange, type Distance, type MetricBooking } from "./trip-metrics";
 import { tripDirectionLabel, tripDirectionOf, type TripDirection } from "./trip-direction";
 
@@ -25,6 +26,15 @@ export interface ReportBooking extends MetricBooking {
   customerName?: string;
   customerPhone?: string;
   tripDirection?: string;
+  startTime?: string;
+  endTime?: string;
+  estimatedHours?: number;
+  extraHours?: number;
+  extraKmRate?: number;
+  extraHourRate?: number;
+  extraKmCharge?: number;
+  extraHourCharge?: number;
+  extraChargeAmount?: number;
 }
 
 export interface ReportDriver {
@@ -102,6 +112,15 @@ export interface HireRow {
   plateKey: string;
   external: boolean;
   isReturn: boolean;
+  /** Booked, extra and total km and hours. `distance` is the total. */
+  usage: ReturnType<typeof rideUsage>;
+  extraKmRate: number;
+  extraHourRate: number;
+  /** The price agreed at booking: fare = basePrice + extraKmCharge + extraHourCharge. */
+  basePrice: number;
+  extraKmCharge: number;
+  extraHourCharge: number;
+  /** The total price, with extra charges. */
   fare: number;
   paid: number;
   due: number;
@@ -181,6 +200,12 @@ export function hireRow(
     plateKey: vehicleKey(plate),
     external,
     isReturn: b.tripRole === "return",
+    usage: rideUsage(b),
+    extraKmRate: money(b.extraKmRate),
+    extraHourRate: money(b.extraHourRate),
+    basePrice: baseFare(clean),
+    extraKmCharge: money(b.extraKmCharge),
+    extraHourCharge: money(b.extraHourCharge),
     fare,
     paid,
     due,
@@ -251,6 +276,11 @@ export interface ReportTotals {
   km: number;
   estimatedKm: number;
   unknownKm: number;
+  extraKm: number;
+  extraHours: number;
+  basePrice: number;
+  extraKmCharge: number;
+  extraHourCharge: number;
   fare: number;
   paid: number;
   due: number;
@@ -264,6 +294,7 @@ export interface ReportTotals {
 export function reportTotals(rows: HireRow[]): ReportTotals {
   const t: ReportTotals = {
     hires: rows.length, completed: 0, pending: 0, notQuoted: 0, km: 0, estimatedKm: 0, unknownKm: 0,
+    extraKm: 0, extraHours: 0, basePrice: 0, extraKmCharge: 0, extraHourCharge: 0,
     fare: 0, paid: 0, due: 0, ownerCollected: 0, ownerHires: 0, commission: 0, uncharged: 0,
   };
   for (const r of rows) {
@@ -273,6 +304,11 @@ export function reportTotals(rows: HireRow[]): ReportTotals {
     t.km += r.distance.km;
     if (r.distance.source === "estimated") t.estimatedKm += 1;
     if (r.distance.source === "none") t.unknownKm += 1;
+    t.extraKm += r.usage.extraKm;
+    t.extraHours += r.usage.extraHours;
+    t.basePrice += r.basePrice;
+    t.extraKmCharge += r.extraKmCharge;
+    t.extraHourCharge += r.extraHourCharge;
     t.fare += r.fare;
     t.paid += r.paid;
     t.due += r.due;
@@ -284,7 +320,7 @@ export function reportTotals(rows: HireRow[]): ReportTotals {
     }
   }
   t.km = Math.round(t.km * 10) / 10;
-  for (const key of ["fare", "paid", "due", "ownerCollected", "commission"] as const) t[key] = round(t[key]);
+  for (const key of ["extraKm", "extraHours", "basePrice", "extraKmCharge", "extraHourCharge", "fare", "paid", "due", "ownerCollected", "commission"] as const) t[key] = round(t[key]);
   return t;
 }
 
@@ -334,8 +370,8 @@ const timeInSriLanka = (ts: number) =>
 export function reportCsv(rows: HireRow[]): string {
   const headings = [
     "Booking ID", "Date", "Ended (Sri Lanka time)", "Customer Name", "Customer Phone", "Pickup", "Destination",
-    "Trip Type", "Distance (km)", "Distance Basis", "Rider / Outside Owner", "Rider / Owner ID", "Vehicle Plate", "Hire Type",
-    "Total Fare (Rs)", "Paid (Rs)", "Pending (Rs)", "Collected by Owner (Rs)", "20% Commission Charged (Rs)", "Status",
+    "Trip Type", "Booked KM", "Extra KM", "Total KM", "Distance Basis", "Booked Hours", "Extra Hours", "Total Hours", "Rider / Outside Owner", "Rider / Owner ID", "Vehicle Plate", "Hire Type",
+    "Booking Price (Rs)", "Extra KM Charge (Rs)", "Extra Hour Charge (Rs)", "Total Price (Rs)", "Paid (Rs)", "Pending (Rs)", "Collected by Owner (Rs)", "20% Commission Charged (Rs)", "Status",
   ];
   const basis = { recorded: "Recorded", estimated: "Estimated from route", none: "Not available" } as const;
   const lines: Array<Array<string | number>> = rows.map((r) => [
@@ -347,12 +383,20 @@ export function reportCsv(rows: HireRow[]): string {
     r.pickup,
     r.delivery,
     tripDirectionLabel(r.tripDirection),
+    r.usage.bookedKm || "",
+    r.usage.extraKm || "",
     r.distance.source === "none" ? "" : r.distance.km,
     basis[r.distance.source],
+    r.usage.bookedHours || "",
+    r.usage.extraHours || "",
+    r.usage.totalHours || "",
     r.personName,
     r.personKey.includes(":") ? "" : r.personKey,
     r.plate,
     `${r.external ? "Outside owner" : "Company"}${r.isReturn ? " (return load)" : ""}`,
+    r.basePrice,
+    r.extraKmCharge || "",
+    r.extraHourCharge || "",
     r.fare,
     r.paid,
     r.due,
@@ -362,8 +406,8 @@ export function reportCsv(rows: HireRow[]): string {
   ]);
   const t = reportTotals(rows);
   const total = [
-    "TOTAL", "", "", `${t.hires} hires`, "", "", "", "", t.km, "", "", "", "", "",
-    t.fare, t.paid, t.due, t.ownerCollected, t.commission, `${t.completed} completed, ${t.pending} pending`,
+    "TOTAL", "", "", `${t.hires} hires`, "", "", "", "", "", t.extraKm, t.km, "", "", t.extraHours, "", "", "", "", "",
+    t.basePrice, t.extraKmCharge, t.extraHourCharge, t.fare, t.paid, t.due, t.ownerCollected, t.commission, `${t.completed} completed, ${t.pending} pending`,
   ];
   const text = [headings, ...lines, [], total].map((line) => line.map(csvCell).join(",")).join("\r\n");
   // The byte order mark makes Excel read the file as UTF-8

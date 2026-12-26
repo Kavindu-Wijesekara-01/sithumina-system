@@ -6,6 +6,7 @@ import TripBookingsSection from "../sections/TripBookingsSection";
 import ComplaintsSection from "../sections/ComplaintsSection";
 import InquiriesSection from "../sections/InquiriesSection";
 import CustomersSection from "../sections/CustomersSection";
+import FuelSection from "../sections/FuelSection";
 import FleetSection from "../sections/FleetSection";
 import VehicleMaintenanceSection from "../sections/VehicleMaintenanceSection";
 import IndividualBookingsSection from "../sections/IndividualBookingsSection";
@@ -120,6 +121,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
           {/* TAB: VEHICLE MAINTENANCE & SPARE PARTS                    */}
           {/* ========================================================= */}
           <VehicleMaintenanceSection admin={admin} />
+          <FuelSection admin={admin} />
           {/* ========================================================= */}
           {/* TAB 5: RIDERS & DRIVERS REGISTRY                          */}
           {/* ========================================================= */}

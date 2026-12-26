@@ -5,6 +5,7 @@
  * Pure code, no Firebase.
  */
 import { outstandingAmount, paymentEntries, todayYmd } from "./ledger";
+import { baseFare } from "./stop-ride";
 import { tripDistance } from "./trip-metrics";
 import type { HireRow } from "./booking-report";
 import type { StoredBooking } from "./server-store";
@@ -47,8 +48,8 @@ export function bookingSearchDoc(b: StoredBooking): SearchDoc {
       b.paymentBankUsed, b.finalPaymentBankUsed, ...methods, b.startTime, b.endTime,
     ].map(lower).filter(Boolean),
     days: [b.date, ...(b.dates || []), dayOf(b.rideStartedAt), dayOf(b.rideEndedAt)].filter(Boolean) as string[],
-    km: [tripDistance(b).km, Number(b.extraKm) || 0].filter((n) => n > 0),
-    money: [Number(b.quotedAmount) || 0, paid, due, Number(b.extraChargeAmount) || 0].filter((n) => n > 0),
+    km: [tripDistance(b).km, Number(b.distanceKm) || 0, Number(b.extraKm) || 0].filter((n) => n > 0),
+    money: [Number(b.quotedAmount) || 0, baseFare(b), Number(b.extraKmCharge) || 0, Number(b.extraHourCharge) || 0, paid, due, Number(b.extraChargeAmount) || 0].filter((n) => n > 0),
     payment: b.externalOwnerId ? "owner collected" : due > 0 ? (paid > 0 ? "part paid" : "unpaid") : "paid",
   };
 }
@@ -60,8 +61,8 @@ export function hireSearchDoc(r: HireRow): SearchDoc {
       r.isReturn ? "return" : "",
     ].map(lower).filter(Boolean),
     days: [r.day].filter(Boolean),
-    km: [r.distance.km].filter((n) => n > 0),
-    money: [r.fare, r.paid, r.due, r.commission].filter((n) => n > 0),
+    km: [r.distance.km, r.usage.bookedKm, r.usage.extraKm].filter((n) => n > 0),
+    money: [r.fare, r.basePrice, r.extraKmCharge, r.extraHourCharge, r.paid, r.due, r.commission].filter((n) => n > 0),
     payment: r.external ? "owner collected" : r.pending ? (r.paid > 0 ? "part paid" : "unpaid") : "paid",
   };
 }

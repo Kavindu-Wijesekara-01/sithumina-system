@@ -32,7 +32,7 @@ import { bookingVehicle, vehicleFieldsFor } from "@/lib/booking-vehicle";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
 import { outstandingAmount, todayYmd } from "@/lib/ledger";
-import { stopRideTotals } from "@/lib/stop-ride";
+import { paymentAfterEdit, stopRideTotals } from "@/lib/stop-ride";
 import { bookingPoint, coordinateFields, dropoffFields, pickupFields } from "@/lib/geo-places";
 import { editedPoint, pointFor } from "@/lib/booking-places";
 import {
@@ -1574,15 +1574,24 @@ export async function editBookingAction(
     dates?: string[];
     startTime?: string;
     endTime?: string;
+    customerName?: string;
+    customerPhone?: string;
+    customerIdNumber?: string;
+    /** The price before extra charges. The total and the balance are worked out from it here. */
+    bookingPrice?: number;
+    paidAmount?: number;
+    paymentMethod?: BookingPaymentMethod;
+    paymentBankUsed?: string;
+    finalPaymentMethod?: BookingPaymentMethod;
+    finalPaymentBankUsed?: string;
+    rideStartedAt?: number;
+    rideEndedAt?: number;
     distanceKm?: number;
     estimatedHours?: number;
     extraKmRate?: number;
     extraHourRate?: number;
     extraKm?: number;
     extraHours?: number;
-    extraKmCharge?: number;
-    extraHourCharge?: number;
-    extraChargeAmount?: number;
     extraChargeNote?: string;
     packageDetails?: string;
     tripDirection?: TripDirection;
@@ -1594,9 +1603,6 @@ export async function editBookingAction(
     deliveryLat?: number;
     deliveryLng?: number;
     dropoffPinned?: boolean;
-    quotedAmount?: number;
-    advanceAmount?: number;
-    pendingAmount?: number;
     cargoNature?: string;
     cargoWeight?: string;
     helpersNeeded?: boolean;
@@ -1620,6 +1626,18 @@ export async function editBookingAction(
       targetPlate ? findOutsideOwnerByPlate(targetPlate) : Promise.resolve(null),
     ]);
     if (!before) return { success: false, error: "Booking not found." };
+    const finished = ["delivered", "completed"].includes(before.status);
+
+    if (updates.customerName !== undefined && !updates.customerName.trim()) {
+      return { success: false, error: "Customer name is required." };
+    }
+    const phone = updates.customerPhone !== undefined ? normalizePhoneNumber(updates.customerPhone) : undefined;
+    if (phone !== undefined && phone.length < 9) return { success: false, error: "Enter a valid customer phone number." };
+    const startedAt = updates.rideStartedAt ?? before.rideStartedAt ?? 0;
+    const endedAt = updates.rideEndedAt ?? before.rideEndedAt ?? 0;
+    if (startedAt && endedAt && endedAt < startedAt) {
+      return { success: false, error: "The ride cannot end before it starts." };
+    }
 
     // Resolve outside vehicle driver lock
     if (outsideEmp) {
@@ -1639,6 +1657,14 @@ export async function editBookingAction(
       ...Object.fromEntries(Object.entries(updates).filter(([, v]) => v !== undefined)),
       updatedAt: Date.now(),
     };
+    const { bookingPrice, paidAmount } = updates;
+    for (const key of ["bookingPrice", "paidAmount", ...(finished ? [] : ["extraKm", "extraHours", "extraChargeNote", "rideStartedAt", "rideEndedAt"])]) {
+      delete changes[key];
+    }
+    if (updates.customerName !== undefined) changes.customerName = updates.customerName.trim();
+    // Older records also keep the phone and the notes under these names
+    if (phone) Object.assign(changes, { customerPhone: phone, phone });
+    if (updates.packageDetails !== undefined) changes.notes = updates.packageDetails;
     if (changes.tripDirection !== undefined) changes.tripDirection = tripDirectionOf(changes.tripDirection);
     if (updates.helpersNeeded !== undefined || updates.helpersCount !== undefined) {
       Object.assign(
@@ -1666,6 +1692,37 @@ export async function editBookingAction(
       (targetPlate && normalizePlate(targetPlate) !== normalizePlate(before.assignedPlate))
     );
     if (targetPlate && (outsideEmp || before.externalOwnerId)) changes.externalOwnerId = outsideEmp?.id || "";
+    if (bookingPrice !== undefined && (finished || bookingPrice > 0)) {
+      const fare = stopRideTotals(
+        { ...before, quotedAmount: bookingPrice, extraChargeAmount: 0 },
+        finished ? { ...before, ...updates } : before
+      );
+      const external = Boolean(changes.externalOwnerId ?? before.externalOwnerId);
+      const paid = external ? 0 : Math.max(0, Math.round((Number(paidAmount) || 0) * 100) / 100);
+      if (paid > fare.total) {
+        return { success: false, error: `Paid amount is more than the total price of Rs. ${fare.total.toLocaleString()}.` };
+      }
+      Object.assign(changes, { quotedAmount: fare.total, baseQuotedAmount: fare.base });
+      const payment = external ? {} : paymentAfterEdit(before, fare.total, paid);
+      Object.assign(changes, payment);
+      if (finished) {
+        // Correcting other details leaves the booking under Paid or Pending as it was
+        if (Object.keys(payment).length || external !== Boolean(before.externalOwnerId)) {
+          changes.status = external || (fare.total > 0 && paid >= fare.total) ? "completed" : "delivered";
+        }
+        // A corrected distance replaces the one the driver recorded
+        if ((updates.distanceKm ?? before.distanceKm ?? 0) !== (before.distanceKm ?? 0) || fare.extraKm !== (before.extraKm ?? 0)) {
+          changes.actualDistanceKm = 0;
+        }
+        Object.assign(changes, {
+          extraKm: fare.extraKm,
+          extraHours: fare.extraHours,
+          extraKmCharge: fare.extraKmCharge,
+          extraHourCharge: fare.extraHourCharge,
+          extraChargeAmount: fare.extraCharge,
+        });
+      }
+    }
     if (targetPlate) {
       const chosen = await bookingVehicle(targetPlate, updates.assignedLorryId);
       if (chosen) Object.assign(changes, vehicleFieldsFor(chosen, before));

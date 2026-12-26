@@ -90,7 +90,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  const quotedTiming = formatBookingDateTime(b.quotedAt);
  const slipTiming = formatBookingDateTime(b.paymentSlipUploadedAt);
  const approvedTiming = formatBookingDateTime(b.paymentApprovedAt);
- const distanceDisplay = getRouteDistanceKm(b.pickupCity, b.deliveryCity, b.distanceKm);
+ const distanceDisplay = getRouteDistanceKm(b.pickupCity, b.deliveryCity, b.distanceKm ? b.distanceKm + (b.extraKm || 0) : undefined);
  return (
  <div
  key={b.id}
@@ -305,6 +305,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  {(cardContext === "completed" || cardContext === "pending_payment" || lifecycle.isCompleted) && (
  <CompletedRideSummary
  booking={b}
+ onEdit={() => openEditBookingModal(b)}
  driver={cleanRiderName(b.assignedDriverName) || getOutsideDriverForPlate(b.assignedPlate)?.driverName || ""}
  />
  )}

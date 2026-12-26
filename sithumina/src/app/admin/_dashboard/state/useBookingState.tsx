@@ -14,10 +14,19 @@ import { updateBookingStatusAction, editBookingAction, deleteBookingAction, getA
 import { tripFields } from "@/lib/trip-state";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { bookingPoint, type MapPoint } from "@/lib/geo-places";
-import { todayYmd, withExternalOwners } from "@/lib/ledger";
+import { paymentEntries, todayYmd, withExternalOwners } from "@/lib/ledger";
+import { baseFare } from "@/lib/stop-ride";
 import { subscribeBookingFeed, type BookingFeed } from "@/lib/booking-feed";
 import { AssignModalState, BookingStatus, CARGO_NATURE_OPTIONS, LorryFormState, ManualBookingForm, NavSection, RevenueTimeFilter, RiderFormState, ScheduleDraft, StatusFilter, VEHICLE_TYPE_OPTIONS, getSriLankaDateStr } from "../shared";
 import { helperFields, helpersOf } from "@/lib/helpers-needed";
+
+/** A moment as a date and time field shows it, always in Sri Lanka time. */
+const toLocalDateTime = (ts?: number) => (ts ? new Date(ts + 5.5 * 3600000).toISOString().slice(0, 16) : "");
+/** The new moment, or undefined when the field was left as it was. */
+const changedDateTime = (value: string, before?: number) =>
+ value && value !== toLocalDateTime(before) ? Date.parse(`${value}:00+05:30`) : undefined;
+const paymentSource = (methodField: string, bankField: string, method: string, bank: string) =>
+ method ? { [methodField]: method, [bankField]: method === "cash_manual" ? "" : bank } : {};
 
 /** Dashboard state and actions, part 1 of 3. */
 export function useStage1() {
@@ -338,6 +347,18 @@ export function useStage1() {
  const [editingBookingModal, setEditingBookingModal] = useState<{
  id: string;
  booking: StoredBooking;
+ customerName: string;
+ customerPhone: string;
+ customerIdNumber: string;
+ rideStarted: string;
+ rideEnded: string;
+ extraKm: string;
+ extraHours: string;
+ extraChargeNote: string;
+ paymentMethod: string;
+ paymentBankUsed: string;
+ finalPaymentMethod: string;
+ finalPaymentBankUsed: string;
  date: string;
  endDate?: string;
  isMultiDate?: boolean;
@@ -352,9 +373,9 @@ export function useStage1() {
  deliveryCity: string;
  pickupPoint: MapPoint | null;
  deliveryPoint: MapPoint | null;
- quotedAmount: string;
- advanceAmount: string;
- pendingAmount: string;
+ /** The price before extra charges. */
+ bookingPrice: string;
+ paidAmount: string;
  cargoNature: string;
  cargoWeight: string;
  packageDetails: string;
@@ -374,6 +395,18 @@ export function useStage1() {
  setEditingBookingModal({
  id: b.id,
  booking: b,
+ customerName: b.customerName || "",
+ customerPhone: b.customerPhone || "",
+ customerIdNumber: b.customerIdNumber || "",
+ rideStarted: toLocalDateTime(b.rideStartedAt),
+ rideEnded: toLocalDateTime(b.rideEndedAt),
+ extraKm: b.extraKm ? String(b.extraKm) : "",
+ extraHours: b.extraHours ? String(b.extraHours) : "",
+ extraChargeNote: b.extraChargeNote || "",
+ paymentMethod: b.paymentMethod || "",
+ paymentBankUsed: b.paymentBankUsed || "",
+ finalPaymentMethod: b.finalPaymentMethod || b.paymentMethod || "",
+ finalPaymentBankUsed: b.finalPaymentBankUsed || "",
  date: b.date || (Array.isArray(b.dates) ? b.dates[0] : "") || "",
  endDate: resolvedEndDate,
  isMultiDate: isMulti,
@@ -388,9 +421,8 @@ export function useStage1() {
  deliveryCity: b.deliveryCity || "",
  pickupPoint: bookingPoint(b, "pickup"),
  deliveryPoint: bookingPoint(b, "dropoff"),
- quotedAmount: b.quotedAmount ? String(b.quotedAmount) : "",
- advanceAmount: b.advanceAmount ? String(b.advanceAmount) : "0",
- pendingAmount: b.pendingAmount ? String(b.pendingAmount) : "",
+ bookingPrice: baseFare(b) ? String(baseFare(b)) : "",
+ paidAmount: String(paymentEntries(b).reduce((sum, e) => sum + e.amount, 0)),
  cargoNature: b.cargoNature || "",
  cargoWeight: b.cargoWeight || "",
  packageDetails: b.packageDetails || "",
@@ -422,8 +454,8 @@ export function useStage1() {
  deliveryCity,
  pickupPoint,
  deliveryPoint,
- quotedAmount,
- advanceAmount,
+ bookingPrice,
+ paidAmount,
  cargoNature,
  cargoWeight,
  packageDetails,
@@ -464,9 +496,22 @@ export function useStage1() {
  showToast(scheduleCheck.error, "error");
  return;
  }
- const amountNum = Number(String(quotedAmount || "").replace(/[^0-9.]/g, ""));
- const advNum = Number(String(advanceAmount || "").replace(/[^0-9.]/g, ""));
- const calcPending = Math.max(0, amountNum - advNum);
+ const { booking } = editingBookingModal;
+ const finished = booking.status === "delivered" || booking.status === "completed";
+ if (!editingBookingModal.customerName.trim()) {
+ showToast("Customer name is required.", "error");
+ return;
+ }
+ if (finished && booking.rideEndedAt && !editingBookingModal.rideEnded) {
+ showToast("Ride end time is required.", "error");
+ return;
+ }
+ const amountNum = Number(String(bookingPrice || "").replace(/[^0-9.]/g, ""));
+ const paidNum = Number(String(paidAmount || "").replace(/[^0-9.]/g, ""));
+ if (finished && amountNum <= 0 && baseFare(booking) > 0) {
+ showToast("Booking price is required.", "error");
+ return;
+ }
  const outsideInfo = getOutsideDriverForPlate(assignedPlate);
  const resolvedDriverId = outsideInfo ? outsideInfo.driverId : assignedDriverId;
  const resolvedDriverName = outsideInfo ? outsideInfo.driverName : assignedDriverName;
@@ -479,9 +524,9 @@ export function useStage1() {
  startTime: scheduleCheck.startTime,
  endTime: endUnknown ? "" : scheduleCheck.endTime,
  distanceKm: distNum || undefined,
- estimatedHours: Number(estimatedHours) > 0 ? Number(estimatedHours) : undefined,
- extraKmRate: Number(extraKmRate) > 0 ? Number(extraKmRate) : undefined,
- extraHourRate: Number(extraHourRate) > 0 ? Number(extraHourRate) : undefined,
+ estimatedHours: Number(estimatedHours) || 0,
+ extraKmRate: Number(extraKmRate) || 0,
+ extraHourRate: Number(extraHourRate) || 0,
  tripDirection,
  pickupCity: pickupCity.trim(),
  deliveryCity: deliveryCity.trim(),
@@ -492,9 +537,30 @@ export function useStage1() {
  deliveryLat: deliveryPoint?.lat,
  deliveryLng: deliveryPoint?.lng,
  dropoffPinned: deliveryPoint?.exact,
- quotedAmount: amountNum || undefined,
- advanceAmount: advNum || undefined,
- pendingAmount: calcPending,
+ bookingPrice: amountNum,
+ paidAmount: paidNum,
+ customerName: editingBookingModal.customerName,
+ customerPhone:
+ editingBookingModal.customerPhone !== booking.customerPhone ? editingBookingModal.customerPhone : undefined,
+ customerIdNumber: editingBookingModal.customerIdNumber.trim(),
+ ...(finished
+ ? {
+ extraKm: Number(editingBookingModal.extraKm) || 0,
+ extraHours: Number(editingBookingModal.extraHours) || 0,
+ extraChargeNote: editingBookingModal.extraChargeNote.trim(),
+ rideStartedAt: changedDateTime(editingBookingModal.rideStarted, booking.rideStartedAt),
+ rideEndedAt: changedDateTime(editingBookingModal.rideEnded, booking.rideEndedAt),
+ ...paymentSource("paymentMethod", "paymentBankUsed", editingBookingModal.paymentMethod, editingBookingModal.paymentBankUsed),
+ ...(booking.finalPaymentAt
+ ? paymentSource(
+ "finalPaymentMethod",
+ "finalPaymentBankUsed",
+ editingBookingModal.finalPaymentMethod,
+ editingBookingModal.finalPaymentBankUsed
+ )
+ : {}),
+ }
+ : {}),
  cargoNature: cargoNature.trim(),
  cargoWeight,
  packageDetails: packageDetails.trim(),

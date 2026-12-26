@@ -1,5 +1,6 @@
 "use client";
 
+import { drivenKm } from "@/lib/ledger";
 import { TripDirectionBadge } from "@/components/TripDirection";
 import type { Admin } from "../state/useAdminDashboard";
 
@@ -226,7 +227,7 @@ export default function CustomersSection({ admin }: { admin: Admin }) {
  <TripDirectionBadge value={b.tripDirection} />
  {b.distanceKm ? (
  <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-xs font-mono font-bold">
-                                      {b.distanceKm} km
+                                      {drivenKm(b)} km
                                     </span>
                                   ) : null}
                                 </div>

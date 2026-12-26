@@ -26,6 +26,7 @@ export type NavSection =
  | "contact_submissions"
  | "fleet"
  | "maintenance"
+ | "fuel"
  | "riders"
  | "settings";
 export interface CustomerMetric {

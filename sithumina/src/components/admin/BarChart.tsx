@@ -13,7 +13,16 @@ interface BarChartProps {
   unit?: string;
   height?: number;
   emptyText?: string;
+  decimals?: number;
+  legend?: Array<{ label: string; color: string }>;
+  label?: string;
 }
+
+const MILEAGE_LEGEND = [
+  { label: "Normal", color: "#2563EB" },
+  { label: "Improved (+10%+)", color: "#059669" },
+  { label: "Low Mileage / Fault Alert", color: "#DC2626" },
+];
 
 export default function BarChart({
   data,
@@ -21,6 +30,9 @@ export default function BarChart({
   unit = "km",
   height = 220,
   emptyText = "No mileage intervals to chart yet.",
+  decimals = 0,
+  legend = MILEAGE_LEGEND,
+  label = "Maintenance mileage bar chart",
 }: BarChartProps) {
   if (!data || data.length === 0) {
     return (
@@ -32,9 +44,9 @@ export default function BarChart({
 
   const maxVal = Math.max(
     ...data.map((d) => d.value),
-    averageLine && averageLine > 0 ? averageLine : 0,
-    1
-  );
+    averageLine && averageLine > 0 ? averageLine : 0
+  ) || 1;
+  const show = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: decimals });
   const padTop = 28;
   const padBottom = 42;
   const padLeft = 16;
@@ -56,7 +68,7 @@ export default function BarChart({
         viewBox={`0 0 ${width} ${height}`}
         className="block max-w-full h-auto"
         role="img"
-        aria-label="Maintenance mileage bar chart"
+        aria-label={label}
       >
         {/* Baseline */}
         <line
@@ -88,7 +100,7 @@ export default function BarChart({
               fontWeight="700"
               fill="#4B5563"
             >
-              Avg: {Math.round(averageLine).toLocaleString()} {unit}
+              Avg: {show(averageLine)} {unit}
             </text>
           </g>
         )}
@@ -111,7 +123,7 @@ export default function BarChart({
                 fontWeight="700"
                 fill="#111827"
               >
-                {Math.round(item.value).toLocaleString()}
+                {show(item.value)}
               </text>
               <text
                 x={cx}
@@ -140,18 +152,12 @@ export default function BarChart({
       </svg>
 
       <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-gray-700">
-        <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-xs inline-block bg-[#2563EB]" />
-          Normal
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-xs inline-block bg-[#059669]" />
-          Improved (+10%+)
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-xs inline-block bg-[#DC2626]" />
-          Low Mileage / Fault Alert
-        </span>
+        {legend.map((item) => (
+          <span key={item.label} className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-xs inline-block" style={{ backgroundColor: item.color }} />
+            {item.label}
+          </span>
+        ))}
       </div>
     </div>
   );

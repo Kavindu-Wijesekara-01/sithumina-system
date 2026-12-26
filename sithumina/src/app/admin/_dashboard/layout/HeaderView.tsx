@@ -50,6 +50,7 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  {activeNav === "contact_submissions" && "Contact Inquiries"}
  {activeNav === "fleet" && "Fleet Lorries"}
  {activeNav === "maintenance" && "Vehicle Maintenance"}
+ {activeNav === "fuel" && "Fuel"}
  {activeNav === "riders" && "Riders"}
  {activeNav === "settings" && "Settings"}
  </h1>

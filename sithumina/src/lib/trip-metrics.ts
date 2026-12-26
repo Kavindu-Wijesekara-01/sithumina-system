@@ -17,6 +17,7 @@ import {
   bookingsForDriver,
   bookingsForVehicle,
   isTripFinished,
+  drivenKm,
   outstandingAmount,
   paymentEntries,
   periodRange,
@@ -176,8 +177,7 @@ function point(lat: unknown, lng: unknown, place?: string): [number, number] | n
 
 /** Recorded kilometres, otherwise an estimate of the road route (straight lines x 1.3). */
 export function tripDistance(b: MetricBooking): Distance {
-  const recorded = positive(b.actualDistanceKm) || positive(b.distanceKm);
-  if (recorded) return { km: recorded, source: "recorded" };
+  if (positive(b.actualDistanceKm) || positive(b.distanceKm)) return { km: drivenKm(b), source: "recorded" };
   const start = point(b.pickupLat, b.pickupLng, b.pickupCity);
   const end = point(b.deliveryLat, b.deliveryLng, b.deliveryCity);
   if (!start || !end) return { km: 0, source: "none" };
@@ -191,7 +191,7 @@ export function tripDistance(b: MetricBooking): Distance {
   }
   // Same town to same town is not a measurable route
   if (straight < 0.5) return { km: 0, source: "none" };
-  return { km: Math.round(straight * 1.3), source: "estimated" };
+  return { km: Math.round(straight * 1.3) + positive(b.extraKm), source: "estimated" };
 }
 
 export interface Report<T> {

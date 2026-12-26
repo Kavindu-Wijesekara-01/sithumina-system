@@ -5,7 +5,8 @@ import { normalizeVehicleKey } from "@/lib/trip-state";
 import { useCallback, useMemo } from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
-import { paymentEntries, summarise, todayYmd, tripFinishedAt } from "@/lib/ledger";
+import { baseFare, rideUsage } from "@/lib/stop-ride";
+import { outstandingAmount, paymentEntries, summarise, todayYmd, tripFinishedAt } from "@/lib/ledger";
 import { searchBookings } from "@/lib/booking-search";
 import { startRideAction } from "@/actions";
 import type { Stage2 } from "./useBookingActions";
@@ -194,14 +195,22 @@ export function useStage3(previous: Stage2) {
  "Delivery City",
  "Trip Type",
  "Intermediate Towns (Waypoints)",
- "Distance (KM)",
+ "Booked KM",
+ "Extra KM",
+ "Total KM",
+ "Booked Hours",
+ "Extra Hours",
+ "Total Hours",
  "Assigned Driver",
  "Driver Phone",
  "Vehicle Plate",
  "Vehicle Type",
- "Total Amount (LKR)",
- "Advance Paid (LKR)",
- "Balance Settled (LKR)",
+ "Booking Price (LKR)",
+ "Extra KM Charge (LKR)",
+ "Extra Hour Charge (LKR)",
+ "Total Price (LKR)",
+ "Paid (LKR)",
+ "Pending (LKR)",
  "Payment Method",
  "Bank Details",
  "Trip Duration (Hours)",
@@ -218,7 +227,7 @@ export function useStage3(previous: Stage2) {
  const completedTime = b.rideEndedAt
  ? new Date(b.rideEndedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
  : b.endTime || "";
- const distance = b.distanceKm || b.actualDistanceKm || "";
+ const usage = rideUsage(b);
  const paymentMethodStr =
  b.paymentMethod === "bank_transfer"
  ? "Bank Transfer"
@@ -241,14 +250,22 @@ export function useStage3(previous: Stage2) {
  escapeCSV(b.deliveryCity),
  escapeCSV(tripDirectionLabel(b.tripDirection)),
  escapeCSV(Array.isArray(b.waypoints) && b.waypoints.length > 0 ? b.waypoints.map((w) => w.name).join(" -> ") : "Direct Route"),
- escapeCSV(distance),
+ escapeCSV(usage.bookedKm || ""),
+ escapeCSV(usage.extraKm || ""),
+ escapeCSV(usage.totalKm || ""),
+ escapeCSV(usage.bookedHours || ""),
+ escapeCSV(usage.extraHours || ""),
+ escapeCSV(usage.totalHours || ""),
  escapeCSV(b.assignedDriverName || ""),
  escapeCSV(b.assignedDriverPhone || ""),
  escapeCSV(b.assignedPlate || b.selectedVehiclePlate || ""),
  escapeCSV(b.vehicleType || ""),
+ escapeCSV(baseFare(b)),
+ escapeCSV(b.extraKmCharge || ""),
+ escapeCSV(b.extraHourCharge || ""),
  escapeCSV(b.quotedAmount || 0),
- escapeCSV(b.advanceAmount || 0),
- escapeCSV(b.pendingAmount || 0),
+ escapeCSV(paymentEntries(b).reduce((sum, e) => sum + e.amount, 0)),
+ escapeCSV(outstandingAmount(b)),
  escapeCSV(paymentMethodStr),
  escapeCSV(bankDetails),
  escapeCSV(durationHours),

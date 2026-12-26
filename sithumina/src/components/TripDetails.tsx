@@ -3,7 +3,7 @@
  */
 import { formatRs } from "@/lib/commission";
 import { tripStage, TRIP_STAGE_LABEL } from "@/lib/trip-state";
-import { paymentEntries, outstandingAmount } from "@/lib/ledger";
+import { drivenKm, paymentEntries, outstandingAmount } from "@/lib/ledger";
 import { tripDirectionLabel } from "@/lib/trip-direction";
 import { primaryBookingOf, sharedLoadLabel, SHARED_LOAD } from "@/lib/shared-load";
 import type { StoredBooking } from "@/lib/server-store";
@@ -61,7 +61,7 @@ export default function TripDetails({
       ? `Return booking, attached to ${b.parentBookingId}`
       : "Primary trip";
   const stage = tripStage(b);
-  const km = b.actualDistanceKm || b.distanceKm;
+  const km = drivenKm(b);
   const lines = b.externalOwnerId ? [] : paymentLines(b);
   const rows: Array<[string, string]> = [
     ["Pickup", b.pickupCity || "—"],

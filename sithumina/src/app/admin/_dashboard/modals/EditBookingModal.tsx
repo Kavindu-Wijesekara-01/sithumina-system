@@ -6,9 +6,15 @@ import type { Admin } from "../state/useAdminDashboard";
 import { TripDirectionSelect } from "@/components/TripDirection";
 import HelpersField from "./HelpersField";
 import LocationPicker from "@/components/LocationPicker";
+import { drivenKm } from "@/lib/ledger";
+import { bookedHours, stopRideTotals } from "@/lib/stop-ride";
+
+const input =
+ "w-full px-3 py-2 rounded-lg border border-gray-300 bg-white text-gray-900 focus:outline-none focus:border-gray-900";
 
 export default function EditBookingModal({ admin }: { admin: Admin }) {
  const {
+ bankAccounts,
  drivers,
  editingBookingLoading,
  editingBookingModal,
@@ -17,6 +23,78 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
  handleSaveEditBooking,
  setEditingBookingModal,
  } = admin;
+
+ const modal = editingBookingModal;
+ const finished = modal?.booking.status === "delivered" || modal?.booking.status === "completed";
+ const external = Boolean(modal?.booking.externalOwnerId);
+ const fare = stopRideTotals(
+ { id: modal?.id || "", quotedAmount: Number(modal?.bookingPrice) || 0 },
+ finished
+ ? {
+ extraKm: Number(modal?.extraKm),
+ extraHours: Number(modal?.extraHours),
+ extraKmRate: Number(modal?.extraKmRate),
+ extraHourRate: Number(modal?.extraHourRate),
+ }
+ : {}
+ );
+ const due = Math.max(0, fare.total - (Number(modal?.paidAmount) || 0));
+ type TextField =
+ | "customerName" | "customerPhone" | "customerIdNumber" | "rideStarted" | "rideEnded" | "extraKm" | "extraHours"
+ | "extraChargeNote" | "paymentMethod" | "paymentBankUsed" | "finalPaymentMethod" | "finalPaymentBankUsed"
+ | "estimatedHours" | "extraKmRate" | "extraHourRate" | "endDate" | "bookingPrice" | "paidAmount";
+ const field = (key: TextField, label: string, type = "text", step?: string) => (
+ <div>
+ <label htmlFor={`edit-${key}`} className="block text-xs font-bold text-gray-700 mb-1">{label}</label>
+ <input
+ id={`edit-${key}`}
+ type={type}
+ min={type === "number" ? "0" : undefined}
+ step={step}
+ value={modal?.[key] || ""}
+ onChange={(e) => setEditingBookingModal((p) => (p ? { ...p, [key]: e.target.value } : null))}
+ className={input}
+ />
+ </div>
+ );
+ const methodFields = (method: "paymentMethod" | "finalPaymentMethod", bank: "paymentBankUsed" | "finalPaymentBankUsed", label: string) => {
+ const saved = modal?.[bank] || "";
+ const banks = bankAccounts.filter((a) => a.active).map((a) => `${a.bankName} - ${a.accountNumber} (${a.accountName})`);
+ return (
+ <>
+ <div>
+ <label htmlFor={`edit-${method}`} className="block text-xs font-bold text-gray-700 mb-1">{label}</label>
+ <select
+ id={`edit-${method}`}
+ value={modal?.[method] || ""}
+ onChange={(e) => setEditingBookingModal((p) => (p ? { ...p, [method]: e.target.value } : null))}
+ className={input}
+ >
+ {!modal?.[method] && <option value="">Not recorded</option>}
+ <option value="cash_manual">Cash</option>
+ <option value="bank_transfer">Bank Transfer</option>
+ {modal?.[method] === "bank_slip" && <option value="bank_slip">Bank Slip</option>}
+ </select>
+ </div>
+ {modal?.[method] && modal[method] !== "cash_manual" && (
+ <div>
+ <label htmlFor={`edit-${bank}`} className="block text-xs font-bold text-gray-700 mb-1">{label} Bank</label>
+ <select
+ id={`edit-${bank}`}
+ value={saved}
+ onChange={(e) => setEditingBookingModal((p) => (p ? { ...p, [bank]: e.target.value } : null))}
+ className={input}
+ >
+ <option value="">Not recorded</option>
+ {Array.from(new Set([saved, ...banks])).filter(Boolean).map((name) => (
+ <option key={name} value={name}>{name}</option>
+ ))}
+ </select>
+ </div>
+ )}
+ </>
+ );
+ };
 
  return (
  <>
@@ -40,6 +118,11 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
  </div>
  {/* Form Body */}
  <form onSubmit={handleSaveEditBooking} className="p-6 overflow-y-auto flex flex-col gap-4 text-sm text-gray-900">
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+ {field("customerName", "Customer Name *")}
+ {field("customerPhone", "Customer Phone *", "tel")}
+ {field("customerIdNumber", "NIC / ID")}
+ </div>
  {/* Pickup & Delivery Cities */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
@@ -131,6 +214,9 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
  </div>
  </div>
  </div>
+ {editingBookingModal.isMultiDate && (
+ <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{field("endDate", "End Date", "date")}</div>
+ )}
  {/* Times */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
  <div>
@@ -183,6 +269,11 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
  }}
  className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-semibold text-gray-900 focus:outline-none focus:border-gray-900"
  >
+ {editingBookingModal.assignedPlate
+ ? !fleetVehicles.some((v) => v.plate === editingBookingModal.assignedPlate) && (
+ <option value={editingBookingModal.assignedPlate}>{editingBookingModal.assignedPlate}</option>
+ )
+ : <option value="">Select Lorry</option>}
  {fleetVehicles.map((v) => (
  <option key={v.id || v.plate} value={v.plate}>
  {v.plate} — {v.vehicleType}
@@ -251,70 +342,83 @@ export default function EditBookingModal({ admin }: { admin: Admin }) {
  </div>
  )}
  </div>
- {/* Amounts: Quoted, Advance, Calculated Pending */}
+ {finished && (
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+ {field("rideStarted", "Ride Started", "datetime-local")}
+ {field("rideEnded", "Ride Ended", "datetime-local")}
+ </div>
+ )}
+ {/* Hours, extra km and hours */}
  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+ {field("estimatedHours", "Booked Hours", "number", "0.5")}
+ {!finished && field("extraKmRate", "Extra Charge / KM (LKR)", "number", "any")}
+ {!finished && field("extraHourRate", "Extra Charge / Hour (LKR)", "number", "any")}
+ {finished && (
+ <>
  <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Total Amount (LKR)</label>
- <input
- type="number"
- min="0"
- value={editingBookingModal.quotedAmount}
- onChange={(e) => setEditingBookingModal((p) => p ? { ...p, quotedAmount: e.target.value } : null)}
- className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold text-gray-900 focus:outline-none"
- />
+ <span className="block text-xs font-bold text-gray-700 mb-1">Total KM</span>
+ <div className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">
+ {drivenKm({
+ distanceKm: Number(editingBookingModal.distanceKm),
+ extraKm: fare.extraKm,
+ actualDistanceKm:
+ Number(editingBookingModal.distanceKm) === (editingBookingModal.booking.distanceKm || 0) &&
+ fare.extraKm === (editingBookingModal.booking.extraKm || 0)
+ ? editingBookingModal.booking.actualDistanceKm
+ : undefined,
+ })} km
  </div>
- <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Advance Paid (LKR)</label>
- <input
- type="number"
- min="0"
- value={editingBookingModal.advanceAmount}
- onChange={(e) => setEditingBookingModal((p) => p ? { ...p, advanceAmount: e.target.value } : null)}
- className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono font-bold text-gray-900 focus:outline-none"
- />
- </div>
- <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Due Balance (LKR)</label>
- <div className="px-3 py-2 rounded-lg bg-gray-200 font-mono font-semibold text-gray-900">
- Rs. {Math.max(0, Number(editingBookingModal.quotedAmount || 0) - Number(editingBookingModal.advanceAmount || 0)).toLocaleString()}
- </div>
- </div>
- </div>
- {/* Extra Rates & Hours */}
- <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
- <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Hours</label>
- <input
- type="number"
- min="0"
- step="0.5"
- value={editingBookingModal.estimatedHours}
- onChange={(e) => setEditingBookingModal((p) => p ? { ...p, estimatedHours: e.target.value } : null)}
- className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-gray-900 focus:outline-none"
- />
  </div>
  <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Extra Charge / KM (LKR)</label>
- <input
- type="number"
- min="0"
- step="1"
- value={editingBookingModal.extraKmRate}
- onChange={(e) => setEditingBookingModal((p) => p ? { ...p, extraKmRate: e.target.value } : null)}
- className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-gray-900 focus:outline-none"
- />
+ <span className="block text-xs font-bold text-gray-700 mb-1">Total Hours</span>
+ <div className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">
+ {(() => {
+ const hours = bookedHours({
+ estimatedHours: Number(editingBookingModal.estimatedHours),
+ date: editingBookingModal.date,
+ dates: editingBookingModal.isMultiDate && editingBookingModal.endDate ? [editingBookingModal.date, editingBookingModal.endDate] : undefined,
+ startTime: editingBookingModal.startTime,
+ endTime: editingBookingModal.endTime,
+ });
+ return hours ? `${Math.round((hours + fare.extraHours) * 100) / 100} h` : "-";
+ })()}
  </div>
+ </div>
+ {field("extraKm", "Extra KM", "number", "0.1")}
+ {field("extraKmRate", "Charge per Extra KM (LKR)", "number", "any")}
  <div>
- <label className="block text-xs font-bold text-gray-700 mb-1">Extra Charge / Hour (LKR)</label>
- <input
- type="number"
- min="0"
- step="1"
- value={editingBookingModal.extraHourRate}
- onChange={(e) => setEditingBookingModal((p) => p ? { ...p, extraHourRate: e.target.value } : null)}
- className="w-full px-3 py-2 rounded-lg border border-gray-300 bg-white font-mono text-gray-900 focus:outline-none"
- />
+ <span className="block text-xs font-bold text-gray-700 mb-1">Extra KM Charge</span>
+ <div className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">Rs. {fare.extraKmCharge.toLocaleString()}</div>
  </div>
+ {field("extraHours", "Extra Hours", "number", "0.5")}
+ {field("extraHourRate", "Charge per Extra Hour (LKR)", "number", "any")}
+ <div>
+ <span className="block text-xs font-bold text-gray-700 mb-1">Extra Hour Charge</span>
+ <div className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">Rs. {fare.extraHourCharge.toLocaleString()}</div>
+ </div>
+ <div className="sm:col-span-3">{field("extraChargeNote", "Extra Charge Note")}</div>
+ </>
+ )}
+ </div>
+ {/* Price and payment */}
+ <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-gray-50 p-3 rounded-xl border border-gray-200">
+ {field("bookingPrice", "Booking Price (LKR)", "number", "any")}
+ {finished && (
+ <div>
+ <span className="block text-xs font-bold text-gray-700 mb-1">Total Price</span>
+ <div data-testid="edit-total" className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">Rs. {fare.total.toLocaleString()}</div>
+ </div>
+ )}
+ {!external && field("paidAmount", "Paid (LKR)", "number", "any")}
+ {!external && (
+ <div>
+ <span className="block text-xs font-bold text-gray-700 mb-1">Pending</span>
+ <div className="px-3 py-2 rounded-lg bg-gray-200 font-semibold">Rs. {due.toLocaleString()}</div>
+ </div>
+ )}
+ {finished && !external && methodFields("paymentMethod", "paymentBankUsed", "Payment Method")}
+ {finished && !external && Boolean(editingBookingModal.booking.finalPaymentAt) &&
+ methodFields("finalPaymentMethod", "finalPaymentBankUsed", "Balance Payment Method")}
  </div>
  {/* Cargo Nature & Notes */}
  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
