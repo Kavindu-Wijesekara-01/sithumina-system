@@ -33,6 +33,7 @@ import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { recordReversal, voidReversals } from "@/lib/reversals";
 import { outstandingAmount, todayYmd } from "@/lib/ledger";
 import { paymentAfterEdit, stopRideTotals } from "@/lib/stop-ride";
+import { directBooking } from "@/lib/direct-booking";
 import { bookingPoint, coordinateFields, dropoffFields, pickupFields } from "@/lib/geo-places";
 import { editedPoint, pointFor } from "@/lib/booking-places";
 import {
@@ -509,6 +510,27 @@ export async function createBookingAction(
     }
 
     const bookingType = input.bookingType || "individual_vehicle";
+    // A ride already over: its times, extras and payment are worked out here, and its slot is not checked
+    const plateGiven = String(input.assignedPlate || "").trim();
+    const finished = input.direct
+      ? directBooking(input, { ownerCollects: Boolean(plateGiven && (await findOutsideOwnerByPlate(plateGiven))) })
+      : null;
+    if (finished && !finished.ok) return { success: false, error: finished.error };
+    const ride = finished?.ok ? finished.fields : null;
+    if (ride) {
+      if (!plateGiven) return { success: false, error: "Select the lorry." };
+      const same = (await getDocs(query(collection(db, "bookings"), where("customerPhone", "==", phone)))).docs
+        .map((d) => mapFirestoreBooking(d.id, d.data()))
+        .find(
+          (b) =>
+            b.status !== "cancelled" &&
+            b.date === ride.date &&
+            b.startTime === ride.startTime &&
+            normalizeVehicleKey(b.assignedPlate) === normalizeVehicleKey(plateGiven)
+        );
+      if (same) return { success: false, error: `This ride is already entered as ${same.id}.` };
+      input = { ...input, ...ride };
+    }
     const initialStatus: BookingStatusValue = input.status || "pending";
     const resolvedInputDriverName = cleanRiderName(input.assignedDriverName);
     const resolvedInputDriverPhone = String(input.assignedDriverPhone || "").trim();
@@ -559,7 +581,7 @@ export async function createBookingAction(
         };
       }
 
-      const openBookings = await loadOpenBookings();
+      const openBookings = ride ? [] : await loadOpenBookings();
 
       const conflict = findBookingScheduleConflict(
         {
@@ -667,6 +689,7 @@ export async function createBookingAction(
           ? Number(input.extraHourRate)
           : undefined,
       baseQuotedAmount: input.quotedAmount,
+      ...ride?.record,
       status: initialStatus,
       quotedAmount: input.quotedAmount,
       quotedAt: input.quotedAmount !== undefined ? Date.now() : undefined,
@@ -746,6 +769,7 @@ export async function createBookingAction(
         tripDirection: tripDirectionOf(booking.tripDirection),
         createdAt: booking.createdAt,
         updatedAt: booking.updatedAt,
+        ...ride?.record,
       };
       if (booking.quotedAmount !== undefined) bookingPayload.quotedAmount = booking.quotedAmount;
       if (booking.quotedAt !== undefined) bookingPayload.quotedAt = booking.quotedAt;
@@ -768,6 +792,8 @@ export async function createBookingAction(
         await upsertBookingInStore(booking);
       }
       await setDoc(doc(db, "bookings", booking.id), bookingPayload);
+
+      if (ride) await settleCommissionSafely(booking.id);
 
       // Ensure customer is persisted in Firestore users collection as well as local store
       const isGenericCustName =
@@ -2265,7 +2291,7 @@ async function refreshTripsSafely(...plates: Array<string | undefined>): Promise
 /** Visitors may request a booking, but never set its status, price or payment. */
 function publicBookingInput(input: BookingActionInput): BookingActionInput {
   const {
-    onlineBookingId,
+    onlineBookingId, direct,
     status, quotedAmount, quoteNote, paymentMethod, paymentBankUsed, advanceAmount, pendingAmount,
     finalPaymentMethod, finalPaymentBankUsed, finalPaymentAt, paymentSlipStatus, paymentApprovedAt,
     startTime, endTime, distanceKm,

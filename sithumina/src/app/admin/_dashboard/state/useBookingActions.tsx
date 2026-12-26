@@ -19,6 +19,7 @@ import { fetchBookingsForPeriod } from "@/lib/booking-feed";
 import type { Stage1 } from "./useBookingState";
 import { BOOKING_STAGES, BookingStatus, CARGO_NATURE_OPTIONS, VEHICLE_TYPE_OPTIONS, formatBookingDateTime, getSriLankaDateStr } from "../shared";
 import { helperFields } from "@/lib/helpers-needed";
+import { stopRideTotals } from "@/lib/stop-ride";
 import { compressImageFileToDataUrl } from "@/lib/image-compress";
 
 /** Dashboard state and actions, part 2 of 3. */
@@ -62,6 +63,13 @@ export function useStage2(previous: Stage1) {
  setLorryForm,
  setLorrySubmitting,
  setActiveNav,
+ setAllBookingsTab,
+ setCompletedDateFrom,
+ setCompletedDateTo,
+ setCompletedFilter,
+ setCompletedPaymentMethodFilter,
+ setCompletedSearch,
+ setExpandedDashboardBookings,
  setDashboardDateFrom,
  setDashboardDateTo,
  setDashboardFilterMode,
@@ -963,7 +971,9 @@ export function useStage2(previous: Stage1) {
  showToast("Assigning a Rider is mandatory for manual bookings.", "error");
  return;
  }
- const conflict = findBookingScheduleConflict(
+ const direct = manualForm.direct;
+ // The slot of a ride that is already over is not checked
+ const conflict = direct ? { hasConflict: false as const, message: "" } : findBookingScheduleConflict(
  {
  excludeBookingId: manualForm.onlineId,
  date: scheduleCheck.startDate,
@@ -989,35 +999,53 @@ export function useStage2(previous: Stage1) {
  showToast(pending ? "Enter an amount above 0, or leave it empty." : "Please enter a valid booking amount (LKR).", "error");
  return;
  }
+ // The fare with any extra km and hours; without them it is the amount itself
+ const fareTotal = direct
+ ? stopRideTotals({ id: "", quotedAmount: parsedAmount }, {
+ extraKm: Number(direct.extraKm),
+ extraHours: Number(direct.extraHours),
+ extraKmRate: Number(manualForm.extraKmRate),
+ extraHourRate: Number(manualForm.extraHourRate),
+ }).total
+ : parsedAmount;
  // Nothing is paid on a pending booking yet
  const isPaymentSuccess = !pending && manualForm.paymentStatusMode === "success";
  const isPaymentPartial = !pending && manualForm.paymentStatusMode === "partial";
  const parsedAdvance = isPaymentPartial
  ? Number(String(manualForm.advanceAmount || "").replace(/[^0-9.]/g, ""))
  : isPaymentSuccess
- ? parsedAmount
+ ? fareTotal
  : 0;
  if (isPaymentPartial) {
  if (!parsedAdvance || parsedAdvance <= 0) {
  showToast("Please enter an advance amount greater than 0.", "error");
  return;
  }
- if (parsedAdvance >= parsedAmount) {
+ if (parsedAdvance >= fareTotal) {
  showToast("Advance amount must be less than total amount. Select Payment Success for full payment.", "error");
  return;
  }
  }
  const calculatedPending = isPaymentPartial
- ? parsedAmount - parsedAdvance
+ ? fareTotal - parsedAdvance
  : isPaymentSuccess
  ? 0
- : parsedAmount;
+ : fareTotal;
  const paymentNoteClean = manualForm.paymentNote.trim();
  const parsedDistance = manualForm.distanceKm.trim() ? Number(manualForm.distanceKm.trim()) : undefined;
  setManualSubmitting(true);
  try {
  const res = await createBookingAction({
  onlineBookingId: manualForm.onlineId,
+ direct: direct
+ ? {
+ extraKm: Number(direct.extraKm) || 0,
+ extraHours: Number(direct.extraHours) || 0,
+ extraChargeNote: direct.note.trim(),
+ paidAmount: parsedAdvance,
+ paidOn: direct.paidOn || scheduleCheck.endDate,
+ }
+ : undefined,
  customerName: manualForm.customerName.trim(),
  phone: manualForm.customerPhone.trim(),
  customerIdNumber: manualForm.customerIdNumber.trim() || undefined,
@@ -1103,7 +1131,18 @@ export function useStage2(previous: Stage1) {
  const createdB = res.data.booking;
  setBookings((prev) => [createdB, ...prev.filter((b) => b.id !== createdB.id)]);
  }
- if (pending) {
+ if (direct) {
+ showToast(`${res.data.id} saved to Completed (Rs. ${fareTotal.toLocaleString()}${calculatedPending > 0 ? ` · Pending Rs. ${calculatedPending.toLocaleString()}` : " · Paid"}).`);
+ // An old date sits far down the list, so the saved booking is shown on its own
+ setExpandedDashboardBookings((prev) => ({ ...prev, [res.data.id]: true }));
+ setCompletedFilter("all");
+ setCompletedPaymentMethodFilter("all");
+ setCompletedDateFrom("");
+ setCompletedDateTo("");
+ setCompletedSearch(res.data.id);
+ setActiveNav("all_bookings");
+ setAllBookingsTab("completed");
+ } else if (pending) {
  showToast(`Booking saved as pending for ${scheduleCheck.startDate}. Add the missing details in Edit Booking, then assign it.`);
  } else showToast(
  `Manual booking created (Rs. ${parsedAmount.toLocaleString()} · ${isPaymentSuccess ? "Payment Success" : "Payment Pending"

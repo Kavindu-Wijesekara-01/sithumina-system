@@ -87,6 +87,7 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 - **Upcoming:**
   - A new website booking first appears in the **Online Bookings** menu section (count in the menu, banner on other pages), not in Upcoming. **Reject** asks for a reason, which the customer sees. **Accept** opens the Manual Booking form filled with the customer's details; saving keeps the same booking number and moves it to **Upcoming**.
   - Every manual booking and every accepted online booking is listed under **Upcoming** on the Dashboard until its ride is started. It stays there even after its scheduled time passes.
+  - **Direct Booking (decided 2026-12-26, `direct-booking.ts`):** For a ride that is already over (past days, or a day the computer was down). It uses the Manual Booking form plus actual start and end times, extra km / hours and payment date, and is saved straight to **Completed**, never to Upcoming or Ongoing. The payment counts as income on the payment date. Schedule overlap is not checked; the same customer, lorry, date and start time cannot be entered twice.
   - Do not use `window.prompt`: the desktop app does not support it.
   - The customer's My Account page uses the cut-out lorry pictures in `public/vehicles`, never photos uploaded in Admin.
   - Each upcoming booking has a **Start Ride** button (`startRideAction`). It saves `rideStartedAt` and moves the booking to Ongoing.

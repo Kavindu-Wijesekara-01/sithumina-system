@@ -5,6 +5,7 @@ import type { Admin } from "../state/useAdminDashboard";
 export default function SidebarView({ admin }: { admin: Admin }) {
  const {
  activeNav,
+ handleOpenDirectModal,
  handleOpenManualModal,
  handleSignOut,
  newOnlineBookings,
@@ -264,6 +265,12 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  className="w-full py-2 px-3 rounded-lg bg-[#FFC20E] hover:bg-[#e6ad00] text-[#111827] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
  >
  <span>+ Manual Booking</span>
+ </button>
+ <button
+ onClick={handleOpenDirectModal}
+ className="w-full py-2 px-3 rounded-lg bg-white text-[#111827] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+ >
+ <span>+ Direct Booking</span>
  </button>
  <button
  onClick={handleSignOut}

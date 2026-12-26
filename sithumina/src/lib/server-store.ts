@@ -717,6 +717,12 @@ export async function createBookingInStore(
   rideStartedAt?: number;
   rideEndedAt?: number;
   actualDistanceKm?: number;
+  extraKm?: number;
+  extraHours?: number;
+  extraKmCharge?: number;
+  extraHourCharge?: number;
+  extraChargeAmount?: number;
+  extraChargeNote?: string;
   source?: "website";
 },
   /** An existing booking whose place this one takes, under the same number. */

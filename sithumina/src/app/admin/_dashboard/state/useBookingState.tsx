@@ -639,7 +639,7 @@ export function useStage1() {
  },
  [isRealCustomerName]
  );
- const handleOpenManualModal = () => {
+ const openBookingForm = (direct: boolean) => {
  manualAutoFilledNameRef.current = "";
  setManualForm({
  plate: "",
@@ -660,8 +660,8 @@ export function useStage1() {
  extraHourRate: "",
  tripDirection: "one_way",
  date: todayYmd(),
- startTime: "08:00",
- endTime: "12:00",
+ startTime: direct ? "" : "08:00",
+ endTime: direct ? "" : "12:00",
  quotedAmount: "",
  paymentStatusMode: "pending",
  advanceAmount: "",
@@ -674,9 +674,13 @@ export function useStage1() {
  helpersCount: "1",
  notes: "",
  savePending: false,
+ ...(direct ? { direct: { extraKm: "", extraHours: "", note: "", paidOn: "" } } : {}),
  });
  setShowManualModal(true);
  };
+ const handleOpenManualModal = () => openBookingForm(false);
+ /** For a ride that is already over: past days, or a day the computer was down. */
+ const handleOpenDirectModal = () => openBookingForm(true);
  /** The manual booking form with what the customer entered; the office fills in the rest. */
  const handleAcceptOnlineBooking = (b: StoredBooking) => {
  const dates = b.dates && b.dates.length > 0 ? b.dates : [b.date];
@@ -1588,6 +1592,7 @@ export function useStage1() {
     setCancelRequest,
     handleAcceptOnlineBooking,
     handleOpenManualModal,
+    handleOpenDirectModal,
     handleRegisterOutsideEmployee,
     handleSaveBookingSchedule,
     handleSaveEditBooking,

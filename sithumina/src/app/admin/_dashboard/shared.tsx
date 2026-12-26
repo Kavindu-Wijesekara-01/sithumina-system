@@ -116,6 +116,8 @@ export interface ManualBookingForm {
  savePending: boolean;
  /** The website booking being accepted; saving updates it instead of creating another. */
  onlineId?: string;
+ /** Set for a ride that is already over: it is saved straight to Completed. */
+ direct?: { extraKm: string; extraHours: string; note: string; paidOn: string };
 }
 export interface LorryFormState {
  plate: string;

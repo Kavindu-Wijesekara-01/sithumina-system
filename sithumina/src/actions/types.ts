@@ -12,6 +12,8 @@ export type ActionResult<T = unknown> =
 export interface BookingActionInput {
   /** Office only: the website booking being accepted. It keeps its number. */
   onlineBookingId?: string;
+  /** Office only: a ride that is already over, saved straight to Completed. `quotedAmount` is the fare before extras. */
+  direct?: { extraKm?: number; extraHours?: number; extraChargeNote?: string; paidAmount: number; paidOn: string };
   pickup: string;
   destination: string;
   vehicleType: string;
