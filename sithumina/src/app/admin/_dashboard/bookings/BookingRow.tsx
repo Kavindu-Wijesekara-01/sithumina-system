@@ -23,15 +23,16 @@ export default function BookingRow({ id, customer, phone, from, to, amount, ride
   actions: ReactNode;
 }) {
   return (
-    <div data-testid="booking-row" className="text-sm text-gray-900">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-100 px-4 py-2.5 lg:grid-cols-[6.5rem_minmax(0,1.2fr)_6.5rem_minmax(0,1.8fr)_6.5rem_minmax(0,1.1fr)_9.5rem] lg:items-center">
+    <div data-testid="booking-row" className="@container text-sm text-gray-900">
+      {/* One line where the list is wide enough, else two; names are never cut short */}
+      <div className="grid grid-cols-2 items-center gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-100 px-4 py-2.5 @xl:grid-cols-[6.5rem_minmax(0,1.5fr)_minmax(0,1fr)_9.5rem] @5xl:grid-cols-[6.5rem_minmax(0,1.2fr)_6.5rem_minmax(0,1.8fr)_6.5rem_minmax(0,1.1fr)_9.5rem]">
         <button type="button" onClick={onNumber} className="cursor-pointer text-left font-mono font-semibold underline decoration-gray-300 underline-offset-2">{id}</button>
-        <span className="truncate font-semibold" title={customer}>{customer}</span>
+        <span className="font-semibold break-words">{customer}</span>
         <span className="tabular-nums">{phone}</span>
-        <span className="truncate" title={`${from} → ${to}`}>{from} → {to}</span>
-        <span className="font-semibold whitespace-nowrap tabular-nums lg:text-right">{amount}</span>
-        <span className="truncate" title={rider}>{rider}</span>
-        <span className="lg:text-right">
+        <span className="break-words @xl:order-3 @5xl:order-none">{from} → {to}</span>
+        <span className="font-semibold whitespace-nowrap tabular-nums @xl:order-2 @5xl:order-none @5xl:text-right">{amount}</span>
+        <span className="break-words @xl:order-4 @xl:col-span-2 @5xl:order-none @5xl:col-span-1">{rider}</span>
+        <span className="@xl:order-1 @xl:text-right @5xl:order-none">
           <span className={`inline-block rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums ${TONES[paymentTone]}`}>{payment}</span>
         </span>
       </div>
