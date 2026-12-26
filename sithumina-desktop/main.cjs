@@ -21,6 +21,7 @@ let server = null;
 let origin = "";
 let win = null;
 let quitting = false;
+let starting = false; // between the setup window closing and the dashboard opening
 
 /* -------------------------------------------------------------- Firebase key */
 
@@ -197,6 +198,7 @@ async function launch() {
           if (!keyJson) app.quit();
         });
       });
+      starting = true;
       for (const w of BrowserWindow.getAllWindows()) w.close();
     }
   }
@@ -208,6 +210,7 @@ async function launch() {
     return;
   }
   showDashboard();
+  starting = false;
 }
 
 function menu() {
@@ -254,5 +257,7 @@ if (!app.requestSingleInstanceLock()) {
     launch();
   });
   app.on("before-quit", stopServer);
-  app.on("window-all-closed", () => app.quit());
+  app.on("window-all-closed", () => {
+    if (!starting) app.quit();
+  });
 }
