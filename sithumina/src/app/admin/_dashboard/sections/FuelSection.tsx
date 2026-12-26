@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { deleteFuelRecordAction, getFuelRecordsAction, saveFuelRecordAction } from "@/actions/fuel";
 import BarChart from "@/components/admin/BarChart";
-import { fuelHistory, meterProblem, plateKey, type FuelInterval, type FuelRecord, type FuelStatus } from "@/lib/fuel";
+import { fuelCost, fuelDoubt, fuelHistory, fuelProblem, plateKey, type FuelInterval, type FuelRecord, type FuelStatus } from "@/lib/fuel";
 import { todayYmd } from "@/lib/ledger";
 import type { Admin } from "../state/useAdminDashboard";
 
@@ -38,6 +38,7 @@ type Metric = keyof typeof METRICS;
 
 const num = (n: number, decimals = 2) => n.toLocaleString(undefined, { maximumFractionDigits: decimals });
 const signed = (n: number, decimals = 2) => `${n > 0 ? "+" : ""}${num(n, decimals)}`;
+const cents = (n: number) => Math.round(n * 100) / 100;
 const input =
   "w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none";
 const cell = "px-2.5 py-2 whitespace-nowrap";
@@ -65,7 +66,7 @@ function IntervalTable({ rows }: { rows: FuelInterval[] }) {
             <td className={`${cell} tabular-nums`}>{num(r.fromMeter, 1)} &rarr; {num(r.toMeter, 1)}</td>
             <td className={right}>{num(r.km, 1)}</td>
             <td className={right}>
-              {num(r.litres)}
+              {num(r.litres, 3)}
               {r.fills > 1 && <span className="block text-gray-500">{r.fills} fills</span>}
             </td>
             <td className={right}>Rs. {num(r.cost)}</td>
@@ -101,6 +102,9 @@ const emptyForm = (plate: string, pricePerLitre = "") => ({
   meterReading: "",
   litres: "",
   pricePerLitre,
+  totalCost: "",
+  /** The one the office typed; the other is worked out from it. */
+  typed: "price" as "price" | "total",
   fullTank: true,
   notes: "",
 });
@@ -180,6 +184,8 @@ export default function FuelSection({ admin }: { admin: Admin }) {
         meterReading: String(record.meterReading),
         litres: String(record.litres),
         pricePerLitre: String(record.pricePerLitre),
+        totalCost: String(fuelCost(record)),
+        typed: fuelCost(record) === cents(record.litres * record.pricePerLitre) ? "price" : "total",
         fullTank: record.fullTank,
         notes: record.notes || "",
       });
@@ -190,6 +196,21 @@ export default function FuelSection({ admin }: { admin: Admin }) {
     setForm(emptyForm(selected?.plate || "", last ? String(last.pricePerLitre) : ""));
   };
 
+  const setAmounts = (patch: Partial<ReturnType<typeof emptyForm>>) =>
+    setForm((p) => {
+      if (!p) return null;
+      const next = { ...p, ...patch };
+      const litres = Number(next.litres) || 0;
+      if (next.typed === "total") {
+        const total = Number(next.totalCost) || 0;
+        if (litres && total) next.pricePerLitre = String(cents(total / litres));
+      } else {
+        const total = cents(litres * (Number(next.pricePerLitre) || 0));
+        next.totalCost = total ? String(total) : "";
+      }
+      return next;
+    });
+
   const draft: FuelRecord | null = form && {
     id: form.id || "draft",
     plate: form.plate,
@@ -197,13 +218,14 @@ export default function FuelSection({ admin }: { admin: Admin }) {
     meterReading: Number(form.meterReading) || 0,
     litres: Number(form.litres) || 0,
     pricePerLitre: Number(form.pricePerLitre) || 0,
+    totalCost: Number(form.totalCost) || 0,
     fullTank: form.fullTank,
     createdAt: records.find((r) => r.id === form.id)?.createdAt || Number.MAX_SAFE_INTEGER,
     updatedAt: 0,
   };
-  const problem = draft && draft.meterReading && draft.date ? meterProblem(draft, records) : "";
+  const problem = draft && draft.meterReading && draft.date ? fuelProblem(draft, records, todayYmd()) : "";
   const preview =
-    draft && !problem && draft.meterReading && draft.litres && draft.pricePerLitre && draft.date
+    draft && !problem && draft.meterReading && draft.litres && draft.totalCost && draft.date
       ? fuelHistory([...records.filter((r) => r.id !== draft.id), draft], draft.plate).intervals.find((i) => i.id === draft.id)
       : undefined;
 
@@ -214,6 +236,8 @@ export default function FuelSection({ admin }: { admin: Admin }) {
       showToast(problem, "error");
       return;
     }
+    const doubt = fuelDoubt(draft, records);
+    if (doubt && !window.confirm(`${doubt} Check the meter reading and litres. Save anyway?`)) return;
     setSaving(true);
     try {
       const res = await saveFuelRecordAction({
@@ -222,7 +246,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
         date: form.date,
         meterReading: draft.meterReading,
         litres: draft.litres,
-        pricePerLitre: draft.pricePerLitre,
+        totalCost: draft.totalCost || 0,
         fullTank: form.fullTank,
         notes: form.notes,
       });
@@ -242,7 +266,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
   };
 
   const remove = async (r: FuelRecord) => {
-    if (!window.confirm(`Delete the fuel record of ${r.date} (${r.plate}, ${r.litres} L)?`)) return;
+    if (!window.confirm(`Delete the fuel record of ${r.date} (${r.plate}, ${r.litres} L)? The figures after it will change.`)) return;
     try {
       const res = await deleteFuelRecordAction(r.id);
       if (res.success) {
@@ -256,7 +280,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
     }
   };
 
-  const field = (key: "date" | "meterReading" | "litres" | "pricePerLitre", label: string, type = "number") => (
+  const field = (key: "date" | "meterReading" | "litres" | "pricePerLitre" | "totalCost", label: string, type = "number") => (
     <div>
       <label htmlFor={`fuel-${key}`} className="mb-1 block text-xs font-semibold text-gray-700">{label}</label>
       <input
@@ -266,7 +290,13 @@ export default function FuelSection({ admin }: { admin: Admin }) {
         min={type === "number" ? "0" : undefined}
         step={type === "number" ? "any" : undefined}
         value={form?.[key] || ""}
-        onChange={(e) => setForm((p) => (p ? { ...p, [key]: e.target.value } : null))}
+        max={type === "date" ? todayYmd() : undefined}
+        onChange={(e) =>
+          setAmounts({
+            [key]: e.target.value,
+            ...(key === "pricePerLitre" ? { typed: "price" as const } : key === "totalCost" ? { typed: "total" as const } : {}),
+          })
+        }
         className={input}
       />
     </div>
@@ -364,12 +394,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
             {field("meterReading", "Meter Reading (KM)")}
             {field("litres", "Litres")}
             {field("pricePerLitre", "Price per Litre (LKR)")}
-            <div>
-              <span className="mb-1 block text-xs font-semibold text-gray-700">Total Cost</span>
-              <div className="rounded-md bg-gray-100 px-3 py-2 text-sm font-bold text-gray-900">
-                Rs. {num((draft?.litres || 0) * (draft?.pricePerLitre || 0))}
-              </div>
-            </div>
+            {field("totalCost", "Total Cost (LKR)")}
             <div role="group" aria-label="Tank">
               <span className="mb-1 block text-xs font-semibold text-gray-700">Tank</span>
               <div className="grid grid-cols-2 gap-2">
@@ -404,7 +429,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
           )}
           {preview && (
             <div data-testid="fuel-preview" className={`rounded-md border p-3 text-xs font-semibold text-gray-900 ${STATUS[preview.status].box}`}>
-              {num(preview.km, 1)} km · {num(preview.litres)} L · {num(preview.kmPerLitre)} km per litre ·{" "}
+              {num(preview.km, 1)} km · {num(preview.litres, 3)} L · {num(preview.kmPerLitre)} km per litre ·{" "}
               {num(preview.litresPerKm, 3)} L per km · Rs. {num(preview.costPerKm)} per km
               <span className="mt-1 block">{preview.reason}</span>
             </div>
@@ -455,7 +480,7 @@ export default function FuelSection({ admin }: { admin: Admin }) {
 
           {selected.open.fills > 0 && (
             <div className="rounded-lg border border-gray-300 bg-white p-3 text-xs font-semibold text-gray-900">
-              Since the last full tank: {num(selected.open.litres)} L · Rs. {num(selected.open.cost)}
+              Since the last full tank: {num(selected.open.litres, 3)} L · Rs. {num(selected.open.cost)}
             </div>
           )}
 
@@ -518,9 +543,9 @@ export default function FuelSection({ admin }: { admin: Admin }) {
                     <tr key={r.id}>
                       <td className={cell}>{r.date}</td>
                       <td className={right}>{num(r.meterReading, 1)}</td>
-                      <td className={right}>{num(r.litres)}</td>
+                      <td className={right}>{num(r.litres, 3)}</td>
                       <td className={right}>Rs. {num(r.pricePerLitre)}</td>
-                      <td className={right}>Rs. {num(r.litres * r.pricePerLitre)}</td>
+                      <td className={right}>Rs. {num(fuelCost(r))}</td>
                       <td className={`${cell} font-semibold`}>{r.fullTank ? "Full Tank" : "Not Full"}</td>
                       <td className="px-2.5 py-2">{r.notes || "-"}</td>
                       <td className={right}>

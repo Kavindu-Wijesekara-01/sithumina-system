@@ -7,9 +7,11 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import type { LedgerContext, Reversal, WalletEntry } from "@/lib/ledger";
 
-export function useLedger(): LedgerContext & { error: boolean } {
-  const [wallet, setWallet] = useState<WalletEntry[]>([]);
-  const [reversals, setReversals] = useState<Reversal[]>([]);
+const NONE: never[] = [];
+
+export function useLedger(): LedgerContext & { loading: boolean; error: boolean } {
+  const [wallet, setWallet] = useState<WalletEntry[] | null>(null);
+  const [reversals, setReversals] = useState<Reversal[] | null>(null);
   const [error, setError] = useState(false);
 
   const { profile } = useAuth();
@@ -37,5 +39,5 @@ export function useLedger(): LedgerContext & { error: boolean } {
     };
   }, [isAdmin]);
 
-  return { wallet, reversals, error };
+  return { wallet: wallet || NONE, reversals: reversals || NONE, loading: !error && (!wallet || !reversals), error };
 }

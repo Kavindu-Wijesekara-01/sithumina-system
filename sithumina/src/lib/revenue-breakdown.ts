@@ -13,7 +13,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 const digits = (v: string) => v.replace(/\D/g, "").slice(-9);
 
 export type EntityKind = "customer" | "lorry" | "rider";
-interface Party {
+export interface Party {
   key: string;
   label: string;
   detail: string;
@@ -33,7 +33,8 @@ const NOBODY: Record<EntityKind, Party> = {
   rider: { key: "", label: "No rider recorded", detail: "" },
 };
 
-function partiesOf(h: HireRow): Record<EntityKind, Party> {
+/** The customer, lorry and rider of a hire. */
+export function partiesOf(h: HireRow): Record<EntityKind, Party> {
   const phone = digits(h.customerPhone);
   const name = h.customerName.trim();
   return {
@@ -168,6 +169,14 @@ export function compareBy(data: RevenueData, kind: EntityKind): EntityLine[] {
       average: l.trips ? round(l.fare / l.trips) : 0,
     }))
     .sort((a, b) => b.revenue - a.revenue || b.fare - a.fare || a.label.localeCompare(b.label));
+}
+
+/** Only the payments and trips of one customer, lorry or rider. */
+export function entityRevenue(data: RevenueData, kind: EntityKind, key: string): RevenueData {
+  return {
+    payments: data.payments.filter((p) => p.parties?.[kind].key === key),
+    trips: data.trips.filter((t) => partiesOf(t)[kind].key === key),
+  };
 }
 
 /** Net revenue per label, highest first. */

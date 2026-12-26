@@ -1,8 +1,9 @@
 "use server";
 
 import { authorize } from "@/lib/auth/server";
-import { db, collection, doc, getDocs, setDoc, deleteDoc, limit, orderBy, query, where } from "@/lib/fs-server";
-import { meterProblem, type FuelRecord } from "@/lib/fuel";
+import { db, collection, doc, getDocs, setDoc, deleteDoc, orderBy, query, where } from "@/lib/fs-server";
+import { fuelProblem, type FuelRecord } from "@/lib/fuel";
+import { todayYmd } from "@/lib/ledger";
 import type { ActionResult } from "./types";
 
 const COL = "fuel_logs";
@@ -14,17 +15,26 @@ const toRecord = (id: string, data: Record<string, unknown>): FuelRecord => ({
   meterReading: Number(data.meterReading) || 0,
   litres: Number(data.litres) || 0,
   pricePerLitre: Number(data.pricePerLitre) || 0,
+  totalCost: Number(data.totalCost) || undefined,
   fullTank: data.fullTank === true,
   notes: data.notes ? String(data.notes) : undefined,
   createdAt: Number(data.createdAt) || 0,
   updatedAt: Number(data.updatedAt) || 0,
 });
 
-export async function getFuelRecordsAction(): Promise<ActionResult<FuelRecord[]>> {
+/** Every fuel record, or only those of the given days. */
+export async function getFuelRecordsAction(days: { from?: string; to?: string } = {}): Promise<ActionResult<FuelRecord[]>> {
   const auth = await authorize("admin");
   if (!auth.ok) return auth.denied;
   try {
-    const snap = await getDocs(query(collection(db, COL), orderBy("date", "desc"), limit(5000)));
+    const snap = await getDocs(
+      query(
+        collection(db, COL),
+        ...(days.from ? [where("date", ">=", days.from)] : []),
+        ...(days.to ? [where("date", "<=", days.to)] : []),
+        orderBy("date", "desc")
+      )
+    );
     return { success: true, data: snap.docs.map((d) => toRecord(d.id, d.data())) };
   } catch (err) {
     console.error("getFuelRecordsAction error:", err);
@@ -38,7 +48,8 @@ export async function saveFuelRecordAction(input: {
   date: string;
   meterReading: number;
   litres: number;
-  pricePerLitre: number;
+  /** The amount on the bill. The price per litre follows from it. */
+  totalCost: number;
   fullTank: boolean;
   notes?: string;
 }): Promise<ActionResult<FuelRecord>> {
@@ -49,18 +60,19 @@ export async function saveFuelRecordAction(input: {
     const date = String(input.date || "").trim();
     const meterReading = Number(input.meterReading);
     const litres = Number(input.litres);
-    const pricePerLitre = Number(input.pricePerLitre);
+    const totalCost = Math.round(Number(input.totalCost) * 100) / 100;
+    const pricePerLitre = Math.round((totalCost / litres) * 100) / 100;
     if (!plate) return { success: false, error: "Select a lorry." };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { success: false, error: "Enter the date." };
     if (!Number.isFinite(meterReading) || meterReading <= 0) return { success: false, error: "Enter the meter reading." };
     if (!Number.isFinite(litres) || litres <= 0) return { success: false, error: "Enter the litres." };
-    if (!Number.isFinite(pricePerLitre) || pricePerLitre <= 0) return { success: false, error: "Enter the price per litre." };
+    if (!Number.isFinite(totalCost) || totalCost <= 0) return { success: false, error: "Enter the price per litre or the total cost." };
 
     const now = Date.now();
     const id = input.id?.trim() || `FUEL-${now}-${Math.floor(100 + Math.random() * 900)}`;
     const snap = await getDocs(query(collection(db, COL), where("plate", "==", plate)));
     const saved = snap.docs.map((d) => toRecord(d.id, d.data()));
-    const problem = meterProblem({ id, plate, date, meterReading }, saved);
+    const problem = fuelProblem({ id, plate, date, meterReading, litres }, saved, todayYmd());
     if (problem) return { success: false, error: problem };
 
     const record: FuelRecord = {
@@ -70,6 +82,7 @@ export async function saveFuelRecordAction(input: {
       meterReading,
       litres,
       pricePerLitre,
+      totalCost,
       fullTank: input.fullTank === true,
       notes: String(input.notes || "").trim(),
       createdAt: saved.find((r) => r.id === id)?.createdAt || now,

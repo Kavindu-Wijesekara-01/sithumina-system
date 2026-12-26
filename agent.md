@@ -155,12 +155,20 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 ## 7b. Fuel (decided 2026-12-26)
 
 - Own sidebar section **Fuel** (`FuelSection.tsx`, `src/lib/fuel.ts`, `src/actions/fuel.ts`, collection `fuel_logs`), one history per lorry.
-- The office only enters: Lorry, Date, Meter Reading, Litres, Price per Litre, Full Tank / Not Full, Notes. Everything else is calculated.
+- The office only enters: Lorry, Date, Meter Reading, Litres, Price per Litre or Total Cost (the other is worked out), Full Tank / Not Full, Notes. Everything else is calculated. The bill amount (`totalCost`) is what counts; always read it with `fuelCost`.
 - Figures are always **full tank to full tank**: km = meter difference; litres = every fill after the first full tank, up to and including the second (part fills in between are added). A part fill alone gives no result until the next full tank.
 - Shows KM per Litre, Litres per KM and Cost per KM, against the previous interval and all earlier ones, in a table and a bar chart.
 - Red **Used more fuel** when km per litre drops more than 10% below the previous interval or the earlier average. Amber **Fuel price went up** when the cost per km rose mainly because of the price: that is not a vehicle problem. The change in cost per km is split into the part from the price and the part from the lorry.
-- The meter can never go down between dates; such a record is refused.
+- Everything filled on one meter reading belongs to the distance before it, whatever order it was typed in.
+- The meter can never go down between dates; such a record, a future date and the same record twice are refused (`fuelProblem`). An unlikely result asks before saving (`fuelDoubt`).
 - `fuel_logs` is read and written only through server actions, so it needs no Firestore client rule.
+
+### Reports (decided 2026-12-26)
+
+- **Fuel > Report** (`FuelReport.tsx`, `src/lib/daily-report.ts`) is the office's daily book for the whole company, one row per day: Fuel Cost, Fuel Cost Total, Fuel (L), Fuel Total (L), Income, Income Total, Hires. Totals are running totals. Days to come stay blank. Opening a day shows its payments, hires and fuel.
+- Income is the money received that day, from the same payment lines as Finance (`useRevenue.ts`), so the last Income Total always equals the Finance revenue of those days.
+- **Customers, Fleet Lorries and Riders > Report** (`EntityReport.tsx`) show who had the highest revenue, most hires and longest distance, a sortable table, and every hire of the one opened. Lorries also show fuel cost and revenue after fuel.
+- All reports share the chosen dates, and every customer, lorry and rider name in them opens that one's report.
 
 ---
 

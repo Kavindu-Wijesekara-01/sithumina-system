@@ -14,6 +14,8 @@ export interface FuelRecord {
   meterReading: number;
   litres: number;
   pricePerLitre: number;
+  /** The amount on the bill. Older records have none: litres x price. */
+  totalCost?: number;
   fullTank: boolean;
   notes?: string;
   createdAt: number;
@@ -68,6 +70,10 @@ const MARGIN = 0.1;
 export const plateKey = (v: string) => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
 
+/** What a fill cost, to the cent: the bill when it was entered. */
+export const fuelCost = (r: Pick<FuelRecord, "litres" | "pricePerLitre" | "totalCost">) =>
+  r.totalCost && r.totalCost > 0 ? round(r.totalCost) : round(r.litres * r.pricePerLitre);
+
 export const byTime = (a: FuelRecord, b: FuelRecord) =>
   a.date.localeCompare(b.date) || a.meterReading - b.meterReading || a.createdAt - b.createdAt;
 
@@ -82,6 +88,41 @@ export function meterProblem(record: Pick<FuelRecord, "id" | "plate" | "date" | 
   return "";
 }
 
+/** Why a record must not be saved. "" when it is fine. */
+export function fuelProblem(
+  record: Pick<FuelRecord, "id" | "plate" | "date" | "meterReading" | "litres">,
+  all: FuelRecord[],
+  today: string
+): string {
+  if (record.date > today) return "The date is in the future.";
+  const same = all.some(
+    (r) =>
+      r.id !== record.id &&
+      plateKey(r.plate) === plateKey(record.plate) &&
+      r.date === record.date &&
+      r.meterReading === record.meterReading &&
+      r.litres === record.litres
+  );
+  if (same) return "This fuel record is already saved.";
+  return meterProblem(record, all);
+}
+
+/** A result no lorry gives, which is nearly always a typing mistake. "" when it looks right. */
+export function fuelDoubt(record: FuelRecord, all: FuelRecord[]): string {
+  const history = fuelHistory([...all.filter((r) => r.id !== record.id), record], record.plate);
+  const at = history.fills.findIndex((r) => r.id === record.id);
+  const before = history.fills[at - 1];
+  const run = before ? record.meterReading - before.meterReading : 0;
+  if (run > 5000) return `The meter is ${run.toLocaleString()} km more than the reading before it.`;
+  const interval = history.intervals.find((i) => i.id === record.id);
+  if (!interval) return "";
+  const usual = interval.averageBefore;
+  const odd = usual
+    ? interval.kmPerLitre > usual * 2 || interval.kmPerLitre < usual / 2
+    : interval.kmPerLitre > 25 || interval.kmPerLitre < 1;
+  return odd ? `This gives ${interval.kmPerLitre} km per litre${usual ? `. The usual is ${usual}` : ""}.` : "";
+}
+
 const rs = (n: number) => `Rs. ${Math.abs(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function verdict(current: FuelInterval, previous: FuelInterval | undefined): Pick<FuelInterval, "status" | "reason"> {
@@ -90,7 +131,8 @@ function verdict(current: FuelInterval, previous: FuelInterval | undefined): Pic
   }
   const usedMore =
     current.kmPerLitre < previous.kmPerLitre * (1 - MARGIN) || current.kmPerLitre < current.averageBefore * (1 - MARGIN);
-  const priceUp = current.pricePerLitre > previous.pricePerLitre;
+  // Bills are rounded, so the same price can differ by a cent or two
+  const priceUp = current.pricePerLitre > previous.pricePerLitre * 1.001;
   const priceNote = priceUp
     ? `The fuel price also went up by ${rs(current.pricePerLitre - previous.pricePerLitre)} per litre.`
     : "";
@@ -113,17 +155,22 @@ export function fuelHistory(records: FuelRecord[], plate: string): FuelHistory {
   const fills = records.filter((r) => plateKey(r.plate) === plateKey(plate)).sort(byTime);
   const intervals: FuelInterval[] = [];
   let start: FuelRecord | null = null;
+  let full: FuelRecord | null = null;
   let open = { fills: 0, litres: 0, cost: 0 };
 
-  for (const fill of fills) {
+  for (let i = 0; i < fills.length; i += 1) {
+    const fill = fills[i];
     if (start) {
       open.fills += 1;
       open.litres += fill.litres;
-      open.cost += fill.litres * fill.pricePerLitre;
+      open.cost += fuelCost(fill);
     }
-    if (!fill.fullTank) continue;
-    const km = start ? round(fill.meterReading - start.meterReading, 1) : 0;
-    // A second full tank on the same reading is a top-up: its fuel belongs to the next interval
+    if (fill.fullTank) full = fill;
+    // Everything filled on one meter reading was burned before it, whatever order it was typed in
+    if (!full || fills[i + 1]?.meterReading === fill.meterReading) continue;
+    const end: FuelRecord = full;
+    full = null;
+    const km = start ? round(end.meterReading - start.meterReading, 1) : 0;
     if (start && km <= 0) continue;
     if (start && open.litres > 0) {
       const previous = intervals[intervals.length - 1];
@@ -133,15 +180,15 @@ export function fuelHistory(records: FuelRecord[], plate: string): FuelHistory {
       const previousUse = previous ? previous.litres / previous.km : 0;
       const previousPrice = previous ? previous.cost / previous.litres : 0;
       const interval: FuelInterval = {
-        id: fill.id,
+        id: end.id,
         sequence: intervals.length + 1,
         fromDate: start.date,
-        toDate: fill.date,
+        toDate: end.date,
         fromMeter: start.meterReading,
-        toMeter: fill.meterReading,
+        toMeter: end.meterReading,
         km,
         fills: open.fills,
-        litres: round(open.litres),
+        litres: round(open.litres, 3),
         cost: round(open.cost),
         kmPerLitre: round(km / open.litres),
         litresPerKm: round(usePerKm, 3),
@@ -157,7 +204,7 @@ export function fuelHistory(records: FuelRecord[], plate: string): FuelHistory {
       };
       intervals.push({ ...interval, ...verdict(interval, previous) });
     }
-    start = fill;
+    start = end;
     open = { fills: 0, litres: 0, cost: 0 };
   }
 
@@ -165,7 +212,7 @@ export function fuelHistory(records: FuelRecord[], plate: string): FuelHistory {
     plate,
     fills,
     intervals,
-    open: { fills: open.fills, litres: round(open.litres), cost: round(open.cost) },
+    open: { fills: open.fills, litres: round(open.litres, 3), cost: round(open.cost) },
     hasFullTank: Boolean(start),
     latestMeter: fills.length ? Math.max(...fills.map((f) => f.meterReading)) : null,
   };

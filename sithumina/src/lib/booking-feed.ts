@@ -17,9 +17,11 @@ import {
   type QueryConstraint,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { todayYmd } from "@/lib/ledger";
 import { OPEN_STATUSES } from "@/lib/trip-state";
 
 export const PAGE_SIZE = 200;
+const MAX_DAY = Date.UTC(9999, 0, 1);
 
 type Doc = QueryDocumentSnapshot;
 const bookings = () => collection(db, "bookings");
@@ -106,14 +108,16 @@ async function allBookings() {
 
 /**
  * Bookings with a trip that ended, or money received, between `from` and `to`.
- * A range starting at zero means all time.
+ * Old records without those times count on their scheduled day or last change, so
+ * those are read too. A range starting at zero means all time.
  */
 export async function fetchBookingsForPeriod(from: number, to: number) {
   if (from <= 0 && to >= Number.MAX_SAFE_INTEGER) return allBookings();
-  const lists = await Promise.all(
-    ["rideEndedAt", "paymentApprovedAt", "finalPaymentAt"].map((field) =>
+  const lists = await Promise.all([
+    ...["rideEndedAt", "paymentApprovedAt", "finalPaymentAt", "updatedAt"].map((field) =>
       rows(where(field, ">=", Math.max(1, from)), where(field, "<", to))
-    )
-  );
+    ),
+    rows(where("date", ">=", from > 0 ? todayYmd(from) : ""), where("date", "<=", todayYmd(Math.min(to - 1, MAX_DAY)))),
+  ]);
   return Array.from(new Map(lists.flat().map((b) => [b.id, b])).values());
 }

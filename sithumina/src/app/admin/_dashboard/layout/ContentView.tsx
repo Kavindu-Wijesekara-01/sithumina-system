@@ -1,6 +1,11 @@
 "use client";
 
+import { useState } from "react";
+import EntityReport from "@/components/admin/EntityReport";
+import FuelReport from "@/components/admin/FuelReport";
 import RevenuePanel from "@/components/admin/RevenuePanel";
+import type { PeriodValue } from "@/components/admin/ui";
+import type { EntityKind } from "@/lib/revenue-breakdown";
 import type { Admin } from "../state/useAdminDashboard";
 import TripBookingsSection from "../sections/TripBookingsSection";
 import ComplaintsSection from "../sections/ComplaintsSection";
@@ -17,6 +22,15 @@ import RidersSection from "../sections/RidersSection";
 import SettingsSection from "../sections/SettingsSection";
 import TopupSlipsSection from "../sections/TopupSlipsSection";
 import RegistrationsSection from "../sections/RegistrationsSection";
+
+/** The sections with a Report tab beside their usual page. */
+const REPORT_TABS: Record<string, { list: string; kind?: EntityKind }> = {
+  customers: { list: "Customers", kind: "customer" },
+  fleet: { list: "Lorries", kind: "lorry" },
+  riders: { list: "Riders", kind: "rider" },
+  fuel: { list: "Fuel Records" },
+};
+const SECTION_OF = { customer: "customers", lorry: "fleet", rider: "riders" } as const;
 
 export default function ContentView({ admin }: { admin: Admin }) {
  const {
@@ -35,11 +49,25 @@ export default function ContentView({ admin }: { admin: Admin }) {
  totalPendingCount,
  } = admin;
 
+ // Every report shows the same days, so a name can be followed from one to the next
+ const [range, setRange] = useState<PeriodValue>({ period: "month", from: "", to: "" });
+ const [reportOn, setReportOn] = useState<Record<string, boolean>>({});
+ const [picked, setPicked] = useState<Record<EntityKind, string>>({ customer: "", lorry: "", rider: "" });
+ const tab = REPORT_TABS[activeNav];
+ const showReport = Boolean(tab && reportOn[activeNav]);
+ const source = { bookings, owners: outsideEmployees, drivers };
+ const openEntity = (kind: EntityKind, key: string) => {
+ setPicked((p) => ({ ...p, [kind]: key }));
+ setReportOn((r) => ({ ...r, [SECTION_OF[kind]]: true }));
+ setActiveNav(SECTION_OF[kind]);
+ window.scrollTo({ top: 0 });
+ };
+
  return (
  <main
  className={`p-4 sm:p-6 lg:p-8 flex flex-col gap-6 w-full mx-auto ${
  // The report and revenue tables need the extra width
- activeNav === "revenue" || (activeNav === "all_bookings" && allBookingsTab === "reports") ? "max-w-[110rem]" : "max-w-7xl"
+ activeNav === "revenue" || showReport || (activeNav === "all_bookings" && allBookingsTab === "reports") ? "max-w-[110rem]" : "max-w-7xl"
  }`}
  >
  {/* ========================================================= */}
@@ -89,6 +117,37 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* TAB 1: DASHBOARD OVERVIEW */}
  {/* ========================================================= */}
+ {tab && (
+ <div role="tablist" className="flex gap-2">
+ {[false, true].map((report) => (
+ <button
+ key={String(report)}
+ type="button"
+ role="tab"
+ aria-selected={showReport === report}
+ onClick={() => setReportOn((r) => ({ ...r, [activeNav]: report }))}
+ className={`cursor-pointer rounded-lg border px-4 py-2 text-sm font-semibold ${
+ showReport === report ? "border-gray-900 bg-gray-900 text-white" : "border-gray-300 bg-white text-gray-900"
+ }`}
+ >
+ {report ? "Report" : tab.list}
+ </button>
+ ))}
+ </div>
+ )}
+ {showReport && tab.kind && (
+ <EntityReport
+ key={tab.kind}
+ kind={tab.kind}
+ source={source}
+ range={range}
+ onRange={setRange}
+ picked={picked[tab.kind]}
+ onPick={(key) => setPicked((p) => ({ ...p, [tab.kind!]: key }))}
+ open={openEntity}
+ />
+ )}
+ {showReport && activeNav === "fuel" && <FuelReport source={source} range={range} onRange={setRange} open={openEntity} />}
  <OverviewSection admin={admin} />
  {/* ========================================================= */}
  {/* TAB: ALL BOOKINGS (ONGOING, PENDING PAYMENT & COMPLETED) */}
@@ -105,7 +164,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* TAB: SIMPLE CUSTOMER LIST */}
  {/* ========================================================= */}
- <CustomersSection admin={admin} />
+ {!showReport && <CustomersSection admin={admin} />}
  {/* ========================================================= */}
  {/* TAB: COMPLAINTS & DELETION REASONS AUDIT */}
  {/* ========================================================= */}
@@ -117,16 +176,16 @@ export default function ContentView({ admin }: { admin: Admin }) {
           {/* ========================================================= */}
           {/* TAB 4: FLEET LORRIES MANAGEMENT (Add Lorry)               */}
           {/* ========================================================= */}
-          <FleetSection admin={admin} />
+          {!showReport && <FleetSection admin={admin} />}
           {/* ========================================================= */}
           {/* TAB: VEHICLE MAINTENANCE & SPARE PARTS                    */}
           {/* ========================================================= */}
           <VehicleMaintenanceSection admin={admin} />
-          <FuelSection admin={admin} />
+          {!showReport && <FuelSection admin={admin} />}
           {/* ========================================================= */}
           {/* TAB 5: RIDERS & DRIVERS REGISTRY                          */}
           {/* ========================================================= */}
-          <RidersSection admin={admin} />
+          {!showReport && <RidersSection admin={admin} />}
           {/* ========================================================= */}
           {/* TAB 6: SYSTEM & PAYMENT SETTINGS (Bank Accounts & Slips)  */}
           {/* ========================================================= */}
