@@ -1,12 +1,13 @@
 /**
  * Targeted booking reads for the admin dashboard.
  *
- * Live: every open booking, plus the newest page. Older history is fetched a
- * page at a time with a cursor, and reports query just the range they need.
+ * Live: every open booking, the newest page, and each older page once it is
+ * asked for. Reports query just the range they need.
  */
 import { db } from "@/lib/firebase";
 import {
   collection,
+  endAt,
   getDocs,
   limit,
   onSnapshot,
@@ -39,7 +40,8 @@ export function subscribeBookingFeed(
 ): BookingFeed {
   let open: Doc[] = [];
   let recent: Doc[] = [];
-  const older = new Map<string, Doc>();
+  const older: Doc[][] = [];
+  const stopOlder: (() => void)[] = [];
   let cursor: Doc | null = null;
   let openReady = false;
   let recentReady = false;
@@ -47,9 +49,8 @@ export function subscribeBookingFeed(
 
   const emit = () => {
     if (stopped || !openReady || !recentReady) return;
-    // Live documents override older cached copies
-    const merged = new Map<string, Doc>(older);
-    for (const d of [...recent, ...open]) merged.set(d.id, d);
+    const merged = new Map<string, Doc>();
+    for (const d of [...older.flat(), ...recent, ...open]) merged.set(d.id, d);
     onDocs(Array.from(merged.values()));
   };
 
@@ -62,12 +63,17 @@ export function subscribeBookingFeed(
     },
     onError
   );
-  const stopRecent = onSnapshot(
+  // A first answer from the browser's own cache can be incomplete, so paging waits for the server's
+  let synced = () => {};
+  const recentSynced = new Promise<void>((resolve) => (synced = resolve));
+  let stopRecent = onSnapshot(
     query(bookings(), orderBy("createdAt", "desc"), limit(PAGE_SIZE)),
+    { includeMetadataChanges: true },
     (snap) => {
       recent = snap.docs;
       recentReady = true;
-      if (older.size === 0) cursor = recent[recent.length - 1] || null;
+      if (older.length === 0) cursor = recent[recent.length - 1] || null;
+      if (!snap.metadata.fromCache) synced();
       emit();
     },
     onError
@@ -78,14 +84,41 @@ export function subscribeBookingFeed(
       stopped = true;
       stopOpen();
       stopRecent();
+      stopOlder.forEach((stop) => stop());
     },
     loadOlder: async () => {
+      await recentSynced;
       if (!cursor) return false;
-      const snap = await getDocs(query(bookings(), orderBy("createdAt", "desc"), startAfter(cursor), limit(PAGE_SIZE)));
-      snap.docs.forEach((d) => older.set(d.id, d));
-      cursor = snap.docs[snap.docs.length - 1] || cursor;
-      emit();
-      return snap.docs.length === PAGE_SIZE;
+      const after = cursor;
+      if (older.length === 0) {
+        // New bookings must not push one out between the newest page and the first older page
+        stopRecent();
+        stopRecent = onSnapshot(
+          query(bookings(), orderBy("createdAt", "desc"), endAt(after)),
+          (snap) => {
+            recent = snap.docs;
+            emit();
+          },
+          onError
+        );
+      }
+      const page = older.push([]) - 1;
+      return new Promise<boolean>((resolve, reject) => {
+        stopOlder.push(
+          onSnapshot(
+            query(bookings(), orderBy("createdAt", "desc"), startAfter(after), limit(PAGE_SIZE)),
+            { includeMetadataChanges: true },
+            (snap) => {
+              if (snap.metadata.fromCache) return;
+              older[page] = snap.docs;
+              if (page === older.length - 1) cursor = snap.docs[snap.docs.length - 1] || cursor;
+              emit();
+              resolve(snap.docs.length === PAGE_SIZE);
+            },
+            reject
+          )
+        );
+      });
     },
   };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { OpenBooking } from "@/components/admin/BookingLink";
 import SignInForm from "@/components/auth/SignInForm";
 import { useAdminDashboard } from "./_dashboard/state/useAdminDashboard";
 import AssignModal from "./_dashboard/modals/AssignModal";
@@ -38,6 +39,7 @@ export default function MasterAdminDashboard() {
  }
 
  return (
+ <OpenBooking.Provider value={admin.openBooking}>
  <div className="min-h-screen bg-[#F9FAFB] flex text-[#111827] font-sans select-none">
  {/* Toast Notification */}
  {toast && (
@@ -132,5 +134,6 @@ export default function MasterAdminDashboard() {
         </div>
       )}
     </div>
+ </OpenBooking.Provider>
   );
 }

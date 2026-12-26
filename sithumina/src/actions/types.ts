@@ -59,21 +59,6 @@ export interface BookingActionInput {
   paymentApprovedAt?: number;
 }
 
-export interface VehicleRegistrationActionInput {
-  ownerName: string;
-  phone: string;
-  plateNumber: string;
-  vehicleType: string;
-  baseCity: string;
-  driverCount?: string;
-  capacity?: string;
-  province?: string;
-  idNumber?: string;
-  maxWeight?: string;
-  dimensions?: string;
-  images?: string[];
-}
-
 export interface OutsideEmployeeRecord {
   id: string;
   driverId?: string;

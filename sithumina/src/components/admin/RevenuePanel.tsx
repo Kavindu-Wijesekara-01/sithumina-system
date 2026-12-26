@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import BookingLink from "@/components/admin/BookingLink";
 import { BankTable, PeriodPicker, Stat, TotalsGrid, type PeriodValue } from "./ui";
 import { card, COLORS, CompareTable, KIND_LIST, KINDS, Pie, type SortKey } from "./CompareTable";
 import { downloadCsv, periodLabel, ReportButtons, usePrint } from "./report-tools";
@@ -222,7 +223,7 @@ export default function RevenuePanel(source: RevenueSource) {
               <tr key={p.id}>
                 <td className="px-4 py-2 whitespace-nowrap">{new Date(p.at).toLocaleDateString("en-GB", { timeZone: "Asia/Colombo" })}</td>
                 <td className="px-4 py-2">
-                  <span className="font-mono">{p.bookingId || p.employeeId}</span>
+                  {p.bookingId ? <BookingLink id={p.bookingId} /> : <span className="font-mono">{p.employeeId}</span>}
                   <span className="block text-xs text-gray-500">{p.description}</span>
                 </td>
                 <td className="px-4 py-2">

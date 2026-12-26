@@ -30,12 +30,6 @@ const FAQS: FAQItem[] = [
     aEn: "After a delivery the lorry comes back empty. Using that trip costs less.",
     aSi: "බඩු භාර දුන් පසු ලොරිය හිස්ව ආපසු එනවා. ඒ ගමන යොදාගත් විට ගාස්තුව අඩුයි.",
   },
-  {
-    qEn: "Can I register my own lorry?",
-    qSi: "මගේ ලොරිය ලියාපදිංචි කරන්න පුළුවන්ද?",
-    aEn: "Yes. Fill in the Register vehicle form and we will check your details.",
-    aSi: "ඔව්. වාහන ලියාපදිංචි පෝරමය පුරවන්න, අපි විස්තර පරීක්ෂා කරනවා.",
-  },
 ];
 
 export default function FAQPage() {

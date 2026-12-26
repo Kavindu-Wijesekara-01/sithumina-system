@@ -4,6 +4,7 @@ import { StoredBooking, BookingStatusValue } from "@/lib/server-store";
 import { getSriLankaTimestampForDateTime, parseTimeToMinutes } from "@/lib/booking-schedule";
 import { SRI_LANKA_CITIES } from "@/lib/sri-lanka-routes";
 import { getDistanceFromLatLonInKm } from "@/lib/geo-utils";
+import type { RemovedBooking } from "@/lib/removed-bookings";
 import type { TripDirection } from "@/lib/trip-direction";
 import type { MapPoint } from "@/lib/geo-places";
 
@@ -45,6 +46,7 @@ export interface CustomerMetric {
  status: "vip" | "gold" | "silver" | "active" | "registered";
  frequentRoutes: string[];
  bookingsList: StoredBooking[];
+ removedList: RemovedBooking[];
 }
 export type BookingStatus = BookingStatusValue;
 export type StatusFilter = "all" | "pending" | "awaiting_payment" | "payment_submitted" | "accepted" | "assigned" | "completed";

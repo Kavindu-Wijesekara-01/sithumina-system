@@ -1,7 +1,7 @@
 import React from "react";
 
 export interface NavItemConfig {
-  key: "home" | "about" | "find" | "book" | "reg" | "qa" | "contact" | "reviews";
+  key: "home" | "about" | "find" | "book" | "qa" | "contact" | "reviews";
   href: string;
   iconPath: React.ReactNode;
 }
@@ -31,17 +31,6 @@ export const NAV_ITEMS: NavItemConfig[] = [
       <>
         <rect x="3" y="5" width="18" height="16" rx="2" />
         <path d="M3 10h18M8 3v4M16 3v4" />
-      </>
-    ),
-  },
-  {
-    key: "reg",
-    href: "/register-vehicle",
-    iconPath: (
-      <>
-        <path d="M1 7h13v10H1zM14 10h5l3 3v4h-8" />
-        <circle cx="6" cy="18" r="2" />
-        <circle cx="17" cy="18" r="2" />
       </>
     ),
   },

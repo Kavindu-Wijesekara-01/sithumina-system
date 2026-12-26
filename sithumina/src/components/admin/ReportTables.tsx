@@ -1,5 +1,6 @@
 /** The summary breakdown and one-line-per-hire tables of the Reports tab. */
 import { formatRs } from "@/lib/commission";
+import BookingLink from "@/components/admin/BookingLink";
 import { TripDirectionBadge } from "@/components/TripDirection";
 import { HIRE_STATUS_LABEL, reportTotals, type BreakdownLine, type HireRow, type HireStatus } from "@/lib/booking-report";
 
@@ -63,7 +64,7 @@ export function HireTable({ rows, all, showCommission }: { rows: HireRow[]; all:
         {rows.map((r) => (
           <tr key={r.id} data-booking={r.id} data-status={r.status} className={`align-top ${ROW_TINT[r.status]}`}>
             <td className={`${cell} ${EDGE[r.status]}`}>
-              <span className="font-mono font-semibold">{r.id}</span>
+              <BookingLink id={r.id} className="font-semibold" />
               {r.isReturn && <span className="ml-1 text-sky-700">Return</span>}
               <span className={`${sub} tabular-nums`}>{r.day || "No date"}</span>
             </td>

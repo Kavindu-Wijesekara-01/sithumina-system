@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /** One booking on one line, with its buttons in the two bottom corners. */
-export default function BookingRow({ id, customer, phone, from, to, amount, rider, payment, open, onToggle, actions }: {
+export default function BookingRow({ id, customer, phone, from, to, amount, rider, payment, open, onToggle, onNumber, actions }: {
   id: string;
   customer: string;
   phone: string;
@@ -12,12 +12,13 @@ export default function BookingRow({ id, customer, phone, from, to, amount, ride
   payment: string;
   open: boolean;
   onToggle: () => void;
+  onNumber: () => void;
   actions: ReactNode;
 }) {
   return (
     <div data-testid="booking-row" className="px-4 py-3 text-sm text-gray-900">
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 lg:grid-cols-[6.5rem_minmax(0,1.2fr)_6.5rem_minmax(0,1.8fr)_6.5rem_minmax(0,1.1fr)_9.5rem] lg:items-center">
-        <span className="font-mono font-semibold">{id}</span>
+        <button type="button" onClick={onNumber} className="cursor-pointer text-left font-mono font-semibold underline decoration-gray-300 underline-offset-2">{id}</button>
         <span className="truncate font-semibold" title={customer}>{customer}</span>
         <span className="tabular-nums">{phone}</span>
         <span className="truncate" title={`${from} → ${to}`}>{from} → {to}</span>

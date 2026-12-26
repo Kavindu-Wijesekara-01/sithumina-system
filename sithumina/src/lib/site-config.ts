@@ -35,7 +35,6 @@ export interface SiteConfig {
     home: string;
     about: string;
     bookVehicle: string;
-    registerVehicle: string;
     faq: string;
     contact: string;
     reviews: string;
@@ -125,7 +124,6 @@ export const siteConfig: SiteConfig = {
     home: "/",
     about: "/about",
     bookVehicle: "/book-vehicle",
-    registerVehicle: "/register-vehicle",
     faq: "/faq",
     contact: "/contact",
     reviews: "/reviews",

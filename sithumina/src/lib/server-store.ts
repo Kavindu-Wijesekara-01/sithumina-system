@@ -339,6 +339,8 @@ export interface StoredComplaint {
   reason: string;
   deletedAt: number;
   deletedBy?: string;
+  /** The cancelled booking was opened again. */
+  restoredAt?: number;
 }
 
 
@@ -996,50 +998,6 @@ export async function recordComplaintInStore(complaint: StoredComplaint): Promis
 
 export async function getAllStoredRegistrations(): Promise<StoredRegistration[]> {
   return readLatest<StoredRegistration>("vehicle_registrations", "createdAt", 300);
-}
-
-export async function addRegistrationInStore(
-  input: {
-  ownerName: string;
-  phone: string;
-  vehicleNumber: string;
-  plateNumber?: string;
-  vehicleType: string;
-  baseCity?: string;
-  capacity?: string;
-  province?: string;
-  idNumber?: string;
-  maxWeight?: string;
-  dimensions?: string;
-  images?: string[];
-  depositSlipUrl?: string;
-  depositBank?: string;
-  initialDepositAmount?: number;
-}
-): Promise<StoredRegistration> {
-  const plate = (input.plateNumber || input.vehicleNumber || "").trim().toUpperCase();
-  return createWithSequentialId<StoredRegistration>("vehicle_registrations", "registration_ids", "ST-REG", (id) => ({
-    ...input,
-    id,
-    ownerName: input.ownerName.trim(),
-    phone: input.phone.trim(),
-    idNumber: input.idNumber?.trim() || "",
-    vehicleNumber: plate,
-    plateNumber: plate,
-    vehicleType: input.vehicleType.trim(),
-    baseCity: input.baseCity?.trim() || "Colombo",
-    capacity: input.capacity?.trim() || "Standard",
-    maxWeight: input.maxWeight?.trim() || "",
-    dimensions: input.dimensions?.trim() || "",
-    images: Array.isArray(input.images) ? input.images : [],
-    depositSlipUrl: input.depositSlipUrl || "",
-    // New registrations pay nothing; older ones keep the deposit they were made with
-    initialDepositAmount: Number(input.initialDepositAmount) || 0,
-    province: input.province?.trim() || "Western",
-    status: "pending",
-    createdAt: Date.now(),
-    updatedAt: Date.now(),
-  }));
 }
 
 export async function updateRegistrationStatusInStore(

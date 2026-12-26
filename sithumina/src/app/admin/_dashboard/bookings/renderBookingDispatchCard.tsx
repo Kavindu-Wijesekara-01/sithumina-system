@@ -46,6 +46,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  startRide,
  toggleDashboardBookingCard,
  openAssignModal,
+ openBooking,
  updateBooking,
  updateScheduleDraft,
  } = admin;
@@ -109,7 +110,8 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  return (
  <div
  key={b.id}
- className="rounded-lg bg-white border border-gray-300 overflow-hidden"
+ data-booking-card={b.id}
+ className="scroll-mt-24 rounded-lg bg-white border border-gray-300 overflow-hidden"
  >
  <BookingRow
  id={b.id}
@@ -122,6 +124,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  payment={paymentLabel}
  open={isExpanded}
  onToggle={() => toggleDashboardBookingCard(b.id, isExpanded)}
+ onNumber={() => (cardContext === "dashboard" && !lifecycle.isUpcoming ? openBooking(b.id) : toggleDashboardBookingCard(b.id, isExpanded))}
  actions={
  <>
  <RowButton onClick={() => openEditBookingModal(b)}>Edit</RowButton>

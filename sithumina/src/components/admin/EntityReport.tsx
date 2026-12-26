@@ -2,6 +2,7 @@
 
 /** Who brought in the most: customers, lorries or riders of the chosen days, and what each one did. */
 import { useMemo, useState } from "react";
+import BookingLink from "@/components/admin/BookingLink";
 import { Stat, type PeriodValue } from "./ui";
 import { card, CompareTable, KINDS, Pie, type SortKey } from "./CompareTable";
 import { EntityLink, type OpenEntity } from "./FuelReport";
@@ -184,7 +185,7 @@ export default function EntityReport({ kind, source, range, onRange, picked, onP
             {[...mine.trips].sort((a, b) => b.day.localeCompare(a.day)).map((t) => (
               <tr key={t.id}>
                 <td className="px-3 py-1.5 whitespace-nowrap">{t.day || "No date"}</td>
-                <td className="px-3 py-1.5 font-mono">{t.id}</td>
+                <td className="px-3 py-1.5"><BookingLink id={t.id} /></td>
                 <td className="px-3 py-1.5">{t.pickup} → {t.delivery}</td>
                 {OTHERS[kind].map((o) => (
                   <td key={o} className="px-3 py-1.5"><EntityLink kind={o} party={partiesOf(t)[o]} open={open} /></td>

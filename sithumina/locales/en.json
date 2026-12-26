@@ -6,7 +6,6 @@
     "about": "About us",
     "find": "Find empty lorry",
     "book": "Book individual vehicle",
-    "reg": "Register vehicle",
     "qa": "Q&A",
     "contact": "Contact details",
     "reviews": "Reviews",
@@ -52,12 +51,6 @@
       "subtitle": "Find one on the map in seconds.",
       "emoji": "",
       "bg": "#FFD54A"
-    },
-    {
-      "title": "Own a lorry?",
-      "subtitle": "Register your vehicle and get more trips.",
-      "emoji": "",
-      "bg": "#FFE08A"
     }
   ],
   "social": {

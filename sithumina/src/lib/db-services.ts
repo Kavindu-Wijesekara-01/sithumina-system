@@ -7,7 +7,6 @@ import {
   createBookingAction,
   trackBookingAction,
   updateBookingStatusAction,
-  registerVehicleAction,
   updateRegistrationStatusAction,
   submitInquiryAction,
   submitReviewAction,
@@ -602,33 +601,7 @@ export interface VehicleRegistration {
   createdAt: number;
 }
 
-export type VehicleRegistrationInput = Omit<
-  VehicleRegistration,
-  "id" | "status" | "createdAt"
->;
-
 const REGISTRATIONS_COL = "vehicle_registrations";
-
-export async function createVehicleRegistration(
-  input: VehicleRegistrationInput
-): Promise<string> {
-  try {
-    const res = await registerVehicleAction({
-      ownerName: input.ownerName,
-      phone: input.phone,
-      plateNumber: input.plateNumber,
-      vehicleType: input.vehicleType,
-      baseCity: input.baseCity,
-      driverCount: input.driverCount,
-    });
-    if (res.success) {
-      return res.data.id;
-    }
-  } catch (e) {
-    console.warn("Server action vehicle registration notice:", e);
-  }
-  return `ST-REG-${Math.floor(1000 + Math.random() * 9000)}`;
-}
 
 export function subscribeVehicleRegistrations(
   callback: (regs: VehicleRegistration[]) => void

@@ -2,6 +2,7 @@
 
 /** The daily book: fuel and income of the whole company, day by day, with running totals. */
 import { Fragment, useMemo, useState } from "react";
+import BookingLink from "@/components/admin/BookingLink";
 import { Stat, type PeriodValue } from "./ui";
 import { card, COLORS } from "./CompareTable";
 import { downloadCsv, periodLabel, ReportButtons, ReportPeriod, usePrint } from "./report-tools";
@@ -43,7 +44,7 @@ function DayDetail({ row, average, open }: { row: DailyRow; average: number; ope
           <tbody>
             {row.payments.map((p) => (
               <tr key={p.id} className={line}>
-                <td className="py-1.5 pr-3 font-mono">{p.bookingId || p.employeeId}</td>
+                <td className="py-1.5 pr-3 font-mono">{p.bookingId ? <BookingLink id={p.bookingId} /> : p.employeeId}</td>
                 <td className="py-1.5 pr-3">{p.parties ? <EntityLink kind="customer" party={p.parties.customer} open={open} /> : p.description}</td>
                 <td className="py-1.5 pr-3">{p.hire ? `${p.hire.pickup} → ${p.hire.delivery}` : ""}</td>
                 <td className="py-1.5 pr-3">{p.parties && <EntityLink kind="lorry" party={p.parties.lorry} open={open} />}</td>
@@ -63,7 +64,7 @@ function DayDetail({ row, average, open }: { row: DailyRow; average: number; ope
               const who = partiesOf(t);
               return (
                 <tr key={t.id} className={line}>
-                  <td className="py-1.5 pr-3 font-mono">{t.id}</td>
+                  <td className="py-1.5 pr-3"><BookingLink id={t.id} /></td>
                   <td className="py-1.5 pr-3">
                     <EntityLink kind="customer" party={who.customer} open={open} />
                     <span className="block text-gray-500">{t.pickup} → {t.delivery}</span>

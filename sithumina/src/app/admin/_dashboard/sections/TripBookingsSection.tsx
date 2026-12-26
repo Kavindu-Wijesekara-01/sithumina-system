@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import BookingReports from "@/components/admin/BookingReports";
+import RemovedBookingsTable from "../bookings/RemovedBookingsTable";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function TripBookingsSection({ admin }: { admin: Admin }) {
@@ -11,6 +12,12 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  bookings,
  clockTick,
  completedBookings,
+ completedFilter,
+ filteredRemovedBookings,
+ removedBookings,
+ removedSearch,
+ setCompletedFilter,
+ setRemovedSearch,
  completedDateFrom,
  completedDateTo,
  completedPaymentMethodFilter,
@@ -39,21 +46,22 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  showToast,
  } = admin;
 
- const [completedFilter, setCompletedFilter] = useState<"all" | "paid" | "pending">("all");
  // Only recent bookings are loaded at first; a search has to cover all of them
- const searching = allBookingsTab !== "ongoing" && allBookingsTab !== "reports" && completedSearch.trim().length > 1;
+ const searching = (allBookingsTab === "completed" || allBookingsTab === "pending_payment") && completedSearch.trim().length > 1;
+ // A customer's record also needs every booking
+ const needsAll = activeNav === "customers" || (activeNav === "all_bookings" && searching);
  const olderFailed = useRef(false);
  useEffect(() => {
- if (!searching) {
+ if (!needsAll) {
  olderFailed.current = false;
  return;
  }
- if (activeNav !== "all_bookings" || olderBookings !== "more" || olderFailed.current) return;
+ if (loadingBookings || olderBookings !== "more" || olderFailed.current) return;
  const timer = setTimeout(async () => {
  if (!olderFailed.current) olderFailed.current = !(await loadOlderBookings());
  }, 400);
  return () => clearTimeout(timer);
- }, [activeNav, searching, olderBookings, loadOlderBookings]);
+ }, [needsAll, loadingBookings, olderBookings, loadOlderBookings]);
 
  const totalCompletedCount = completedBookings.length + pendingPaymentBookings.length;
 
@@ -99,6 +107,24 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  }`}
  >
  {totalCompletedCount}
+ </span>
+ </button>
+ <button
+ type="button"
+ onClick={() => setAllBookingsTab("removed")}
+ className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-2 cursor-pointer ${
+ allBookingsTab === "removed"
+ ? "bg-gray-900 text-white"
+ : "text-gray-800 hover:bg-gray-100"
+ }`}
+ >
+ <span>Deleted Bookings</span>
+ <span
+ className={`px-2 py-0.5 rounded text-xs font-mono font-bold ${
+ allBookingsTab === "removed" ? "bg-white/20 text-white" : "bg-gray-100 text-gray-800"
+ }`}
+ >
+ {removedBookings.length}
  </span>
  </button>
  <button
@@ -353,6 +379,41 @@ export default function TripBookingsSection({ admin }: { admin: Admin }) {
  </>
  )}
  </div>
+ )}
+ </div>
+ )}
+
+ {/* TAB: CANCELLED AND DELETED BOOKINGS */}
+ {allBookingsTab === "removed" && (
+ <div className="flex flex-col gap-3">
+ <div className="flex items-center gap-2">
+ <label htmlFor="removed-search-input" className="text-xs font-semibold text-gray-700">
+ Search
+ </label>
+ <input
+ id="removed-search-input"
+ type="text"
+ value={removedSearch}
+ onChange={(e) => setRemovedSearch(e.target.value)}
+ className="w-72 max-w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-900 focus:border-gray-900 focus:outline-none"
+ />
+ {removedSearch && (
+ <button
+ type="button"
+ aria-label="Clear search"
+ onClick={() => setRemovedSearch("")}
+ className="cursor-pointer px-2 py-1.5 text-xs font-bold text-gray-500 hover:text-gray-900"
+ >
+ ✕
+ </button>
+ )}
+ </div>
+ {filteredRemovedBookings.length === 0 ? (
+ <div className="rounded-lg border border-gray-300 bg-white p-8 text-center text-sm text-gray-500">
+ {removedSearch.trim() ? "No matching bookings." : "No deleted bookings."}
+ </div>
+ ) : (
+ <RemovedBookingsTable rows={filteredRemovedBookings} link={false} />
  )}
  </div>
  )}

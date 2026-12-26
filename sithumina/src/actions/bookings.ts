@@ -10,7 +10,6 @@ import {
   getStoredBooking,
   updateBookingStatusInStore,
   upsertBookingInStore,
-  deleteBookingFromStore,
   getAllStoredComplaints,
   updateBookingInStore,
   updateLorryGpsInStore,
@@ -2137,17 +2136,15 @@ export async function deleteBookingAction(
     }
 
     // 1. Fetch booking details to record in complaints before deleting
-    let targetBooking = (await getStoredBooking(cleanId)) || undefined;
-    if (!targetBooking) {
-      try {
-        const snap = await getDoc(doc(db, "bookings", cleanId));
-        if (snap.exists()) {
-          targetBooking = mapFirestoreBooking(snap.id, snap.data());
-        }
-      } catch {
-        // non-blocking
-      }
-    }
+    // An old copy may be stored under another document ID, with this ID in a field
+    const copies = await Promise.all(
+      ["id", "trackingId"].map((field) => getDocs(query(collection(db, "bookings"), where(field, "==", cleanId))))
+    );
+    const bookingDocs = new Map(copies.flatMap((s) => s.docs).map((d) => [d.id, d]));
+    const firstCopy = [...bookingDocs.values()][0];
+    const targetBooking =
+      (await getStoredBooking(cleanId)) ||
+      (firstCopy ? { ...mapFirestoreBooking(firstCopy.id, firstCopy.data()), id: cleanId } : undefined);
 
     // 2. If the audit record cannot be saved, the booking is not deleted
     const complaintId = await recordCancellation(
@@ -2166,21 +2163,15 @@ export async function deleteBookingAction(
       ]);
     }
 
-    // Remove the booking, any legacy copies and its dispatches together
-    const removeMatching = async (name: "bookings" | "dispatches", field: string, primaryId: string) => {
-      try {
-        const matches = await getDocs(query(collection(db, name), where(field, "==", cleanId)));
-        const ids = new Set([primaryId, ...matches.docs.map((d) => d.id)]);
-        await Promise.all([...ids].map((docId) => deleteDoc(doc(db, name, docId))));
-      } catch (e) {
-        console.warn(`Firestore delete ${name} warning:`, e);
-      }
-    };
-    await deleteBookingFromStore(cleanId);
-    await Promise.all([
-      removeMatching("bookings", "trackingId", cleanId),
-      removeMatching("dispatches", "bookingId", `dispatch-${cleanId}`),
-    ]);
+    // Remove the booking and every copy of it. If one cannot be removed, the deletion fails
+    await Promise.all([...new Set([cleanId, ...bookingDocs.keys()])].map((docId) => deleteDoc(doc(db, "bookings", docId))));
+    try {
+      const dispatches = await getDocs(query(collection(db, "dispatches"), where("bookingId", "==", cleanId)));
+      const ids = new Set([`dispatch-${cleanId}`, ...dispatches.docs.map((d) => d.id)]);
+      await Promise.all([...ids].map((docId) => deleteDoc(doc(db, "dispatches", docId))));
+    } catch (e) {
+      console.warn("Firestore delete dispatches warning:", e);
+    }
 
     await refreshTripsSafely(targetBooking?.assignedPlate);
 

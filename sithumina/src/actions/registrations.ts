@@ -3,16 +3,15 @@
 import { authorize } from "@/lib/auth/server";
 import { revalidatePath } from "next/cache";
 import {
-  addRegistrationInStore,
   updateRegistrationStatusInStore,
   StoredRegistration,
   StoredOutsideEmployee,
   StoredCommissionTransaction,
   StoredTopupSlip,
 } from "@/lib/server-store";
-import { ActionResult, VehicleRegistrationActionInput } from "./types";
+import { ActionResult } from "./types";
 import { db } from "@/lib/fs-server";
-import { collection, doc, setDoc, updateDoc, getDocs } from "@/lib/fs-server";
+import { collection, doc, updateDoc, getDocs } from "@/lib/fs-server";
 import {
   OwnerError,
   approveOwnerRegistration,
@@ -28,110 +27,6 @@ import {
   recordWalletTopup,
   setWalletEntryPayment,
 } from "@/lib/outside-owners";
-
-/**
- * Server Action for vehicle owners / fleet partners to register their outside lorry.
- */
-export async function registerVehicleAction(
-  input: VehicleRegistrationActionInput
-): Promise<ActionResult<{ id: string; registration: StoredRegistration }>> {
-  try {
-    const ownerName = input.ownerName?.trim();
-    const phone = input.phone?.trim();
-    const idNumber = input.idNumber?.trim();
-    const plateNumber = input.plateNumber?.trim().toUpperCase();
-    const vehicleType = input.vehicleType?.trim() || "14ft Lorry";
-    const baseCity = input.baseCity?.trim() || "Colombo";
-    const capacity = input.capacity?.trim() || "Standard Load";
-    const maxWeight = input.maxWeight?.trim() || "";
-    const dimensions = input.dimensions?.trim() || "";
-    const province = input.province?.trim() || "Western";
-    const images = Array.isArray(input.images) ? input.images : [];
-
-    if (!ownerName) {
-      return { success: false, error: "Owner name is required / අයිතිකරුගේ නම අවශ්‍ය වේ." };
-    }
-    if (!phone || phone.length < 8) {
-      return { success: false, error: "A valid phone number is required / වලංගු දුරකථන අංකයක් අවශ්‍ය වේ." };
-    }
-    if (!idNumber || idNumber.length < 5) {
-      return { success: false, error: "National ID Number is required / ජාතික හැඳුනුම්පත් අංකය (ID Number) අනිවාර්ය වේ." };
-    }
-    if (!plateNumber) {
-      return { success: false, error: "Vehicle plate number is required (e.g. WP LK-1234) / වාහන අංකය අවශ්‍ය වේ." };
-    }
-
-    const registration = await addRegistrationInStore({
-      ownerName,
-      phone,
-      idNumber,
-      vehicleNumber: plateNumber,
-      plateNumber,
-      vehicleType,
-      baseCity,
-      capacity,
-      maxWeight,
-      dimensions,
-      images,
-      // Nothing is paid to register; the wallet starts at Rs. 0 on approval
-      initialDepositAmount: 0,
-      province,
-    });
-
-    // Cloud Firestore sync (primary source of truth)
-    try {
-      const docRef = doc(db, "vehicle_registrations", registration.id);
-      await setDoc(
-        docRef,
-        {
-          id: registration.id,
-          ownerName,
-          phone,
-          idNumber,
-          plateNumber,
-          vehicleNumber: plateNumber,
-          vehicleType,
-          baseCity,
-          capacity,
-          maxWeight,
-          dimensions,
-          images,
-          initialDepositAmount: 0,
-          province,
-          status: "pending",
-          createdAt: registration.createdAt,
-          updatedAt: registration.createdAt,
-        },
-        { merge: true }
-      );
-    } catch (cloudErr) {
-      console.warn("Firestore registration sync notice:", cloudErr);
-    }
-
-    try {
-      revalidatePath("/register-vehicle");
-      revalidatePath("/manage");
-      revalidatePath("/admin");
-    } catch {
-      // Ignored
-    }
-
-    return {
-      success: true,
-      data: {
-        id: registration.id,
-        registration,
-      },
-      message: "Vehicle registration submitted successfully.",
-    };
-  } catch (err: unknown) {
-    console.error("registerVehicleAction error:", err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : "Failed to register vehicle.",
-    };
-  }
-}
 
 /**
  * Server Action to get all vehicle registrations directly from Firestore.
@@ -183,7 +78,6 @@ export async function updateRegistrationStatusAction(
     await updateDoc(doc(db, "vehicle_registrations", id), { status, updatedAt: Date.now() });
 
     try {
-      revalidatePath("/register-vehicle");
       revalidatePath("/manage");
     } catch {
       // Ignored
@@ -457,7 +351,7 @@ export async function registerOutsideEmployeeManuallyAction(
 
 function revalidateOwnerPages(): void {
   try {
-    for (const path of ["/", "/admin", "/login", "/manage", "/book-vehicle", "/find-empty-lorry", "/register-vehicle"]) {
+    for (const path of ["/", "/admin", "/login", "/manage", "/book-vehicle", "/find-empty-lorry"]) {
       revalidatePath(path);
     }
   } catch {

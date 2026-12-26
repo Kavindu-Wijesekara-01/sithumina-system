@@ -128,7 +128,9 @@ export function useStage1() {
  const [dashboardDateTo, setDashboardDateTo] = useState<string>("");
  const [expandedDashboardBookings, setExpandedDashboardBookings] = useState<Record<string, boolean>>({});
  // ---- Dedicated Ongoing, Pending Payment, Completed & Reports Sections States ----
- const [allBookingsTab, setAllBookingsTab] = useState<"ongoing" | "pending_payment" | "completed" | "reports">("ongoing");
+ const [allBookingsTab, setAllBookingsTab] = useState<"ongoing" | "pending_payment" | "completed" | "removed" | "reports">("ongoing");
+ const [completedFilter, setCompletedFilter] = useState<"all" | "paid" | "pending">("all");
+ const [removedSearch, setRemovedSearch] = useState("");
  const [ongoingSearch, setOngoingSearch] = useState<string>("");
  const [pendingPaymentSearch, setPendingPaymentSearch] = useState<string>("");
  const [completedSearch, setCompletedSearch] = useState<string>("");
@@ -845,7 +847,7 @@ export function useStage1() {
  }
  );
  const unsubComplaints = onSnapshot(
- query(collection(db, "complaints"), orderBy("deletedAt", "desc"), limit(300)),
+ query(collection(db, "complaints"), orderBy("deletedAt", "desc"), limit(1000)),
  (snap) => {
  const list: StoredComplaint[] = [];
  snap.forEach((d) => {
@@ -853,6 +855,8 @@ export function useStage1() {
  list.push({
  id: String(data.id || d.id),
  bookingId: String(data.bookingId || ""),
+ type: data.type === "cancelled" || data.type === "deleted" ? data.type : undefined,
+ restoredAt: Number(data.restoredAt) || undefined,
  customerName: String(data.customerName || ""),
  customerPhone: String(data.customerPhone || ""),
  customerIdNumber: data.customerIdNumber ? String(data.customerIdNumber) : undefined,
@@ -938,7 +942,9 @@ export function useStage1() {
  type BookingDocs = Parameters<Parameters<typeof subscribeBookingFeed>[0]>[0];
  const bookingDocsRef = useRef<BookingDocs | null>(null);
  const showBookingDocs = (docs: BookingDocs) => {
- const snap = docs;
+ // An old copy under another document ID is the same booking; the one under its own ID wins
+ const idOf = (d: BookingDocs[number]) => d.data().id || d.data().trackingId || d.id;
+ const snap = [...docs].sort((a, b) => Number(idOf(b) === b.id) - Number(idOf(a) === a.id));
  const items: StoredBooking[] = [];
  const seenIds = new Set<string>();
  snap.forEach((d) => {
@@ -1452,8 +1458,9 @@ export function useStage1() {
  if (res.success) {
  setBookings((prev) => prev.filter((b) => b.id !== booking.id));
  const newComplaint: StoredComplaint = {
- id: `complaint-${Date.now()}`,
+ id: res.data?.complaintId || `complaint-${Date.now()}`,
  bookingId: booking.id,
+ type: "deleted",
  customerName: booking.customerName || "Customer",
  customerPhone: booking.customerPhone || "",
  customerIdNumber: booking.customerIdNumber || undefined,
@@ -1469,7 +1476,7 @@ export function useStage1() {
  deletedBy: "Admin",
  };
  setComplaints((prev) => [newComplaint, ...prev.filter((c) => c.id !== newComplaint.id)]);
- showToast(`Booking #${booking.id} deleted. Reason recorded in Complaints.`);
+ showToast(`Booking #${booking.id} deleted.`);
  setDeleteBookingModal(null);
  } else {
  setDeleteBookingModal((p) => (p ? { ...p, error: res.error || "Failed to delete booking." } : null));
@@ -1495,6 +1502,10 @@ export function useStage1() {
     completedDateTo,
     completedPaymentMethodFilter,
     completedSearch,
+    completedFilter,
+    removedSearch,
+    setCompletedFilter,
+    setRemovedSearch,
     customerProfileTarget,
     setCustomerProfileTarget,
     stopTripBooking,

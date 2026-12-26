@@ -1,8 +1,8 @@
 "use client";
 
 /** Completed and pending bookings of one rider, lorry or owner, in two tabs. */
-import { Fragment, useState } from "react";
-import TripDetails from "@/components/TripDetails";
+import { useState } from "react";
+import BookingLink from "@/components/admin/BookingLink";
 import { TripDirectionBadge } from "@/components/TripDirection";
 import { SharedLoadBadge } from "@/components/SharedLoadBadge";
 import { primaryBookingOf } from "@/lib/shared-load";
@@ -26,7 +26,6 @@ export default function BookingHistory({
  commission?: Map<string, number>;
 }) {
  const [tab, setTab] = useState<"completed" | "open">("completed");
- const [expanded, setExpanded] = useState("");
  const [shown, setShown] = useState(PAGE);
  const rows = tab === "completed" ? completed : open;
  const headings = [
@@ -62,7 +61,6 @@ export default function BookingHistory({
  aria-selected={tab === id}
  onClick={() => {
  setTab(id);
- setExpanded("");
  setShown(PAGE);
  }}
  className={`rounded-lg border px-3 py-1.5 text-sm cursor-pointer ${
@@ -95,19 +93,10 @@ export default function BookingHistory({
  const distance = tripDistance(b);
  const due = tab === "completed" && !commission ? outstandingAmount(b) : 0;
  const charged = commission?.get(b.id) || 0;
- const isOpen = expanded === b.id;
  return (
- <Fragment key={b.id}>
- <tr data-booking={b.id} className="align-top">
+ <tr key={b.id} data-booking={b.id} className="align-top">
  <td className="px-3 py-2 whitespace-nowrap">
- <button
- type="button"
- aria-expanded={isOpen}
- onClick={() => setExpanded(isOpen ? "" : b.id)}
- className="font-mono font-semibold text-gray-900 underline decoration-gray-300 underline-offset-2 cursor-pointer"
- >
- {b.id}
- </button>
+ <BookingLink id={b.id} className="font-semibold text-gray-900" />
  {b.tripRole === "return" && !primaryBookingOf(b) && <span className="block text-xs text-sky-700">Return load</span>}
  </td>
  <td className="px-3 py-2 whitespace-nowrap tabular-nums">{dayLabel(b)}</td>
@@ -141,14 +130,6 @@ export default function BookingHistory({
  )}
  <td className="px-3 py-2 whitespace-nowrap">{bookingStatusLabel(b)}</td>
  </tr>
- {isOpen && (
- <tr>
- <td colSpan={headings.length} className="px-3 pb-3">
- <TripDetails booking={b} />
- </td>
- </tr>
- )}
- </Fragment>
  );
  })}
  </tbody>

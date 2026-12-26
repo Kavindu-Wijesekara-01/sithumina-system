@@ -36,6 +36,8 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  ? "All Bookings · Ongoing"
  : allBookingsTab === "reports"
  ? "All Bookings · Reports"
+ : allBookingsTab === "removed"
+ ? "All Bookings · Deleted"
  : "All Bookings · Completed"
  )}
  {activeNav === "online_bookings" && "Online Bookings"}

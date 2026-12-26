@@ -12,7 +12,6 @@ const GROUPS = [
     links: [
       { href: "/book-vehicle", en: "Book a lorry", si: "ලොරියක් වෙන්කරන්න" },
       { href: "/login", en: "My bookings", si: "මගේ වෙන්කිරීම්" },
-      { href: "/register-vehicle", en: "Register a lorry", si: "ලොරියක් ලියාපදිංචිය" },
     ],
   },
   {

@@ -2,12 +2,13 @@
 
 import { tripDirectionLabel } from "@/lib/trip-direction";
 import { normalizeVehicleKey } from "@/lib/trip-state";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import { baseFare, rideUsage } from "@/lib/stop-ride";
 import { outstandingAmount, paymentEntries, summarise, todayYmd, tripFinishedAt } from "@/lib/ledger";
-import { searchBookings } from "@/lib/booking-search";
+import { searchBookings, searchItems } from "@/lib/booking-search";
+import { removedBookings as listRemoved } from "@/lib/removed-bookings";
 import { startRideAction } from "@/actions";
 import type { Stage2 } from "./useBookingActions";
 import { CustomerMetric, getBookingLifecycle } from "../shared";
@@ -16,6 +17,23 @@ import { helpersLabel } from "@/lib/helpers-needed";
 /** Dashboard state and actions, part 3 of 3. */
 export function useStage3(previous: Stage2) {
  const {
+ activeNav,
+ allBookingsTab,
+ removedSearch,
+ setActiveNav,
+ setAllBookingsTab,
+ setCompletedDateFrom,
+ setCompletedDateTo,
+ setCompletedFilter,
+ setCompletedPaymentMethodFilter,
+ setCompletedSearch,
+ setCustomerProfileTarget,
+ setDashboardDateFrom,
+ setDashboardDateTo,
+ setDashboardFilterMode,
+ setExpandedDashboardBookings,
+ setOngoingSearch,
+ setRemovedSearch,
  bookings,
  clockTick,
  complaintSearch,
@@ -151,6 +169,61 @@ export function useStage3(previous: Stage2) {
  () => filterCompleted(completedBookings),
  [filterCompleted, completedBookings]
  );
+ // Cancelled and deleted bookings, with the reason
+ const removedBookings = useMemo(() => listRemoved(bookings, complaints), [bookings, complaints]);
+ const filteredRemovedBookings = useMemo(
+ () =>
+ searchItems(removedBookings, removedSearch, (r) => ({
+ text: [r.id, r.customerName, r.customerPhone, r.pickup, r.delivery, r.kind, r.reason].map((v) => String(v || "").toLowerCase()).filter(Boolean),
+ days: [r.date, r.at ? todayYmd(r.at) : ""].filter(Boolean),
+ km: [],
+ money: r.amount ? [r.amount] : [],
+ payment: "unpaid" as const,
+ })),
+ [removedBookings, removedSearch]
+ );
+ // ---- A booking number goes to the list that holds the booking, with its details open ----
+ const bookingTargetRef = useRef("");
+ const openBooking = (id: string) => {
+ const b = bookings.find((x) => x.id === id);
+ setCustomerProfileTarget(null);
+ setExpandedDashboardBookings((prev) => ({ ...prev, [id]: true }));
+ bookingTargetRef.current = id;
+ if (removedBookings.some((r) => r.id === id)) {
+ setRemovedSearch(id);
+ setAllBookingsTab("removed");
+ setActiveNav("all_bookings");
+ return;
+ }
+ if (b && upcomingBookings.includes(b)) {
+ setDashboardDateFrom("");
+ setDashboardDateTo("");
+ setDashboardFilterMode("upcoming");
+ setActiveNav("overview");
+ return;
+ }
+ if (b && ongoingBookings.includes(b)) {
+ setOngoingSearch(id);
+ setAllBookingsTab("ongoing");
+ setActiveNav("all_bookings");
+ return;
+ }
+ // Completed. An older one is not loaded yet; the search loads it
+ setCompletedFilter("all");
+ setCompletedPaymentMethodFilter("all");
+ setCompletedDateFrom("");
+ setCompletedDateTo("");
+ setCompletedSearch(id);
+ setAllBookingsTab("completed");
+ setActiveNav("all_bookings");
+ };
+ useEffect(() => {
+ const id = bookingTargetRef.current;
+ const card = id && document.querySelector(`[data-booking-card="${CSS.escape(id)}"]`);
+ if (!card) return;
+ bookingTargetRef.current = "";
+ card.scrollIntoView({ block: "start" });
+ }, [activeNav, allBookingsTab, bookings, removedSearch, completedSearch, ongoingSearch, dashboardFilterMode, previous.expandedDashboardBookings]);
  const startRide = async (b: StoredBooking) => {
  setActionLoading(b.id);
  try {
@@ -590,18 +663,25 @@ export function useStage3(previous: Stage2) {
  });
  }
  });
- // 3. Compute detailed financial and progress metrics
+ // 3. Compute detailed financial and progress metrics. Cancelled bookings are not counted
+ const removedByPhone = new Map<string, typeof removedBookings>();
+ removedBookings.forEach((r) => {
+ const key = normalizePhoneNumber(r.customerPhone) || r.customerPhone.trim();
+ if (key) removedByPhone.set(key, [...(removedByPhone.get(key) || []), r]);
+ });
  const list: CustomerMetric[] = [];
  custMap.forEach((c, key) => {
+ const removedList = removedByPhone.get(key) || [];
+ c.bookings = c.bookings.filter((b) => b.status !== "cancelled");
  const totalBookings = c.bookings.length;
  let completedBookings = 0;
  let activeBookings = 0;
  let pendingBookings = 0;
- let cancelledBookings = 0;
+ const cancelledBookings = removedList.length;
  let totalRevenue = 0;
  const routeCounts = new Map<string, number>();
  c.bookings.forEach((b) => {
- if (b.status === "delivered") {
+ if (b.status === "delivered" || b.status === "completed") {
  completedBookings++;
  } else if (
  ["accepted", "assigned", "goods_collected", "in_transit", "booked"].includes(b.status)
@@ -611,8 +691,6 @@ export function useStage3(previous: Stage2) {
  ["pending", "awaiting_payment", "payment_submitted"].includes(b.status)
  ) {
  pendingBookings++;
- } else if (b.status === "cancelled") {
- cancelledBookings++;
  }
  const amt = Number(b.quotedAmount) || 0;
  const isRevenueContributing =
@@ -620,6 +698,7 @@ export function useStage3(previous: Stage2) {
  b.paymentSlipStatus !== "cash_pending" &&
  !(b.paymentMethod === "cash_manual" && (!b.paymentApprovedAt || b.paymentApprovedAt <= 0)) &&
  (b.status === "delivered" ||
+ b.status === "completed" ||
  b.paymentSlipStatus === "approved" ||
  b.paymentSlipStatus === "manual_approved" ||
  ["accepted", "assigned", "goods_collected", "in_transit", "booked"].includes(b.status));
@@ -671,10 +750,11 @@ export function useStage3(previous: Stage2) {
  status: statusTier,
  frequentRoutes,
  bookingsList: sortedBookings,
+ removedList,
  });
  });
  return list.sort((a, b) => b.lastActiveAt - a.lastActiveAt);
- }, [registeredUsers, bookings]);
+ }, [registeredUsers, bookings, removedBookings]);
  // Filtered & sorted customers for the Customer List
  const filteredCustomers = useMemo(() => {
  return customersWithMetrics
@@ -770,6 +850,10 @@ export function useStage3(previous: Stage2) {
  cls: "bg-gray-100 text-gray-700 border-gray-300",
  label: "Delivered",
  },
+ completed: {
+ cls: "bg-gray-100 text-gray-700 border-gray-300",
+ label: "Completed",
+ },
  cancelled: {
  cls: "bg-red-50 text-red-800 border-red-300",
  label: "Cancelled",
@@ -809,6 +893,9 @@ export function useStage3(previous: Stage2) {
     filteredTopupSlips,
     lowBalanceOutsideCount,
     ongoingBookings,
+    openBooking,
+    removedBookings,
+    filteredRemovedBookings,
     startRide,
     pendingPaymentBookings,
     pendingRegistrationsCount,

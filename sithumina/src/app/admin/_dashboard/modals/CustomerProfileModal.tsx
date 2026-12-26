@@ -4,10 +4,12 @@ import { useMemo, useState } from "react";
 import { phonesMatch } from "@/lib/phone-utils";
 import { outstandingAmount, paymentEntries, todayYmd } from "@/lib/ledger";
 import PieChart from "@/components/admin/PieChart";
+import BookingLink from "@/components/admin/BookingLink";
+import RemovedBookingsTable from "../bookings/RemovedBookingsTable";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function CustomerProfileModal({ admin }: { admin: Admin }) {
- const { bookings, customerProfileTarget, setCustomerProfileTarget } = admin;
+ const { bookings, customerProfileTarget, removedBookings, setCustomerProfileTarget } = admin;
  const [filterMode, setFilterMode] = useState<"year" | "range">("year");
  const currentYear = todayYmd().slice(0, 4);
  const [selectedYear, setSelectedYear] = useState<string>(currentYear);
@@ -24,6 +26,8 @@ export default function CustomerProfileModal({ admin }: { admin: Admin }) {
  )
  .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
  }, [bookings, customerProfileTarget]);
+
+ const removed = removedBookings.filter((r) => customerProfileTarget && phonesMatch(r.customerPhone, customerProfileTarget.phone));
 
  const availableYears = useMemo(() => {
  const years = new Set<string>([currentYear]);
@@ -90,7 +94,7 @@ export default function CustomerProfileModal({ admin }: { admin: Admin }) {
  onClick={() => setCustomerProfileTarget(null)}
  >
  <div
- className="w-full max-w-2xl bg-white rounded-lg border border-gray-300 shadow-xl overflow-hidden flex flex-col my-auto max-h-[90vh]"
+ className="w-full max-w-4xl bg-white rounded-lg border border-gray-300 shadow-xl overflow-hidden flex flex-col my-auto max-h-[90vh]"
  onClick={(e) => e.stopPropagation()}
  >
  <div className="px-5 py-3.5 bg-gray-900 text-white flex items-center justify-between shrink-0">
@@ -226,7 +230,7 @@ export default function CustomerProfileModal({ admin }: { admin: Admin }) {
  </div>
  </div>
 
- <div className="border border-gray-200 rounded-lg overflow-hidden">
+ <div className="shrink-0 border border-gray-200 rounded-lg overflow-hidden">
  <div className="px-3.5 py-2 bg-gray-100 border-b border-gray-200 text-xs font-bold text-gray-800">
  Orders ({filteredBookings.length})
  </div>
@@ -249,7 +253,7 @@ export default function CustomerProfileModal({ admin }: { admin: Admin }) {
  const due = outstandingAmount(b);
  return (
  <tr key={b.id}>
- <td className="px-3 py-2 font-mono font-bold text-gray-900">{b.id}</td>
+ <td className="px-3 py-2 font-bold text-gray-900"><BookingLink id={b.id} /></td>
  <td className="px-3 py-2 font-mono text-gray-700">{b.date || "—"}</td>
  <td className="px-3 py-2 text-gray-800">
  {b.pickupCity} → {b.deliveryCity}
@@ -268,6 +272,12 @@ export default function CustomerProfileModal({ admin }: { admin: Admin }) {
               </div>
             )}
           </div>
+{removed.length > 0 && (
+ <div className="flex shrink-0 flex-col gap-2">
+ <h3 className="text-xs font-bold text-gray-800">Deleted Bookings ({removed.length})</h3>
+ <RemovedBookingsTable rows={removed} customer={false} />
+ </div>
+ )}
         </div>
       </div>
     </div>

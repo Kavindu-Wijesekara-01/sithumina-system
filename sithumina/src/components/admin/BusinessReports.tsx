@@ -2,6 +2,7 @@
 
 /** The simple tables of Finance, Customers and Fuel. */
 import { useEffect, useMemo, useState } from "react";
+import BookingLink from "@/components/admin/BookingLink";
 import { getIncomeTargetsAction, saveIncomeTargetAction } from "@/actions/targets";
 import { Stat, type PeriodValue } from "./ui";
 import ReportTable, { count, LinkButton, rs, sumOf, type Column } from "./ReportTable";
@@ -65,7 +66,7 @@ export function OutstandingReport({ source, open }: Props) {
               <tr key={h.id} className="border-t border-gray-200">
                 <td className="py-1.5 pr-3 whitespace-nowrap">{h.day || "-"}</td>
                 <td className="py-1.5 pr-3 tabular-nums">{h.days}</td>
-                <td className="py-1.5 pr-3 font-mono">{h.id}</td>
+                <td className="py-1.5 pr-3"><BookingLink id={h.id} /></td>
                 <td className="py-1.5 pr-3">{h.pickup} → {h.delivery}</td>
                 <td className="py-1.5 pr-3"><EntityLink kind="lorry" party={partiesOf(h).lorry} open={open} /></td>
                 <td className="py-1.5 pr-3 tabular-nums">{rs(h.fare)}</td>

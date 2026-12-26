@@ -2,7 +2,6 @@ import { authorize, deniedResponse, driverOwnsBooking, driverOwnsVehicle, getSes
 import { NextResponse } from "next/server";
 import {
   getAllStoredRegistrations,
-  addRegistrationInStore,
   updateRegistrationStatusInStore,
 } from "@/lib/server-store";
 import { db } from "@/lib/fs-server";
@@ -22,59 +21,6 @@ export async function GET() {
     return NextResponse.json({ success: true, registrations });
   } catch {
     return NextResponse.json({ success: true, registrations: [] });
-  }
-}
-
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { ownerName, phone, vehicleNumber, vehicleType, capacity, province } = body;
-
-    if (!ownerName || !phone || !vehicleNumber) {
-      return NextResponse.json(
-        { success: false, error: "Owner name, phone, and vehicle number are required." },
-        { status: 400 }
-      );
-    }
-
-    const registration = await addRegistrationInStore({
-      ownerName,
-      phone,
-      vehicleNumber,
-      vehicleType: vehicleType || "Lorry",
-      capacity: capacity || "Standard",
-      province: province || "Western Province",
-    });
-
-    // Sync to Firestore
-    try {
-      const docRef = doc(db, "vehicle_registrations", registration.id);
-      await setDoc(
-        docRef,
-        {
-          id: registration.id,
-          ownerName,
-          phone,
-          plateNumber: vehicleNumber,
-          vehicleNumber,
-          vehicleType: vehicleType || "Lorry",
-          capacity: capacity || "Standard",
-          province: province || "Western Province",
-          status: "pending",
-          createdAt: registration.createdAt,
-          updatedAt: registration.createdAt,
-        },
-        { merge: true }
-      );
-    } catch (e) {
-      console.warn("Firestore sync notice for registration POST:", e);
-    }
-
-    return NextResponse.json({ success: true, registration });
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Failed to submit vehicle registration";
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }
 

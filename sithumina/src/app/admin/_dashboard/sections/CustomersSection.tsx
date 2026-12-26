@@ -1,7 +1,9 @@
 "use client";
 
 import { drivenKm } from "@/lib/ledger";
+import BookingLink from "@/components/admin/BookingLink";
 import { TripDirectionBadge } from "@/components/TripDirection";
+import RemovedBookingsTable from "../bookings/RemovedBookingsTable";
 import type { Admin } from "../state/useAdminDashboard";
 
 export default function CustomersSection({ admin }: { admin: Admin }) {
@@ -180,13 +182,13 @@ export default function CustomersSection({ admin }: { admin: Admin }) {
  </a>
  </>
  )}
- {c.totalBookings > 0 && (
+ {c.totalBookings + c.removedList.length > 0 && (
  <button
  type="button"
  onClick={() => toggleCustomerExpanded(c.id)}
  className="px-2.5 py-1.5 rounded-lg border border-[#E5E7EB] hover:bg-[#F9FAFB] text-[#111827] text-xs font-semibold cursor-pointer"
  >
- {isExpanded ? "Hide Bookings ▲" : `Bookings (${c.totalBookings}) ▼`}
+ {isExpanded ? "Hide Bookings ▲" : `Bookings (${c.totalBookings + c.removedList.length}) ▼`}
  </button>
  )}
  <button
@@ -209,7 +211,7 @@ export default function CustomersSection({ admin }: { admin: Admin }) {
  </button>
  </div>
  </div>
- {isExpanded && c.bookingsList.length > 0 && (
+ {isExpanded && c.bookingsList.length + c.removedList.length > 0 && (
  <div className="px-4 py-3 bg-[#F9FAFB] border-t border-[#E5E7EB] flex flex-col gap-2">
  {c.bookingsList.map((b) => (
  <div
@@ -217,7 +219,7 @@ export default function CustomersSection({ admin }: { admin: Admin }) {
  className="px-3 py-2 rounded-lg bg-white border border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-xs"
  >
  <div className="flex flex-wrap items-center gap-2">
- <span className="font-mono font-bold text-[#111827]">#{b.id}</span>
+ <BookingLink id={b.id} className="font-bold text-[#111827]" />
  <span className="text-[#111827]">
  {b.pickupCity} → {b.deliveryCity}
  </span>
@@ -234,6 +236,12 @@ export default function CustomersSection({ admin }: { admin: Admin }) {
                                 <StatusBadge status={b.status} />
                               </div>
                             ))}
+{c.removedList.length > 0 && (
+ <>
+ <h3 className="text-xs font-bold text-[#111827]">Deleted Bookings ({c.removedList.length})</h3>
+ <RemovedBookingsTable rows={c.removedList} customer={false} />
+ </>
+ )}
                           </div>
                         )}
                       </div>

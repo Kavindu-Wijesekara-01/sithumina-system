@@ -1,6 +1,7 @@
 "use client";
 
 import type { Admin } from "../state/useAdminDashboard";
+import BookingLink from "@/components/admin/BookingLink";
 import DataReset from "@/components/admin/DataReset";
 
 export default function SettingsSection({ admin }: { admin: Admin }) {
@@ -235,7 +236,7 @@ export default function SettingsSection({ admin }: { admin: Admin }) {
  </span>
  </div>
  <div className="text-xs text-[#4B5563] flex flex-wrap items-center gap-3">
- <span>Booking: <b className="font-mono text-[#111827]">{slip.bookingId}</b></span>
+ <span>Booking: <BookingLink id={slip.bookingId} className="font-bold text-[#111827]" /></span>
  <span>Customer: <b>{slip.customerName}</b> ({slip.customerPhone})</span>
  <span>Amount: <b className="font-mono text-[#111827]">Rs. {(slip.amount || 0).toLocaleString()}</b></span>
  {slip.bankAccountUsed && <span>Bank: <b>{slip.bankAccountUsed}</b></span>}

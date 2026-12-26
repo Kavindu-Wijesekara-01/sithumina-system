@@ -7,7 +7,7 @@
  *
  * Not a "use server" module: callers apply their own role checks.
  */
-import { db, collection, deleteDoc, doc, getDocs, query, setDoc, where } from "@/lib/fs-server";
+import { db, collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from "@/lib/fs-server";
 import { normalizePhoneNumber } from "@/lib/phone-utils";
 import type { StoredBooking, StoredComplaint } from "@/lib/server-store";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
@@ -73,7 +73,9 @@ export async function recordCancellation(
 
 /** A restored booking no longer carries its cancellation. */
 export async function clearCancellation(bookingId: string): Promise<void> {
+  const records = await getDocs(query(collection(db, "complaints"), where("bookingId", "==", bookingId)));
   await Promise.all([
+    ...records.docs.map((d) => updateDoc(doc(db, "complaints", d.id), { restoredAt: Date.now() })),
     deleteDoc(doc(db, NOTICES, bookingId)),
     setDoc(doc(db, "bookings", bookingId), { cancelReason: "", cancelledAt: 0 }, { merge: true }),
   ]);
