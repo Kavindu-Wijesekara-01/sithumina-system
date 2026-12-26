@@ -17,9 +17,12 @@ export default function FleetSection({ admin }: { admin: Admin }) {
  lorrySearch,
  outsideEmployees,
  setActiveNav,
- setIndividualSearch,
  setLorrySearch,
- setStatusFilter,
+ setAllBookingsTab,
+ setCompletedDateFrom,
+ setCompletedDateTo,
+ setCompletedPaymentMethodFilter,
+ setCompletedSearch,
  } = admin;
 
  return (
@@ -114,9 +117,13 @@ export default function FleetSection({ admin }: { admin: Admin }) {
  <div className="flex items-center justify-between pt-3 border-t border-[#E5E7EB]">
  <button
  onClick={() => {
- setStatusFilter("all");
- setIndividualSearch(v.plate);
- setActiveNav("individual_bookings");
+ setCompletedDateFrom("");
+ setCompletedDateTo("");
+ setCompletedPaymentMethodFilter("all");
+ setCompletedSearch(v.plate);
+ setAllBookingsTab("completed");
+ setActiveNav("all_bookings");
+ window.scrollTo({ top: 0 });
  }}
  className="text-xs font-semibold text-[#1E9E5A] hover:underline cursor-pointer"
  >

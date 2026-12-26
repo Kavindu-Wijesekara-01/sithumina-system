@@ -15,14 +15,10 @@ import CustomersSection from "../sections/CustomersSection";
 import FuelSection from "../sections/FuelSection";
 import FleetSection from "../sections/FleetSection";
 import VehicleMaintenanceSection from "../sections/VehicleMaintenanceSection";
-import IndividualBookingsSection from "../sections/IndividualBookingsSection";
 import OnlineBookingsSection from "../sections/OnlineBookingsSection";
-import ExternalOwnersSection from "../sections/ExternalOwnersSection";
 import OverviewSection from "../sections/OverviewSection";
 import RidersSection from "../sections/RidersSection";
 import SettingsSection from "../sections/SettingsSection";
-import TopupSlipsSection from "../sections/TopupSlipsSection";
-import RegistrationsSection from "../sections/RegistrationsSection";
 
 /** The sections with reports beside their usual page, which comes first. */
 const TABS: Record<string, string[]> = {
@@ -41,14 +37,12 @@ export default function ContentView({ admin }: { admin: Admin }) {
  bookings,
  companyVehicles,
  drivers,
- individualBookings,
  loadingBookings,
- openAssignModal,
  outsideEmployees,
- pendingOnlineCount,
  setActiveNav,
- setStatusFilter,
- slipReviewCount,
+ setDashboardDateFrom,
+ setDashboardDateTo,
+ setDashboardFilterMode,
  totalPendingCount,
  } = admin;
 
@@ -85,40 +79,18 @@ export default function ContentView({ admin }: { admin: Admin }) {
  <h3 className="text-sm font-bold text-gray-900">
  Action Required ({totalPendingCount} Pending)
  </h3>
- <div className="flex flex-wrap items-center gap-2">
- {slipReviewCount > 0 && (
  <button
+ type="button"
  onClick={() => {
- setActiveNav("individual_bookings");
- setStatusFilter("payment_submitted");
+ setDashboardDateFrom("");
+ setDashboardDateTo("");
+ setDashboardFilterMode("upcoming");
+ setActiveNav("overview");
  }}
- className="px-3.5 py-2 rounded-md bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800 cursor-pointer"
+ className="cursor-pointer rounded-md bg-gray-900 px-3.5 py-2 text-sm font-semibold text-white"
  >
- Review Payment Slips ({slipReviewCount})
+ View
  </button>
- )}
- {individualBookings.filter((b) => b.status === "pending").length > 0 && (
- <button
- onClick={() => {
- setActiveNav("individual_bookings");
- setStatusFilter("pending");
- }}
- className="px-3.5 py-2 rounded-md border border-gray-300 bg-white text-gray-900 text-sm font-semibold hover:bg-gray-50 cursor-pointer"
- >
- Pending Quotes ({individualBookings.filter((b) => b.status === "pending").length})
- </button>
- )}
- {pendingOnlineCount > 0 && (
- <button
- onClick={() => {
- setActiveNav("all_bookings");
- }}
- className="px-3.5 py-2 rounded-md border border-gray-300 bg-white text-gray-900 text-sm font-semibold hover:bg-gray-50 cursor-pointer"
- >
- Pending Online Bookings ({pendingOnlineCount})
- </button>
- )}
- </div>
  </div>
  )}
  {/* ========================================================= */}
@@ -166,10 +138,6 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  <TripBookingsSection admin={admin} />
  {/* ========================================================= */}
- {/* TAB 2: INDIVIDUAL VEHICLE BOOKINGS */}
- {/* ========================================================= */}
- <IndividualBookingsSection admin={admin} />
- {/* ========================================================= */}
  {/* TAB 3: ONLINE / LIVE LORRY BOOKINGS */}
  {/* ========================================================= */}
  <OnlineBookingsSection admin={admin} />
@@ -202,18 +170,6 @@ export default function ContentView({ admin }: { admin: Admin }) {
           {/* TAB 6: SYSTEM & PAYMENT SETTINGS (Bank Accounts & Slips)  */}
           {/* ========================================================= */}
           <SettingsSection admin={admin} />
-          {/* ========================================================= */}
-          {/* TAB 7: VEHICLE & PARTNER REGISTRATIONS                    */}
-          {/* ========================================================= */}
-          <RegistrationsSection admin={admin} />
-          {/* ========================================================= */}
-          {/* TAB: OUTSIDE EMPLOYEES & FLEET PARTNERS                   */}
-          {/* ========================================================= */}
-          <ExternalOwnersSection admin={admin} />
-          {/* ========================================================= */}
-          {/* TAB: TOP-UP BANK SLIPS                                     */}
-          {/* ========================================================= */}
-          <TopupSlipsSection admin={admin} />
           {/* ========================================================= */}
           {/* TAB 8: CONTACT INQUIRIES &amp; SUPPORT                        */}
           {/* ========================================================= */}

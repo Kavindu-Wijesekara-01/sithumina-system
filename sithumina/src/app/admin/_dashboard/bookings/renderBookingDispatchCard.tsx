@@ -7,15 +7,15 @@ import React from "react";
 import { StoredBooking } from "@/lib/server-store";
 import { normalizePlate } from "@/lib/phone-utils";
 import { addDaysToYYYYMMDD, cleanRiderName, findBookingScheduleConflict, formatJourneyScheduleSummary, formatTimeDurationLabel, formatTime12h, getDatesBetween, hasAssignedRider, validateScheduleTimeAndDates } from "@/lib/booking-schedule";
+import BookingRow, { RowButton } from "./BookingRow";
 import CompletedRideSummary from "./CompletedRideSummary";
-import { todayYmd } from "@/lib/ledger";
+import { isExternalBooking, todayYmd } from "@/lib/ledger";
 import type { Stage3 } from "../state/useDashboardData";
 import { formatBookingDateTime, getBookingLifecycle, getRouteDistanceKm, isAwaitingStart } from "../shared";
 import { helpersLabel, helpersOf } from "@/lib/helpers-needed";
 
 export function createRenderBookingDispatchCard(admin: Stage3) {
  const {
- StatusBadge,
  actionLoading,
  bankAccounts,
  bookings,
@@ -91,187 +91,67 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  const slipTiming = formatBookingDateTime(b.paymentSlipUploadedAt);
  const approvedTiming = formatBookingDateTime(b.paymentApprovedAt);
  const distanceDisplay = getRouteDistanceKm(b.pickupCity, b.deliveryCity, b.distanceKm ? b.distanceKm + (b.extraKm || 0) : undefined);
+ const owner = getOutsideDriverForPlate(b.assignedPlate);
+ const riderName =
+ cleanRiderName(b.assignedDriverName) ||
+ owner?.driverName ||
+ (b.assignedPlate ? fleetVehicles.find((v) => normalizePlate(v.plate) === normalizePlate(b.assignedPlate))?.driverName : "") ||
+ "";
+ const due = b.pendingAmount || b.quotedAmount || 0;
+ const paymentLabel = isExternalBooking(b)
+ ? "Owner Collected"
+ : b.status === "payment_submitted"
+ ? "Slip to Review"
+ : isPendingPayment
+ ? due > 0 ? `Pending Rs. ${due.toLocaleString()}` : "Pending"
+ : "Paid";
+ const canRide = !lifecycle.isCompleted && !b.rideEndedAt && b.status !== "cancelled" && (cardContext === "dashboard" || cardContext === "ongoing");
  return (
  <div
  key={b.id}
  className="rounded-lg bg-white border border-gray-300 overflow-hidden"
  >
- {/* Header Bar */}
- <div
- onClick={() => toggleDashboardBookingCard(b.id, isExpanded)}
- className="w-full text-left bg-gray-900 text-white px-3.5 py-2.5 sm:px-4 hover:bg-gray-800 cursor-pointer flex flex-wrap items-center justify-between gap-2.5"
- >
- <div className="flex items-center gap-2">
- <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-white/10 text-white">
- {b.id}
- </span>
- <span className="text-sm font-bold text-white">
- {b.customerName}
- </span>
- {b.customerPhone && (
- <span className="text-xs font-mono text-gray-400">
- ({b.customerPhone})
- </span>
- )}
- </div>
- <div className="flex items-center gap-2 shrink-0">
- {b.quotedAmount !== undefined && (
- <span className="text-xs sm:text-sm font-mono font-bold text-amber-400">
- Rs. {b.quotedAmount.toLocaleString()}
- </span>
- )}
- {cardContext === "completed" ? (
+ <BookingRow
+ id={b.id}
+ customer={b.customerName || "-"}
+ phone={b.customerPhone || "-"}
+ from={b.pickupCity || "-"}
+ to={b.deliveryCity || "-"}
+ amount={b.quotedAmount ? `Rs. ${b.quotedAmount.toLocaleString()}` : "No price"}
+ rider={riderName || "No rider"}
+ payment={paymentLabel}
+ open={isExpanded}
+ onToggle={() => toggleDashboardBookingCard(b.id, isExpanded)}
+ actions={
  <>
- <span className="text-xs font-bold text-emerald-950 bg-emerald-400 px-2 py-0.5 rounded">
- ✓ Paid
- </span>
- <span className="text-xs font-bold text-white bg-blue-600 px-2 py-0.5 rounded">
- 7. Delivered / Completed
- </span>
- </>
- ) : cardContext === "pending_payment" ? (
- <>
- <span className="text-xs font-bold text-amber-900 bg-amber-400 px-2 py-0.5 rounded">
- Pending Rs. {(b.pendingAmount || b.quotedAmount || 0).toLocaleString()}
- </span>
- <span className="text-xs font-bold text-white bg-amber-600 px-2 py-0.5 rounded">
- Awaiting Payment
- </span>
- </>
- ) : (
- <>
- {typeof b.pendingAmount === "number" && b.pendingAmount > 0 && typeof b.advanceAmount === "number" && b.advanceAmount > 0 ? (
- <>
- <span className="text-xs font-bold text-emerald-950 bg-emerald-400 px-2 py-0.5 rounded">
- Paid Rs. {b.advanceAmount.toLocaleString()}
- </span>
- <span className="text-xs font-bold text-amber-900 bg-amber-400 px-2 py-0.5 rounded">
- Pending Rs. {b.pendingAmount.toLocaleString()}
- </span>
- </>
- ) : typeof b.pendingAmount === "number" && b.pendingAmount > 0 ? (
- <span className="text-xs font-bold text-amber-900 bg-amber-400 px-2 py-0.5 rounded">
- Pending Rs. {b.pendingAmount.toLocaleString()}
- </span>
- ) : isPendingPayment ? (
- <span className="text-xs font-bold text-amber-900 bg-amber-400 px-2 py-0.5 rounded">
- Pending
- </span>
- ) : (
- <span className="text-xs font-bold text-emerald-950 bg-emerald-400 px-2 py-0.5 rounded">
- ✓ Paid
- </span>
- )}
- <StatusBadge status={b.status} />
- {lifecycle.isOngoing ? (
- <span className="text-xs font-bold text-white bg-emerald-600 px-2 py-0.5 rounded flex items-center gap-1">
- <span className="w-1.5 h-1.5 rounded-full bg-white" />
- Ongoing
- </span>
- ) : lifecycle.isCompleted ? (
- <span className="text-xs font-bold text-white bg-blue-600 px-2 py-0.5 rounded">
- ✓ Completed
- </span>
- ) : lifecycle.isUpcoming && lifecycle.startPlus15 !== null ? (
- <span className="text-xs font-bold text-gray-300 bg-gray-800 px-2 py-0.5 rounded border border-gray-700">
- Upcoming
- </span>
- ) : null}
- </>
- )}
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- openEditBookingModal(b);
- }}
- className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-white/20 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
- title="Edit Booking"
- >
- <span>Edit</span>
- </button>
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- toggleDashboardBookingCard(b.id, isExpanded);
- }}
- className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-white/20 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 cursor-pointer"
- >
- {isExpanded ? "Hide ▴" : "Details ▾"}
- </button>
- </div>
- </div>
- {/* Upcoming rides are started here; a started ride is stopped only from Ongoing Bookings */}
- {!lifecycle.isCompleted && cardContext !== "completed" && cardContext !== "pending_payment" && b.status !== "cancelled" && b.status !== "delivered" && b.status !== "completed" && !b.rideEndedAt && (
- <div className="bg-gray-50 px-3.5 py-2 sm:px-4 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-900 font-medium">
- <div className="flex flex-wrap items-center gap-2">
- <span className="font-mono font-semibold">{b.date || "—"}</span>
- {b.startTime && (
- <span className="font-mono text-gray-600">{formatTimeDurationLabel(b.startTime, b.endTime)}</span>
- )}
- {b.estimatedHours ? (
- <span className="font-mono text-gray-700">· {b.estimatedHours} hrs</span>
- ) : null}
- <span className="font-semibold text-gray-800">
- · {b.assignedDriverName || b.assignedDriverId || "Unassigned"}
- {b.assignedPlate ? ` · ${b.assignedPlate}` : ""}
- </span>
- {lifecycle.isOngoing && (
- <span className="font-semibold text-emerald-800">
- · Started {formatBookingDateTime(b.rideStartedAt)?.display || "time not recorded"}
- </span>
- )}
- </div>
- <div className="flex flex-wrap items-center gap-2">
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
- openEditBookingModal(b);
- }}
- className="px-3 py-1.5 rounded-md border border-gray-300 bg-white hover:bg-gray-100 text-gray-900 font-semibold cursor-pointer text-xs"
- >
- Edit
- </button>
- {!lifecycle.isOngoing ? (
- <button
- type="button"
- disabled={actionLoading === b.id}
- onClick={(e) => {
- e.stopPropagation();
- startRide(b);
- }}
- className="px-3.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer text-xs disabled:opacity-50"
- >
+ <RowButton onClick={() => openEditBookingModal(b)}>Edit</RowButton>
+ {canRide && !lifecycle.isOngoing && (
+ <RowButton primary disabled={actionLoading === b.id} onClick={() => startRide(b)}>
  {actionLoading === b.id ? "Starting..." : "Start Ride"}
- </button>
- ) : cardContext === "ongoing" ? (
- <button
- type="button"
- disabled={actionLoading === b.id}
- onClick={(e) => {
- e.stopPropagation();
- setStopTripBooking(b);
- }}
- className="px-3.5 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer text-xs disabled:opacity-50"
- >
- Stop Ride
- </button>
- ) : (
- <button
- type="button"
- onClick={(e) => {
- e.stopPropagation();
+ </RowButton>
+ )}
+ {canRide && lifecycle.isOngoing && cardContext === "ongoing" && (
+ <RowButton primary disabled={actionLoading === b.id} onClick={() => setStopTripBooking(b)}>Stop Ride</RowButton>
+ )}
+ {canRide && lifecycle.isOngoing && cardContext !== "ongoing" && (
+ <RowButton
+ primary
+ onClick={() => {
  setActiveNav("all_bookings");
  setAllBookingsTab("ongoing");
  }}
- className="px-3.5 py-1.5 rounded-md bg-gray-900 text-white font-bold cursor-pointer text-xs"
  >
  View Ongoing
- </button>
+ </RowButton>
  )}
- </div>
+ </>
+ }
+ />
+ {isExpanded && (
+ <div className="border-t border-gray-200">
+ {lifecycle.isOngoing && (
+ <div className="border-b border-gray-200 px-3.5 py-2 sm:px-4 text-xs font-semibold text-gray-900">
+ Started {formatBookingDateTime(b.rideStartedAt)?.display || "time not recorded"}
  </div>
  )}
  {cardContext === "pending_payment" && (
@@ -311,8 +191,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  )}
  {/* Scannable Row: 3 clean columns, no payment status repetition */}
  <div
- onClick={() => toggleDashboardBookingCard(b.id, isExpanded)}
- className="bg-gray-50/70 px-3.5 py-2.5 sm:px-4 border-b border-gray-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs sm:text-sm cursor-pointer hover:bg-gray-100/60 "
+ className="bg-gray-50/70 px-3.5 py-2.5 sm:px-4 border-b border-gray-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs sm:text-sm"
  >
  <div>
  <div className="text-xs font-semibold text-gray-500">Route</div>
@@ -378,8 +257,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
  </div>
  </div>
  </div>
- {/* Collapsible Full View & Edit Controls */}
- {isExpanded && (
+ {/* Full View & Edit Controls */}
  <div className="divide-y divide-gray-200">
  {/* Customer & Cargo Details */}
  <div className="px-4 py-4 sm:px-5 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
@@ -1233,6 +1111,7 @@ export function createRenderBookingDispatchCard(admin: Stage3) {
               </div>
             )}
           </div>
+ </div>
         )}
       </div>
     );

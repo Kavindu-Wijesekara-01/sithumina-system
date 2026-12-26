@@ -1,6 +1,6 @@
 {
   "name": "sithumina-admin-desktop",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Sithumina Transport Admin, as a Windows desktop app",
   "private": true,
   "main": "main.cjs",

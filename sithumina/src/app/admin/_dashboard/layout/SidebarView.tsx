@@ -79,27 +79,6 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  <span>All Bookings</span>
  </div>
  </button>
- {/* Individual Bookings */}
- <button
- onClick={() => {
- setActiveNav("individual_bookings");
- setSidebarOpen(false);
- }}
- className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "individual_bookings"
- ? "bg-[#FFC20E] text-[#111827]"
- : "text-white/75 hover:bg-white/10 hover:text-white"
- }`}
- >
- <div className="flex items-center gap-2.5">
- <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
- <rect x="1" y="3" width="15" height="13" />
- <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
- <circle cx="5.5" cy="18.5" r="2.5" />
- <circle cx="18.5" cy="18.5" r="2.5" />
- </svg>
- <span>Individual Bookings</span>
- </div>
- </button>
  {/* Customers */}
  <button
  onClick={() => {
@@ -138,67 +117,6 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
  </svg>
  <span>Revenue &amp; Financials</span>
- </div>
- </button>
- {/* Vehicle Partner Registrations */}
- <button
- onClick={() => {
- setActiveNav("vehicle_registrations");
- setSidebarOpen(false);
- }}
- className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "vehicle_registrations"
- ? "bg-[#FFC20E] text-[#111827]"
- : "text-white/75 hover:bg-white/10 hover:text-white"
- }`}
- >
- <div className="flex items-center gap-2.5">
- <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
- <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
- <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
- <path d="M9 14l2 2 4-4" />
- </svg>
- <span>Vehicle Registrations</span>
- </div>
- </button>
- {/* Outside Employees / Partners */}
- <button
- onClick={() => {
- setActiveNav("outside_employees");
- setSidebarOpen(false);
- }}
- className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "outside_employees"
- ? "bg-[#FFC20E] text-[#111827]"
- : "text-white/75 hover:bg-white/10 hover:text-white"
- }`}
- >
- <div className="flex items-center gap-2.5">
- <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
- <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
- <circle cx="9" cy="7" r="4" />
- <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
- <path d="M16 3.13a4 4 0 0 1 0 7.75" />
- </svg>
- <span>Outside Employees</span>
- </div>
- </button>
- {/* Top-up Slips */}
- <button
- onClick={() => {
- setActiveNav("topup_slips");
- setSidebarOpen(false);
- }}
- className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "topup_slips"
- ? "bg-[#FFC20E] text-[#111827]"
- : "text-white/75 hover:bg-white/10 hover:text-white"
- }`}
- >
- <div className="flex items-center gap-2.5">
- <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
- <rect x="2" y="4" width="20" height="16" rx="2" />
- <line x1="12" y1="8" x2="12" y2="16" />
- <line x1="8" y1="12" x2="16" y2="12" />
- </svg>
- <span>Top-up Slips</span>
  </div>
  </button>
  {/* Contact Inquiries */}

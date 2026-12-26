@@ -10,7 +10,7 @@ import { db } from "@/lib/firebase";
 import { collection, onSnapshot, query, where, orderBy, limit } from "firebase/firestore";
 import { subscribeFleetVehicles, subscribeAdminDrivers, AdminDriverRecord } from "@/lib/db-services";
 import { Lorry } from "@/lib/mock-lorries";
-import { updateBookingStatusAction, editBookingAction, deleteBookingAction, getAllComplaintsAction, getAllBookingsAction, getAllRegistrationsAction, getAllInquiriesAction, getCustomersAction, getAllOutsideEmployeesAction, registerOutsideEmployeeManuallyAction, getAllTopupSlipsAction, OutsideEmployeeRecord, TopupSlipRecord } from "@/actions";
+import { updateBookingStatusAction, editBookingAction, deleteBookingAction, getAllComplaintsAction, getAllBookingsAction, getAllInquiriesAction, getCustomersAction, getAllOutsideEmployeesAction, registerOutsideEmployeeManuallyAction, OutsideEmployeeRecord, TopupSlipRecord } from "@/actions";
 import { tripFields } from "@/lib/trip-state";
 import { tripDirectionOf, type TripDirection } from "@/lib/trip-direction";
 import { bookingPoint, type MapPoint } from "@/lib/geo-places";
@@ -813,46 +813,6 @@ export function useStage1() {
  const unsubSlipsMeta = subscribePaymentSlipMetadataList((slips) => {
  setStoredSlips(slips);
  });
- const unsubRegistrations = onSnapshot(
- query(collection(db, "vehicle_registrations"), orderBy("createdAt", "desc"), limit(300)),
- (snap) => {
- const list: (StoredRegistration & { plateNumber?: string; baseCity?: string; updatedAt?: number })[] = [];
- snap.forEach((d) => {
- const data = d.data();
- list.push({
- id: d.id,
- ownerName: String(data.ownerName || ""),
- phone: String(data.phone || ""),
- idNumber: data.idNumber ? String(data.idNumber) : undefined,
- plateNumber: String(data.plateNumber || data.vehicleNumber || ""),
- vehicleNumber: String(data.vehicleNumber || data.plateNumber || ""),
- vehicleType: String(data.vehicleType || "Lorry"),
- baseCity: String(data.baseCity || ""),
- capacity: String(data.capacity || ""),
- maxWeight: data.maxWeight ? String(data.maxWeight) : undefined,
- dimensions: data.dimensions ? String(data.dimensions) : undefined,
- images: Array.isArray(data.images) ? data.images : (data.imageUrl ? [data.imageUrl] : []),
- depositSlipUrl: data.depositSlipUrl ? String(data.depositSlipUrl) : undefined,
- initialDepositAmount: Number(data.initialDepositAmount) || 0,
- province: String(data.province || ""),
- status: (data.status as "pending" | "approved" | "rejected") || "pending",
- createdAt: Number(data.createdAt) || Date.now(),
- updatedAt: Number(data.updatedAt) || Date.now(),
- });
- });
- list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
- setRegistrations(list);
- setLoadingRegistrations(false);
- },
- async (err) => {
- console.warn("Firestore vehicle_registrations subscription notice:", err);
- const res = await getAllRegistrationsAction();
- if (res.success && res.data) {
- setRegistrations(res.data);
- }
- setLoadingRegistrations(false);
- }
- );
  const unsubInquiries = onSnapshot(
  query(collection(db, "inquiries"), orderBy("createdAt", "desc"), limit(300)),
  (snap) => {
@@ -941,34 +901,12 @@ export function useStage1() {
  setLoadingOutsideEmployees(false);
  }
  );
- const unsubTopupSlips = onSnapshot(
- query(collection(db, "outside_topup_slips"), orderBy("createdAt", "desc"), limit(200)),
- (snap) => {
- const list: TopupSlipRecord[] = [];
- snap.forEach((d) => {
- list.push(d.data() as TopupSlipRecord);
- });
- list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
- setTopupSlips(list);
- setLoadingTopupSlips(false);
- },
- async (err) => {
- console.warn("Firestore outside_topup_slips subscription notice:", err);
- const res = await getAllTopupSlipsAction();
- if (res.success && res.data) {
- setTopupSlips(res.data);
- }
- setLoadingTopupSlips(false);
- }
- );
  return () => {
  unsubFleet();
  unsubDrivers();
  unsubBankAccounts();
  unsubSlipsMeta();
- unsubRegistrations();
  unsubOutsideEmployees();
- unsubTopupSlips();
  unsubInquiries();
  unsubComplaints();
  unsubUsers();

@@ -80,6 +80,8 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 
 - **No Old Ongoing Ride GPS Tracking:** Old online live-tracking / GPS ongoing-ride tracking systems are removed from the Desktop Admin workflow.
 - **Lifecycle (decided 2026-12-26):** `Upcoming` -> **Start Ride** -> `Ongoing` -> **Stop Ride** -> `Completed`.
+- **One line per booking (decided 2026-12-26, `BookingRow.tsx`):** Dashboard, Ongoing and Completed show only booking ID, customer, phone, route, amount, rider and Paid / Pending on one line. Below it: View Details in the left corner; Edit and Start Ride / Stop Ride in the right corner. Everything else, including Settle Payment, is inside View Details.
+- **Removed from the admin (decided 2026-12-26):** Individual Bookings, Vehicle Registrations, Outside Employees and Top-up Slips. Their stored records are kept, and outside owners are still read so their fares stay out of company revenue. The website still has its registration form and the owners' slip upload.
 - **Upcoming:**
   - Every new booking (manual or online) is listed under **Upcoming** on the Dashboard until its ride is started. It stays there even after its scheduled time passes.
   - Each upcoming booking has a **Start Ride** button (`startRideAction`). It saves `rideStartedAt` and moves the booking to Ongoing.

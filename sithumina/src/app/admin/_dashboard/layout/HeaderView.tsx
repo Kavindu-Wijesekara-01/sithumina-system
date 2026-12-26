@@ -11,7 +11,6 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  customersWithMetrics,
  handleOpenAddLorry,
  handleOpenAddRider,
- handleOpenManualModal,
  ongoingBookings,
  pendingPaymentBookings,
  revenueData,
@@ -39,14 +38,10 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  ? "All Bookings · Reports"
  : "All Bookings · Completed"
  )}
- {activeNav === "individual_bookings" && "Individual Vehicle Bookings"}
  {activeNav === "online_bookings" && "Online Bookings"}
  {activeNav === "customers" && "Customers"}
  {activeNav === "complaints" && "Complaints & Deletions"}
  {activeNav === "revenue" && "Finance"}
- {activeNav === "vehicle_registrations" && "Vehicle Registrations"}
- {activeNav === "outside_employees" && "Outside Employees"}
- {activeNav === "topup_slips" && "Top-up Slips"}
  {activeNav === "contact_submissions" && "Contact Inquiries"}
  {activeNav === "fleet" && "Fleet Lorries"}
  {activeNav === "maintenance" && "Vehicle Maintenance"}
@@ -100,16 +95,6 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  {revenueData.todayDateStr}
  </div>
  )}
- {activeNav === "vehicle_registrations" && (
- <a
- href="/register-vehicle"
- target="_blank"
- rel="noopener noreferrer"
- className="px-3.5 py-2 rounded-xl bg-[#FFC20E] hover:bg-[#e6ad00] text-[#111827] text-xs font-semibold cursor-pointer flex items-center gap-1.5"
- >
- <span>Open Registration Form ↗</span>
- </a>
- )}
  {activeNav === "contact_submissions" && (
  <a
  href="/contact"
@@ -136,17 +121,9 @@ export default function HeaderView({ admin }: { admin: Admin }) {
  <span>+ Add Rider</span>
  </button>
  )}
- {activeNav === "individual_bookings" && (
- <button
- onClick={handleOpenManualModal}
- className="px-3.5 py-2 rounded-xl bg-[#FFC20E] hover:bg-[#e6ad00] text-[#111827] text-xs font-semibold cursor-pointer"
- >
- + Manual Booking
- </button>
- )}
  {activeNav === "settings" && (
  <button
- onClick={() => setActiveNav("individual_bookings")}
+ onClick={() => setActiveNav("overview")}
  className="px-3.5 py-2 rounded-xl bg-[#111827] hover:bg-[#3D3A31] text-white text-xs font-semibold cursor-pointer"
               >
                 ← Bookings

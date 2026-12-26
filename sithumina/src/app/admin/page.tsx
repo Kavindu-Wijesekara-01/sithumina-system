@@ -11,7 +11,6 @@ import LorryModal from "./_dashboard/modals/LorryModal";
 import WorkspaceView from "./_dashboard/layout/WorkspaceView";
 import ManualBookingModal from "./_dashboard/modals/ManualBookingModal";
 import SidebarView from "./_dashboard/layout/SidebarView";
-import OwnerRegistrationModal from "./_dashboard/modals/OwnerRegistrationModal";
 import PaymentApprovalModal from "./_dashboard/modals/PaymentApprovalModal";
 import SlipReviewModal from "./_dashboard/modals/SlipReviewModal";
 import RiderModal from "./_dashboard/modals/RiderModal";
@@ -69,7 +68,6 @@ export default function MasterAdminDashboard() {
  {/* ========================================================= */}
  {/* MODAL 1: ADD / EDIT FLEET LORRY */}
  {/* ========================================================= */}
- <OwnerRegistrationModal admin={admin} />
  <LorryModal admin={admin} />
  {/* ========================================================= */}
  {/* MODAL 2: REGISTER NEW RIDER */}
