@@ -1,5 +1,6 @@
 "use client";
 
+import { addDaysToYYYYMMDD, getDatesBetween } from "@/lib/booking-schedule";
 import { todayYmd } from "@/lib/ledger";
 import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
@@ -236,7 +237,9 @@ function BookVehicleContent() {
     }
 
     const primaryDate = form.date || form.dates[0];
-    const allSelectedDates = primaryDate ? [primaryDate] : [];
+    const allSelectedDates = primaryDate
+      ? getDatesBetween(primaryDate, addDaysToYYYYMMDD(primaryDate, Math.max(1, Number(form.daysNeeded) || 1) - 1))
+      : [];
 
     if (!primaryDate) {
       alert(

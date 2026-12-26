@@ -231,6 +231,8 @@ export function useStage1() {
  notes: "",
  savePending: false,
  });
+ /** A booking waiting for its rejection reason; an empty answer keeps the booking. */
+ const [cancelRequest, setCancelRequest] = useState<{ id: string; answer: (reason: string) => void } | null>(null);
  const [manualSubmitting, setManualSubmitting] = useState(false);
  const [manualRegisteringClient, setManualRegisteringClient] = useState(false);
  const manualAutoFilledNameRef = useRef<string>("");
@@ -671,6 +673,50 @@ export function useStage1() {
  helpersNeeded: false,
  helpersCount: "1",
  notes: "",
+ savePending: false,
+ });
+ setShowManualModal(true);
+ };
+ /** The manual booking form with what the customer entered; the office fills in the rest. */
+ const handleAcceptOnlineBooking = (b: StoredBooking) => {
+ const dates = b.dates && b.dates.length > 0 ? b.dates : [b.date];
+ const helpers = helpersOf(b);
+ manualAutoFilledNameRef.current = "";
+ setManualForm({
+ onlineId: b.id,
+ plate: b.assignedPlate || "",
+ vehicleType: b.vehicleType || "Lorry",
+ driverId: b.assignedDriverId || "",
+ driverName: b.assignedDriverName || "",
+ driverPhone: b.assignedDriverPhone || "",
+ customerName: b.customerName,
+ customerPhone: b.customerPhone,
+ customerIdNumber: b.customerIdNumber || "",
+ pickupCity: b.pickupCity,
+ deliveryCity: b.deliveryCity,
+ pickupPoint: bookingPoint(b, "pickup"),
+ deliveryPoint: bookingPoint(b, "dropoff"),
+ distanceKm: b.distanceKm ? String(b.distanceKm) : "",
+ estimatedHours: "",
+ extraKmRate: "",
+ extraHourRate: "",
+ tripDirection: tripDirectionOf(b.tripDirection),
+ date: dates[0],
+ endDate: dates[dates.length - 1],
+ isMultiDate: dates.length > 1,
+ startTime: "",
+ endTime: "",
+ quotedAmount: "",
+ paymentStatusMode: "pending",
+ advanceAmount: "",
+ paymentMethod: "cash_manual",
+ paymentBankUsed: "",
+ paymentNote: "",
+ cargoNature: b.cargoNature || "",
+ cargoWeight: b.cargoWeight || "",
+ helpersNeeded: helpers.helpersNeeded,
+ helpersCount: String(helpers.helpersCount || 1),
+ notes: b.packageDetails || "",
  savePending: false,
  });
  setShowManualModal(true);
@@ -1296,7 +1342,9 @@ export function useStage1() {
  }
  ): Promise<boolean> => {
  if (status === "cancelled") {
- const reason = window.prompt("Reason for cancelling this booking (required). The customer will see it:")?.trim() || "";
+ // The desktop app has no window.prompt
+ const reason = await new Promise<string>((answer) => setCancelRequest({ id, answer }));
+ if (!reason) return false;
  if (reason.length < 3) {
  showToast("The booking was not cancelled. A reason is required.", "error");
  return false;
@@ -1536,6 +1584,9 @@ export function useStage1() {
     getScheduleDraft,
     handleConfirmDeleteBookingWithReason,
     handleDeleteBooking,
+    cancelRequest,
+    setCancelRequest,
+    handleAcceptOnlineBooking,
     handleOpenManualModal,
     handleRegisterOutsideEmployee,
     handleSaveBookingSchedule,

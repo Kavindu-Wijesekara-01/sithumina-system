@@ -1,5 +1,6 @@
 "use client";
 
+import { isNewOnlineBooking } from "@/lib/online-bookings";
 import { tripDirectionLabel } from "@/lib/trip-direction";
 import { normalizeVehicleKey } from "@/lib/trip-state";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -77,7 +78,7 @@ export function useStage3(previous: Stage2) {
  const unpaidBookings = useMemo(() => {
  return bookings.filter((b) => {
  const isTargetType = b.bookingType === "individual_vehicle" || b.paymentMethod === "cash_manual" || !b.bookingType;
- if (!isTargetType) return false;
+ if (!isTargetType || isNewOnlineBooking(b)) return false;
  return isBookingPaymentPending(b);
  });
  }, [bookings, isBookingPaymentPending]);
@@ -120,7 +121,8 @@ export function useStage3(previous: Stage2) {
  const upcomingBookings = useMemo(() => {
  return bookings
  .filter((b) => {
- if (b.status === "cancelled") return false;
+ // A website booking joins the schedule once the office accepts it
+ if (b.status === "cancelled" || isNewOnlineBooking(b)) return false;
  const lifecycle = getBookingLifecycle(b, clockTick);
  return lifecycle.isUpcoming && !b.rideEndedAt;
  })
@@ -193,6 +195,10 @@ export function useStage3(previous: Stage2) {
  setRemovedSearch(id);
  setAllBookingsTab("removed");
  setActiveNav("all_bookings");
+ return;
+ }
+ if (b && isNewOnlineBooking(b)) {
+ setActiveNav("online_bookings");
  return;
  }
  if (b && upcomingBookings.includes(b)) {
@@ -361,7 +367,7 @@ export function useStage3(previous: Stage2) {
  const dashboardDispatchList = useMemo(() => {
  return bookings
  .filter((b) => {
- if (b.status === "cancelled") return false;
+ if (b.status === "cancelled" || isNewOnlineBooking(b)) return false;
  const lifecycle = getBookingLifecycle(b, clockTick);
  const isOngoingRide =
  b.status === "in_transit" ||

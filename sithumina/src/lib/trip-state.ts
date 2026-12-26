@@ -111,6 +111,7 @@ export function tripFields(data: Record<string, any>) {
     tripRole: (data.tripRole === "return" || data.tripRole === "primary" ? data.tripRole : undefined) as
       | TripRole
       | undefined,
+    source: data.source === "website" ? ("website" as const) : undefined,
     parentBookingId: data.parentBookingId ? String(data.parentBookingId) : undefined,
     vehicleId: data.vehicleId ? String(data.vehicleId) : undefined,
     vehiclePlate: data.vehiclePlate ? String(data.vehiclePlate) : undefined,

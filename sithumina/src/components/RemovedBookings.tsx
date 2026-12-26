@@ -38,18 +38,20 @@ export default function RemovedBookings({
   if (!signedIn || !show || removed.length === 0) return null;
 
   return (
-    <section className="rounded-xl border border-red-200 bg-red-50 p-4 flex flex-col gap-2">
-      <h3 className="text-sm font-semibold text-red-900">
+    <section className="ui-card p-5">
+      <h3 className="ui-title !text-[22px]">
         {locale === "en" ? "Removed by our office" : "කාර්යාලය විසින් ඉවත් කළ වෙන්කිරීම්"}
       </h3>
-      <ul className="divide-y divide-red-200">
+      <ul className="m-0 mt-2 list-none divide-y divide-[#EFEBDD] p-0">
         {removed.map((n) => (
-          <li key={n.bookingId} className="py-2 text-xs text-red-900">
-            <span className="font-mono font-semibold">{n.bookingId}</span>
-            {n.pickupCity ? ` · ${n.pickupCity} ➔ ${n.deliveryCity}` : ""}
-            {n.date ? ` · ${n.date}` : ""}
-            {` · ${tripDirectionLabel(n.tripDirection)}`}
-            <span className="mt-0.5 block font-semibold">
+          <li key={n.bookingId} className="py-3 text-[14px] text-[#26231B]">
+            <span className="font-semibold">
+              {n.pickupCity ? `${n.pickupCity} → ${n.deliveryCity}` : n.bookingId}
+            </span>
+            <span className="block text-[#6F6A5A]">
+              {[n.pickupCity ? n.bookingId : "", n.date, tripDirectionLabel(n.tripDirection)].filter(Boolean).join(" · ")}
+            </span>
+            <span className="block">
               {locale === "en" ? "Reason: " : "හේතුව: "}
               {n.reason}
             </span>

@@ -9,11 +9,11 @@ import { MIN_PASSWORD_LENGTH, type Role } from "@/lib/auth/identity";
 const COPY: Record<Role, { title: string; id: string; help: string }> = {
   admin: { title: "Admin sign in", id: "Admin ID", help: "Head Office staff only." },
   driver: { title: "Driver and vehicle owner sign in", id: "Driver ID", help: "Enter the ID the office gave you. No password is needed." },
-  customer: { title: "Sign in", id: "Phone number you booked with", help: "" },
+  customer: { title: "Find your bookings", id: "Phone number", help: "" },
 };
 
 /** Customers read this form in their own language; staff forms are in English. */
-const CUSTOMER_SI = { title: "ඇතුල් වන්න", id: "වෙන්කළ දුරකථන අංකය", help: "" };
+const CUSTOMER_SI = { title: "ඔබේ වෙන්කිරීම් බලන්න", id: "දුරකථන අංකය", help: "" };
 
 const field = "ui-field";
 
@@ -79,7 +79,7 @@ export default function SignInForm({ role }: { role: Role }) {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto w-full max-w-sm ui-card p-6 flex flex-col gap-4">
+    <form onSubmit={submit} className={`mx-auto w-full ui-card p-6 flex flex-col gap-4 ${phoneOnly ? "max-w-md" : "max-w-sm"}`}>
       <div>
         <h2 className="ui-title">{register && !phoneOnly ? "Create your account" : copy.title}</h2>
         {copy.help && <p className="mt-1 text-sm text-gray-500">{copy.help}</p>}
@@ -96,7 +96,7 @@ export default function SignInForm({ role }: { role: Role }) {
           className={field}
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
-          autoComplete="username"
+          autoComplete={phoneOnly ? "tel" : "username"}
           inputMode={role === "customer" ? "tel" : "text"}
           // IDs are case sensitive, so phones must not change what is typed
           autoCapitalize="none"
@@ -132,8 +132,8 @@ export default function SignInForm({ role }: { role: Role }) {
         </label>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <button type="submit" disabled={busy} className="ui-btn-dark">
-        {busy ? "..." : register && !phoneOnly ? "Create account" : phoneOnly ? (si ? "මගේ වෙන්කිරීම් බලන්න" : "Show my bookings") : "Sign in"}
+      <button type="submit" disabled={busy} className={phoneOnly ? "ui-btn" : "ui-btn-dark"}>
+        {busy ? "..." : register && !phoneOnly ? "Create account" : phoneOnly ? (si ? "බලන්න" : "Show my bookings") : "Sign in"}
       </button>
       {role === "customer" && !phoneOnly && (
         <button

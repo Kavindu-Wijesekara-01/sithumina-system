@@ -85,7 +85,10 @@ Strictly enforce all four rules across every screen, modal, form, and component 
 - **Deleted Bookings (decided 2026-12-26, All Bookings > Deleted Bookings, `removed-bookings.ts`):** Every cancelled or deleted booking with its reason. The customer's list and profile show the same rows under Deleted Bookings, never in the booking count or totals. A booking must never appear in one place and be missing from every list. Deleting removes every copy of the booking, or fails.
 - **Booking number (decided 2026-12-26, `BookingLink.tsx`):** Wherever a booking number is shown, clicking it opens that booking in the list that holds it (Completed, Ongoing, Dashboard or Deleted) with its details open. New screens must use `BookingLink`.
 - **Upcoming:**
-  - Every new booking (manual or online) is listed under **Upcoming** on the Dashboard until its ride is started. It stays there even after its scheduled time passes.
+  - A new website booking first appears in the **Online Bookings** menu section (count in the menu, banner on other pages), not in Upcoming. **Reject** asks for a reason, which the customer sees. **Accept** opens the Manual Booking form filled with the customer's details; saving keeps the same booking number and moves it to **Upcoming**.
+  - Every manual booking and every accepted online booking is listed under **Upcoming** on the Dashboard until its ride is started. It stays there even after its scheduled time passes.
+  - Do not use `window.prompt`: the desktop app does not support it.
+  - The customer's My Account page uses the cut-out lorry pictures in `public/vehicles`, never photos uploaded in Admin.
   - Each upcoming booking has a **Start Ride** button (`startRideAction`). It saves `rideStartedAt` and moves the booking to Ongoing.
   - The Dashboard must NEVER show a Stop Ride button.
 - **Ongoing (All Bookings > Ongoing Bookings):**

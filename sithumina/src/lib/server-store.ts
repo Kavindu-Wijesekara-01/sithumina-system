@@ -123,6 +123,8 @@ export type BookingPaymentMethod = "bank_slip" | "cash_manual" | "bank_transfer"
 
 export interface StoredBooking {
   id: string;
+  /** "website" when the customer made the booking; empty when the office did. */
+  source?: "website";
   trackingId?: string;
   customerName: string;
   customerPhone: string;
@@ -715,13 +717,16 @@ export async function createBookingInStore(
   rideStartedAt?: number;
   rideEndedAt?: number;
   actualDistanceKm?: number;
-}
+  source?: "website";
+},
+  /** An existing booking whose place this one takes, under the same number. */
+  replaces?: { id: string; createdAt: number }
 ): Promise<StoredBooking> {
   const phone = normalizePhoneNumber(input.customerPhone) || input.customerPhone.trim();
   const dates =
     Array.isArray(input.dates) && input.dates.length > 0 ? input.dates : [input.date || todayYmd()];
 
-  const booking = await createWithSequentialId<StoredBooking>("bookings", "booking_ids", "ST-BK", (id) => ({
+  const build = (id: string): StoredBooking => ({
     ...input,
     id,
     trackingId: id,
@@ -736,9 +741,13 @@ export async function createBookingInStore(
     status: input.status || "pending",
     bookingType: input.bookingType || "individual_vehicle",
     paymentSlipStatus: input.paymentSlipStatus || "none",
-    createdAt: Date.now(),
+    createdAt: replaces?.createdAt || Date.now(),
     updatedAt: Date.now(),
-  }));
+  });
+  const booking = replaces
+    ? build(replaces.id)
+    : await createWithSequentialId<StoredBooking>("bookings", "booking_ids", "ST-BK", build);
+  if (replaces) await setDoc(doc(db, "bookings", booking.id), booking);
 
   await upsertCustomerInStore({
     name: booking.customerName,

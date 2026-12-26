@@ -38,6 +38,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  companyVehicles,
  drivers,
  loadingBookings,
+ newOnlineBookings,
  outsideEmployees,
  setActiveNav,
  setDashboardDateFrom,
@@ -74,6 +75,18 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  {/* HIGH-VISIBILITY ALERT BANNER FOR NEW BOOKINGS */}
  {/* ========================================================= */}
+ {!loadingBookings && newOnlineBookings.length > 0 && activeNav !== "online_bookings" && (
+ <div className="px-4 py-3.5 rounded-lg bg-white border border-gray-300 flex flex-wrap items-center justify-between gap-3">
+ <h3 className="text-sm font-bold text-gray-900">New Online Bookings ({newOnlineBookings.length})</h3>
+ <button
+ type="button"
+ onClick={() => setActiveNav("online_bookings")}
+ className="cursor-pointer rounded-md bg-gray-900 px-3.5 py-2 text-sm font-semibold text-white"
+ >
+ View
+ </button>
+ </div>
+ )}
  {!loadingBookings && totalPendingCount > 0 && (
  <div className="px-4 py-3.5 rounded-lg bg-white border border-gray-300 flex flex-wrap items-center justify-between gap-3">
  <h3 className="text-sm font-bold text-gray-900">
@@ -138,7 +151,7 @@ export default function ContentView({ admin }: { admin: Admin }) {
  {/* ========================================================= */}
  <TripBookingsSection admin={admin} />
  {/* ========================================================= */}
- {/* TAB 3: ONLINE / LIVE LORRY BOOKINGS */}
+ {/* TAB 3: NEW BOOKINGS FROM THE WEBSITE */}
  {/* ========================================================= */}
  <OnlineBookingsSection admin={admin} />
  {/* ========================================================= */}

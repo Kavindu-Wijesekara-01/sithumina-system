@@ -7,6 +7,7 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  activeNav,
  handleOpenManualModal,
  handleSignOut,
+ newOnlineBookings,
  setActiveNav,
  setSidebarOpen,
  sidebarOpen,
@@ -56,6 +57,26 @@ export default function SidebarView({ admin }: { admin: Admin }) {
  </svg>
  <span>Dashboard Overview</span>
  </div>
+ </button>
+ {/* Online Bookings */}
+ <button
+ onClick={() => {
+ setActiveNav("online_bookings");
+ setSidebarOpen(false);
+ }}
+ className={`w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-left flex items-center justify-between cursor-pointer ${activeNav === "online_bookings"
+ ? "bg-[#FFC20E] text-[#111827]"
+ : "text-white/75 hover:bg-white/10 hover:text-white"
+ }`}
+ >
+ <div className="flex items-center gap-2.5">
+ <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+ <circle cx="12" cy="12" r="10" />
+ <path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z" />
+ </svg>
+ <span>Online Bookings</span>
+ </div>
+ {newOnlineBookings.length > 0 && <span className="tabular-nums">{newOnlineBookings.length}</span>}
  </button>
  {/* All Bookings (Ongoing Rides & Completed Bookings) */}
  <button

@@ -114,6 +114,8 @@ export interface ManualBookingForm {
  notes: string;
  /** Saved as pending: distance, end time and fare may be left for later. */
  savePending: boolean;
+ /** The website booking being accepted; saving updates it instead of creating another. */
+ onlineId?: string;
 }
 export interface LorryFormState {
  plate: string;

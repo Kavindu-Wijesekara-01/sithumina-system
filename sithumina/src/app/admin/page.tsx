@@ -4,6 +4,7 @@ import { OpenBooking } from "@/components/admin/BookingLink";
 import SignInForm from "@/components/auth/SignInForm";
 import { useAdminDashboard } from "./_dashboard/state/useAdminDashboard";
 import AssignModal from "./_dashboard/modals/AssignModal";
+import CancelBookingModal from "./_dashboard/modals/CancelBookingModal";
 import DeleteBookingModal from "./_dashboard/modals/DeleteBookingModal";
 import DeleteCustomerModal from "./_dashboard/modals/DeleteCustomerModal";
 import EditBookingModal from "./_dashboard/modals/EditBookingModal";
@@ -99,6 +100,7 @@ export default function MasterAdminDashboard() {
  <EditBookingModal admin={admin} />
  {/* Booking Deletion with Mandatory Reason Modal */}
  <DeleteBookingModal admin={admin} />
+ <CancelBookingModal admin={admin} />
  {/* COMPREHENSIVE COMPLETED BOOKING AUDIT MODAL */}
  <InspectBookingModal admin={admin} />
  <CustomerProfileModal admin={admin} />

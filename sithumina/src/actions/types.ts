@@ -10,6 +10,8 @@ export type ActionResult<T = unknown> =
   | { success: false; error: string; code?: string };
 
 export interface BookingActionInput {
+  /** Office only: the website booking being accepted. It keeps its number. */
+  onlineBookingId?: string;
   pickup: string;
   destination: string;
   vehicleType: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { isNewOnlineBooking } from "@/lib/online-bookings";
 import { statusAfterUpdate } from "@/lib/trip-state";
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { StoredBooking, StoredRegistration } from "@/lib/server-store";
@@ -60,6 +61,10 @@ export function useStage2(previous: Stage1) {
  setInquiryActionId,
  setLorryForm,
  setLorrySubmitting,
+ setActiveNav,
+ setDashboardDateFrom,
+ setDashboardDateTo,
+ setDashboardFilterMode,
  setManualForm,
  setManualRegisteringClient,
  setManualStageDraft,
@@ -960,6 +965,7 @@ export function useStage2(previous: Stage1) {
  }
  const conflict = findBookingScheduleConflict(
  {
+ excludeBookingId: manualForm.onlineId,
  date: scheduleCheck.startDate,
  dates: scheduleCheck.dates,
  startTime: scheduleCheck.startTime,
@@ -1011,6 +1017,7 @@ export function useStage2(previous: Stage1) {
  setManualSubmitting(true);
  try {
  const res = await createBookingAction({
+ onlineBookingId: manualForm.onlineId,
  customerName: manualForm.customerName.trim(),
  phone: manualForm.customerPhone.trim(),
  customerIdNumber: manualForm.customerIdNumber.trim() || undefined,
@@ -1109,6 +1116,12 @@ export function useStage2(previous: Stage1) {
  )} with ${manualForm.driverName}.`
  );
  setShowManualModal(false);
+ if (manualForm.onlineId) {
+ setDashboardDateFrom("");
+ setDashboardDateTo("");
+ setDashboardFilterMode("upcoming");
+ setActiveNav("overview");
+ }
  manualAutoFilledNameRef.current = "";
  const todayStr = todayYmd();
  setManualForm({
@@ -1645,8 +1658,9 @@ export function useStage2(previous: Stage1) {
  (b) => b.status === "pending" || b.status === "payment_submitted"
  ).length;
  const pendingOnlineCount = onlineBookings.filter((b) => b.status === "pending").length;
+ const newOnlineBookings = bookings.filter(isNewOnlineBooking);
  const totalPendingCount = bookings.filter(
- (b) => b.status === "pending" || b.status === "payment_submitted"
+ (b) => (b.status === "pending" && !isNewOnlineBooking(b)) || b.status === "payment_submitted"
  ).length;
  const [clockTick, setClockTick] = useState<number>(() => Date.now());
  useEffect(() => {
@@ -1741,6 +1755,7 @@ export function useStage2(previous: Stage1) {
     matchesOnlineSearchQuery,
     monthQuery,
     monthRange,
+    newOnlineBookings,
     onlineBookings,
     onlineSearchMatchesAnyStatusCount,
     onlineSlipReviewCount,

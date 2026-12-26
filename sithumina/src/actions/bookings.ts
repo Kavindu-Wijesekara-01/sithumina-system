@@ -1,5 +1,6 @@
 "use server";
 
+import { isNewOnlineBooking } from "@/lib/online-bookings";
 import { authorize, driverOwnsBooking, getSession, FORBIDDEN } from "@/lib/auth/server";
 import { revalidatePath } from "next/cache";
 import { findVehicleDocs, isOutsideRecord } from "@/lib/vehicle-docs";
@@ -502,6 +503,11 @@ export async function createBookingAction(
       return { success: false, error: "A valid phone number (at least 8-10 digits) is required." };
     }
 
+    const accepting = input.onlineBookingId ? await loadBooking(input.onlineBookingId) : null;
+    if (input.onlineBookingId && !(accepting && isNewOnlineBooking(accepting))) {
+      return { success: false, error: "This online booking was already accepted, rejected or deleted." };
+    }
+
     const bookingType = input.bookingType || "individual_vehicle";
     const initialStatus: BookingStatusValue = input.status || "pending";
     const resolvedInputDriverName = cleanRiderName(input.assignedDriverName);
@@ -557,6 +563,7 @@ export async function createBookingAction(
 
       const conflict = findBookingScheduleConflict(
         {
+          excludeBookingId: accepting?.id,
           date: scheduleCheck.startDate,
           dates: scheduleCheck.dates,
           startTime: scheduleCheck.startTime,
@@ -673,7 +680,8 @@ export async function createBookingAction(
       finalPaymentAt: input.finalPaymentAt,
       paymentSlipStatus: input.paymentSlipStatus,
       paymentApprovedAt: input.paymentApprovedAt,
-    });
+      source: !isAdmin || accepting ? "website" : undefined,
+    }, accepting ? { id: accepting.id, createdAt: accepting.createdAt } : undefined);
 
     // 3. Synchronized authoritative cloud Firestore persistence with deterministic ID
     try {
@@ -725,6 +733,7 @@ export async function createBookingAction(
         assignedDriverName: finalAssignedDriverName || resolvedDriverMeta.driverName || "",
         assignedDriverPhone: finalAssignedDriverPhone || resolvedDriverMeta.driverPhone || "",
         bookingType: booking.bookingType,
+        source: booking.source,
         ...(shared || {}),
         cargoNature: booking.cargoNature || "",
         daysNeeded: booking.daysNeeded || 1,
@@ -2256,6 +2265,7 @@ async function refreshTripsSafely(...plates: Array<string | undefined>): Promise
 /** Visitors may request a booking, but never set its status, price or payment. */
 function publicBookingInput(input: BookingActionInput): BookingActionInput {
   const {
+    onlineBookingId,
     status, quotedAmount, quoteNote, paymentMethod, paymentBankUsed, advanceAmount, pendingAmount,
     finalPaymentMethod, finalPaymentBankUsed, finalPaymentAt, paymentSlipStatus, paymentApprovedAt,
     startTime, endTime, distanceKm,

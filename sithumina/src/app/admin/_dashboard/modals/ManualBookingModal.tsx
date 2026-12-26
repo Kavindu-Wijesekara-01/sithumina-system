@@ -61,6 +61,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  assignedDriverName: manualForm.driverName,
  assignedDriverPhone: manualForm.driverPhone,
  bookingType: "individual_vehicle",
+ excludeBookingId: manualForm.onlineId,
  },
  bookings
  )
@@ -80,7 +81,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  onClick={(e) => e.stopPropagation()}
  >
  <div className="flex items-center justify-between border-b border-gray-200 pb-3.5 mb-4">
- <h2 className="text-base font-bold text-gray-900">Create Manual Booking</h2>
+ <h2 className="text-base font-bold text-gray-900">{manualForm.onlineId ? `Accept ${manualForm.onlineId}` : "Create Manual Booking"}</h2>
  <button
  type="button"
  aria-label="Close manual booking modal"
@@ -302,6 +303,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  assignedLorryId:
  v.id || `lorry-${normalizePlate(v.plate).toLowerCase()}`,
  bookingType: "individual_vehicle",
+ excludeBookingId: manualForm.onlineId,
  },
  bookings
  )
@@ -383,6 +385,7 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  assignedDriverName: d.name,
  assignedDriverPhone: d.phone,
  bookingType: "individual_vehicle",
+ excludeBookingId: manualForm.onlineId,
  },
  bookings
  )
@@ -730,6 +733,17 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  />
  </div>
  </div>
+ {manualForm.onlineId && (
+ <label className="block text-sm font-medium text-gray-800">
+ Weight
+ <input
+ type="text"
+ value={manualForm.cargoWeight}
+ onChange={(e) => setManualForm((p) => ({ ...p, cargoWeight: e.target.value }))}
+ className="mt-1 w-full px-3 py-2 rounded-md border border-gray-300 bg-white text-sm text-gray-900 focus:border-gray-900 focus:outline-none"
+ />
+ </label>
+ )}
  <HelpersField
  needed={manualForm.helpersNeeded}
  count={manualForm.helpersCount}
@@ -749,7 +763,9 @@ export default function ManualBookingModal({ admin }: { admin: Admin }) {
  className="px-5 py-2 rounded-md bg-gray-900 hover:bg-gray-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
  >
  {manualSubmitting
- ? "Creating..."
+ ? "Saving..."
+ : manualForm.onlineId
+ ? "Accept & Save"
  : pending
  ? "Save as Pending"
  : manualForm.paymentStatusMode === "success"
