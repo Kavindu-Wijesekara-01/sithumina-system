@@ -683,6 +683,10 @@ export async function createBookingInStore(
   cargoWeight?: string;
   helpersNeeded?: boolean;
   helpersCount?: string | number;
+  estimatedHours?: number;
+  extraKmRate?: number;
+  extraHourRate?: number;
+  baseQuotedAmount?: number;
   status?: BookingStatusValue;
   quotedAmount?: number;
   quotedAt?: number;

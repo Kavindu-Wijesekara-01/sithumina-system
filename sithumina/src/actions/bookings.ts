@@ -740,6 +740,10 @@ export async function createBookingAction(
       };
       if (booking.quotedAmount !== undefined) bookingPayload.quotedAmount = booking.quotedAmount;
       if (booking.quotedAt !== undefined) bookingPayload.quotedAt = booking.quotedAt;
+      if (booking.baseQuotedAmount !== undefined) bookingPayload.baseQuotedAmount = booking.baseQuotedAmount;
+      if (booking.estimatedHours !== undefined) bookingPayload.estimatedHours = booking.estimatedHours;
+      if (booking.extraKmRate !== undefined) bookingPayload.extraKmRate = booking.extraKmRate;
+      if (booking.extraHourRate !== undefined) bookingPayload.extraHourRate = booking.extraHourRate;
       if (booking.quoteNote) bookingPayload.quoteNote = booking.quoteNote;
       if (booking.paymentMethod) bookingPayload.paymentMethod = booking.paymentMethod;
       if (booking.paymentBankUsed) bookingPayload.paymentBankUsed = booking.paymentBankUsed;
